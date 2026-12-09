@@ -2,6 +2,8 @@
 
 Aplicativo Android e iOS (.NET MAUI) para gerenciar programas de musculação, executar treinos registrando cada série,
 acompanhar a evolução e guardar **anos de histórico** com segurança — 100% offline.
+Também há uma **versão para computador** (Windows, macOS e Linux, com Avalonia UI) com as mesmas funcionalidades,
+o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#versão-para-computador-windows-macos-e-linux).
 
 ## Funcionalidades
 
@@ -15,7 +17,8 @@ acompanhar a evolução e guardar **anos de histórico** com segurança — 100%
   **Versionamento automático**: alterar uma ficha já utilizada cria uma nova versão e preserva a anterior.
 - **Biblioteca com 101 exercícios** em 14 grupos musculares (nome em português e inglês, grupos secundários, equipamento,
   tipo, descrição e instruções), busca sem acentos, filtros por grupo/equipamento, favoritos, exercícios personalizados,
-  arquivamento lógico e imagens locais (placeholders identificados + importação da galeria, com zoom).
+  arquivamento lógico e imagens locais (ilustrações de execução com licença livre para 94 exercícios, placeholders identificados
+  nos demais e importação da galeria, com zoom).
 - **Execução do treino**: registro individual de cada série (carga com decimais, repetições, duração, distância, RPE/RIR opcionais,
   tipo de série: aquecimento, preparatória, trabalho, drop set, back-off, até a falha), séries pré-preenchidas com o último treino,
   coluna "anterior" com indicação visual de melhora/piora, **sugestão de carga** (dupla progressão), detecção de **recorde pessoal em tempo real**,
@@ -45,12 +48,14 @@ GymTrack.sln
 │   ├── GymTrack.Domain            Entidades, enums e regras puras (volume, 1RM, recordes, versionamento, frequência)
 │   ├── GymTrack.Application       Casos de uso, contratos (repositórios/UoW), validação, DTOs, textos pt-BR
 │   ├── GymTrack.Infrastructure    EF Core + SQLite, migrações, repositórios, seed da biblioteca, mídia, backup
-│   └── GymTrack.Mobile            App .NET MAUI (Android e iOS): Shell, páginas XAML, ViewModels, serviços de plataforma
+│   ├── GymTrack.Mobile            App .NET MAUI (Android e iOS): Shell, páginas XAML, ViewModels, serviços de plataforma
+│   └── GymTrack.Desktop           App para computador (Avalonia): Windows, macOS e Linux
 ├── tests/
 │   ├── GymTrack.UnitTests         Regras de domínio, validação, formatação, comparação
-│   └── GymTrack.IntegrationTests  SQLite real: migrações, versionamento, histórico, recuperação, recordes, backup
-├── tools/                         Scripts de build do APK (PowerShell e bash)
-└── docs/licenses/                 Licenças das fontes e ícones
+│   ├── GymTrack.IntegrationTests  SQLite real: migrações, versionamento, histórico, recuperação, recordes, backup
+│   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, navegação, fechamento
+├── tools/                         Scripts de build do APK e dos pacotes para computador (PowerShell e bash)
+└── docs/licenses/                 Licenças das fontes, ícones e bibliotecas
 ```
 
 Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e [ROADMAP.md](ROADMAP.md).
@@ -79,6 +84,7 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e [RO
 # Testes (não exigem Android)
 dotnet test tests/GymTrack.UnitTests
 dotnet test tests/GymTrack.IntegrationTests
+dotnet test tests/GymTrack.Desktop.Tests     # GYMTRACK_SCREENSHOTS=pasta salva uma imagem de cada tela
 
 # Rodar em um aparelho/emulador conectado (Debug)
 dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android
@@ -143,6 +149,39 @@ dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:AndroidKeySt
 2. Permita "Instalar apps desconhecidos" para o app usado para abrir o arquivo.
 3. Na primeira vez que iniciar um treino, permita as **notificações** (contagem regressiva na tela de bloqueio).
 
+## Versão para computador (Windows, macOS e Linux)
+
+Feita com [Avalonia UI](https://avaloniaui.net) (MIT), porque o .NET MAUI não roda no Linux. Reaproveita
+`Domain`, `Application` e `Infrastructure` sem alterações: mesmas regras, mesmo banco SQLite e mesmo backup `.zip`.
+As telas foram redesenhadas para monitor (menu lateral, cartões em colunas, mouse e teclado).
+
+```bash
+# Rodar a partir do código (só precisa do .NET SDK 10; não usa as cargas de trabalho do MAUI)
+dotnet run --project src/GymTrack.Desktop
+
+# Pacotes autocontidos (não exigem .NET instalado) em artifacts/desktop/
+bash tools/publish-desktop.sh                 # Linux, macOS ou WSL: win-x64, osx-arm64, osx-x64 e linux-x64
+pwsh tools/publish-desktop.ps1                # Windows: só o pacote win-x64
+```
+
+| Sistema | Pacote | Como abrir |
+|---|---|---|
+| Windows 10/11 (64 bits) | `GymTrack-Desktop-<versão>-win-x64.zip` | Extraia e abra `GymTrack.exe`. Sem assinatura digital paga, o SmartScreen pode pedir **Mais informações › Executar assim mesmo** na primeira vez. |
+| macOS 14+ (Apple Silicon) | `...-osx-arm64.zip` | Arraste `GymTrack.app` para Aplicativos e, na primeira vez, **botão direito › Abrir**. Se o macOS disser que o app está danificado: `xattr -dr com.apple.quarantine /Applications/GymTrack.app`. |
+| macOS 14+ (Intel) | `...-osx-x64.zip` | Igual ao anterior. |
+| Linux x64 | `...-linux-x64.tar.gz` | Extraia e rode `./GymTrack/GymTrack`; `./GymTrack/instalar-atalho.sh` cria o atalho no menu. |
+
+- **Dados**: Windows `%LOCALAPPDATA%\GymTrack`, macOS `~/Library/Application Support/GymTrack`,
+  Linux `~/.local/share/GymTrack` (a variável `GYMTRACK_DATA_DIR` troca a pasta). Configurações › **Abrir pasta**.
+- **Celular ↔ computador**: Configurações › **Exportar backup** em um e **Restaurar backup** no outro
+  (o arquivo traz tudo, inclusive imagens). Não há sincronização automática: o app continua 100% offline.
+- **Atalhos**: Ctrl+1…5 (seções), Ctrl+, (configurações), Ctrl+S (salvar), Ctrl+F (buscar), Esc ou Alt+← (voltar);
+  no macOS, ⌘ no lugar de Ctrl. O botão "voltar" do mouse também volta.
+- **Aviso de fim do descanso**: som gerado pelo próprio app e, com a janela em segundo plano, notificação do sistema
+  (macOS e Linux, via `notify-send`) e destaque na barra de tarefas (Windows).
+- O macOS não permite gerar `.app` assinado e notarizado sem a conta paga de desenvolvedor da Apple: os binários
+  têm assinatura ad hoc (exigida no Apple Silicon), daí o passo do "Abrir" na primeira execução.
+
 ## Primeiros passos no app
 
 1. **Meus treinos › +** — crie o programa (ex.: "Hipertrofia — Dezembro de 2026") e marque como ativo.
@@ -155,5 +194,7 @@ Para conhecer o app com dados, use **Carregar exemplo** (programa ABC + 8 semana
 
 ## Licenças de terceiros
 
-Inter (SIL OFL 1.1), Material Design Icons (Apache 2.0), .NET MAUI / EF Core / CommunityToolkit / LiveCharts2 / SkiaSharp (MIT).
-As imagens dos exercícios são placeholders próprios; consulte "Imagens dos exercícios" em [ARCHITECTURE.md](ARCHITECTURE.md).
+Inter (SIL OFL 1.1), Material Design Icons (Apache 2.0), SQLitePCLRaw (Apache 2.0), SQLite (domínio público),
+.NET MAUI / Avalonia / EF Core / CommunityToolkit / LiveCharts2 / SkiaSharp (MIT). Os pacotes para computador levam os textos
+das licenças e a lista de componentes na pasta `licencas/` (`src/GymTrack.Desktop/Packaging/AVISOS-DE-TERCEIROS.txt`).
+As imagens dos exercícios vêm do Everkinetic (CC BY-SA 4.0) e do Wikimedia Commons (CC BY, CC BY-SA, CC0 ou domínio público), adaptadas e redistribuídas sob a mesma licença; autor, licença e fonte de cada uma em [docs/licenses/imagens-exercicios.md](docs/licenses/imagens-exercicios.md). Sete exercícios ainda usam placeholders próprios (veja "Imagens dos exercícios" em [ARCHITECTURE.md](ARCHITECTURE.md)).

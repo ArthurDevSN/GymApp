@@ -1,6 +1,7 @@
 # CLAUDE.md — guia para assistentes de código neste repositório
 
-GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, 100% offline.
+GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, 100% offline,
+e versão para computador (Windows, macOS e Linux) em Avalonia UI sobre o mesmo núcleo.
 Leia também [ARCHITECTURE.md](ARCHITECTURE.md) e [DATABASE.md](DATABASE.md).
 
 ## Regras do projeto
@@ -10,6 +11,7 @@ Leia também [ARCHITECTURE.md](ARCHITECTURE.md) e [DATABASE.md](DATABASE.md).
 - Offline-first: não adicione dependência de internet, telemetria, login nem a permissão `INTERNET`. Peça só as permissões que a funcionalidade exige.
 - Imagens: apenas próprias, de domínio público ou com licença compatível e **atribuição real** (registrada em `Seed/media-manifest.json`).
   Nunca faça hotlink nem invente licenças; na falta de imagem válida, use os placeholders identificados.
+  Toda imagem nova também entra em `docs/licenses/imagens-exercicios.md` (autor, licença, link e alterações).
 - Nada de botões sem função nem dados mockados permanentes. Dados de exemplo só via `SampleDataService` (marcados com `IsSample`, removíveis).
 
 ## Comandos
@@ -21,13 +23,16 @@ dotnet build src/GymTrack.Mobile -f net10.0-android      # app (requer workload 
 dotnet build src/GymTrack.Mobile -f net10.0-ios          # só no macOS (ou Windows com Mac pareado e -p:GymTrackIncludeIos=true)
 dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android   # instala e abre no aparelho/emulador
 dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release   # APK em bin/Release/net10.0-android/publish/
+dotnet run --project src/GymTrack.Desktop                # app para computador (só o .NET SDK 10)
+dotnet test tests/GymTrack.Desktop.Tests                 # todas as telas do computador, sem janela (GYMTRACK_SCREENSHOTS=pasta)
+bash tools/publish-desktop.sh                            # pacotes win-x64, osx-arm64, osx-x64, linux-x64 em artifacts/desktop/
 ```
 
 Rode os dois projetos de teste antes de concluir qualquer alteração de regra, serviço ou persistência.
 
 ## Arquitetura (dependências só para dentro)
 
-`Domain` ← `Application` ← `Infrastructure` ← `Mobile`
+`Domain` ← `Application` ← `Infrastructure` ← `Mobile` e `Desktop`
 
 - **Domain**: entidades, enums e regras puras (`Services/Calculators.cs`, `Services/Planning.cs`, `Analytics/Analytics.cs`). Sem EF, sem MAUI.
 - **Application**: casos de uso (`Services/*Service.cs`), contratos (`Abstractions`), DTOs (`Models`), validação e textos (`Text/Labels.cs`).
@@ -72,6 +77,21 @@ Regras práticas:
 - Textos visíveis não citam uma plataforma específica ("Downloads", "Android"…); quando inevitável, venham da implementação de plataforma.
 - Telas que escondem a barra de navegação ou de abas do Shell usam `SafeAreaEdges="Container"`.
   `Platforms/Android/EmulationQuirks.cs` corrige emuladores com CPU emulada por software; não remova.
+
+## Computador (src/GymTrack.Desktop, Avalonia 12)
+
+- Mesmo banco, migrações, regras e backup do celular: nada de lógica nova no Desktop que deveria estar em Domain/Application.
+- ViewModels foram copiados do celular e adaptados. **Mudou o comportamento de uma tela no celular? Replique no Desktop**
+  (e vice-versa). Diferenças permitidas: tipos de UI (`Bitmap`, `IBrush`, `DispatcherTimer`), textos de mouse/teclado
+  ("clique", nunca "toque") e serviços de plataforma (`FileDialogService`, `RestAlerts`).
+- `Icons.cs` e `MaterialDesignIcons.ttf` são os do celular (arquivos ligados no csproj). Cores em `Styles/Colors.axaml`
+  e repetidas em `Helpers/Palette`, iguais às do celular. Não use a classe `accent` em `Button` (já é do tema Fluent);
+  para ícone dourado em botão use `gold`.
+- Telas: `UserControl` em `Views/` com o mesmo nome da página do celular, `x:DataType` em tudo, cabeçalho `c:PageHeader`
+  e registro em `Composition.Pages()`. Navegação por `INavigationService` com as rotas do Shell (veja ARCHITECTURE.md);
+  o treino abre sempre em `//home/SessionPage`.
+- Rode `dotnet test tests/GymTrack.Desktop.Tests` depois de mexer em tela, estilo, ViewModel ou navegação do Desktop:
+  o teste percorre todas as telas nos dois temas e falha com erro de binding.
 
 ## Build Release
 

@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Controls.PageHeader"
+             x:DataType="c:PageHeader"
+             x:Name="Root">
+    <!-- Cabeçalho padrão das telas: voltar (telas internas), título, subtítulo e ações à direita. -->
+    <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button Classes="icon" Content="{x:Static h:Icons.ChevronLeft}" FontSize="26" Margin="-10,0,6,0"
+                VerticalAlignment="Center"
+                Command="{Binding #Root.BackCommand}"
+                IsVisible="{Binding #Root.BackCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                ToolTip.Tip="Voltar (Esc)" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Classes="overline" Text="{Binding #Root.Overline}"
+                       IsVisible="{Binding #Root.Overline, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Classes="h1 trim" Text="{Binding #Root.Title}" />
+            <TextBlock Classes="caption wrap" Text="{Binding #Root.Subtitle}"
+                       IsVisible="{Binding #Root.Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Margin="16,0,0,0" Content="{Binding #Root.Actions}" />
+    </Grid>
+</UserControl>

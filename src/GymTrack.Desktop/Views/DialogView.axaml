@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sv="using:GymTrack.Desktop.Services"
+             x:Class="GymTrack.Desktop.Views.DialogView"
+             x:DataType="sv:DialogRequest">
+    <Border Classes="card" Width="440" Padding="24" CornerRadius="18" BoxShadow="0 18 48 0 #66000000">
+        <StackPanel Spacing="14">
+            <TextBlock Text="{Binding Title}" Classes="h2 wrap" />
+            <TextBlock Text="{Binding Message}" Classes="body wrap secondary" IsVisible="{Binding HasMessage}" LineHeight="21" />
+
+            <TextBox x:Name="Input" IsVisible="{Binding IsPrompt}" Text="{Binding Input}"
+                     PlaceholderText="{Binding Placeholder}" MaxLength="{Binding MaxLength}" />
+
+            <ItemsControl ItemsSource="{Binding Options}" IsVisible="{Binding IsChoose}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="sv:DialogOption">
+                        <Button Classes="outline" Classes.dangerText="{Binding IsDestructive}" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Padding="14,10" Content="{Binding Text}"
+                                Command="{Binding Command}" CommandParameter="{Binding}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,6,0,0">
+                <Button Content="{Binding CancelText}" IsVisible="{Binding HasCancel}" Command="{Binding CancelCommand}" MinWidth="96" HorizontalContentAlignment="Center" />
+                <Button Classes="primary" Classes.danger="{Binding IsDestructiveAccept}" Content="{Binding AcceptText}"
+                        IsVisible="{Binding ShowAccept}" Command="{Binding AcceptCommand}" IsDefault="True" MinWidth="96"
+                        HorizontalContentAlignment="Center" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

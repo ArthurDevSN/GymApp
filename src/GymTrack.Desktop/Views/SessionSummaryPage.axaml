@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.SessionSummaryPage"
+             x:DataType="vm:SessionSummaryViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page narrow" Margin="36,44,36,40" Spacing="18">
+            <Border Width="96" Height="96" CornerRadius="48" Background="{StaticResource AccentBrush}" HorizontalAlignment="Center">
+                <TextBlock Classes="icon" Text="{x:Static h:Icons.CheckBold}" FontSize="52" Foreground="{StaticResource OnAccentBrush}"
+                           HorizontalAlignment="Center" />
+            </Border>
+            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                <TextBlock Classes="h1" Text="Treino concluído!" HorizontalAlignment="Center" />
+                <TextBlock Classes="h3" Text="{Binding Name}" HorizontalAlignment="Center" />
+                <TextBlock Classes="caption" Text="{Binding DateText}" HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Stats}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" ColumnSpacing="12" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:StatItem">
+                        <Border Classes="card" Padding="16,14">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="icon accent" Text="{Binding Icon}" HorizontalAlignment="Left" />
+                                <TextBlock Classes="big num trim" Text="{Binding Value}" />
+                                <TextBlock Classes="small trim" Text="{Binding Label}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Classes="soft" Padding="16,12" IsVisible="{Binding ComparisonText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Compare}" />
+                    <TextBlock Grid.Column="1" Classes="body secondary wrap" Text="{Binding ComparisonText}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <StackPanel Spacing="10" IsVisible="{Binding HasRecords}">
+                <TextBlock Classes="section" Text="Novos recordes pessoais" />
+                <Border Classes="hero" Padding="18,8">
+                    <ItemsControl ItemsSource="{Binding Records}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RecordItem">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,9">
+                                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Trophy}" FontSize="24" />
+                                    <StackPanel Grid.Column="1" Spacing="1">
+                                        <TextBlock Classes="body semibold trim" Text="{Binding ExerciseName}" />
+                                        <TextBlock Classes="small trim" Text="{Binding Title}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="1">
+                                        <TextBlock Classes="body bold num" Text="{Binding Value}" HorizontalAlignment="Right" />
+                                        <TextBlock Classes="small" FontSize="11" Text="{Binding Detail}" HorizontalAlignment="Right" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+
+            <Border Classes="card" IsVisible="{Binding ShowNoRecords}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Fire}" FontSize="26" />
+                    <TextBlock Grid.Column="1" Classes="body secondary wrap" VerticalAlignment="Center"
+                               Text="Sem recordes desta vez — consistência é o que constrói resultados. Continue assim!" />
+                </Grid>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,8,0,0">
+                <Button Classes="outline" Content="Ver detalhes" Command="{Binding DetailsCommand}" MinHeight="42" MinWidth="160" HorizontalContentAlignment="Center" />
+                <Button Classes="primary" Content="Concluir" Command="{Binding DoneCommand}" MinWidth="160" HorizontalContentAlignment="Center" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

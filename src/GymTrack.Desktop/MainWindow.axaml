@@ -1,0 +1,109 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GymTrack.Desktop.ViewModels"
+        xmlns:sv="using:GymTrack.Desktop.Services"
+        xmlns:views="using:GymTrack.Desktop.Views"
+        xmlns:h="using:GymTrack.Mobile.Helpers"
+        x:Class="GymTrack.Desktop.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="GymTrack"
+        Icon="avares://GymTrack/Assets/gymtrack.png"
+        Width="1280" Height="820" MinWidth="980" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BackgroundBrush}">
+    <Grid>
+        <Grid ColumnDefinitions="232,*">
+            <!-- Menu lateral -->
+            <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+                <DockPanel Margin="14,20,14,16">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="8,0,0,26">
+                        <Border Width="38" Height="38" CornerRadius="11" Background="{StaticResource AccentBrush}">
+                            <TextBlock Classes="icon" Text="{x:Static h:Icons.Dumbbell}" FontSize="22"
+                                       Foreground="{StaticResource OnAccentBrush}" HorizontalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="GymTrack" FontSize="19" FontWeight="ExtraBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Seu diário de treinos" Classes="small" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="10">
+                        <!-- Cronômetro de descanso visível em qualquer tela -->
+                        <Border Classes="accentSoft" IsVisible="{Binding ShowSidebarTimer}" Padding="12,10">
+                            <StackPanel Spacing="6">
+                                <DockPanel>
+                                    <TextBlock Classes="icon small accent" Text="{x:Static h:Icons.TimerSand}" DockPanel.Dock="Left" Margin="0,0,6,0" />
+                                    <TextBlock Text="Descanso" Classes="small semibold" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding RestTimer.RemainingText}" Classes="h3 num" HorizontalAlignment="Right" />
+                                </DockPanel>
+                                <ProgressBar Value="{Binding RestTimer.Progress}" Maximum="1" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                    <Button Classes="icon small" Content="{x:Static h:Icons.Pause}" Command="{Binding ToggleRestPauseCommand}"
+                                            IsVisible="{Binding !RestTimer.IsPaused}" ToolTip.Tip="Pausar" />
+                                    <Button Classes="icon small gold" Content="{x:Static h:Icons.Play}" Command="{Binding ToggleRestPauseCommand}"
+                                            IsVisible="{Binding RestTimer.IsPaused}" ToolTip.Tip="Continuar" />
+                                    <Button Classes="chip" Content="+15 s" Command="{Binding AddRestCommand}" MinHeight="28" Padding="10,2" />
+                                    <Button Classes="icon small" Content="{x:Static h:Icons.SkipNext}" Command="{Binding SkipRestCommand}"
+                                            ToolTip.Tip="Pular descanso" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Button Classes="nav" Classes.selected="{Binding SettingsItem.IsSelected}"
+                                Command="{Binding SelectCommand}" CommandParameter="{Binding SettingsItem}"
+                                ToolTip.Tip="{Binding SettingsItem.Shortcut}">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock Classes="icon" Text="{Binding SettingsItem.Icon}" />
+                                <TextBlock Text="{Binding SettingsItem.Label}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="{Binding VersionText}" Classes="small tertiary wrap" Margin="12,2,0,0" FontSize="11" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding MainItems}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NavItem">
+                                <Button Classes="nav" Classes.selected="{Binding IsSelected}"
+                                        Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="{Binding Shortcut}">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <TextBlock Classes="icon" Text="{Binding Icon}" />
+                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Border>
+
+            <!-- Tela atual -->
+            <ContentControl Grid.Column="1" Content="{Binding Navigation.Current.View}" />
+        </Grid>
+
+        <!-- Diálogos -->
+        <Panel IsVisible="{Binding Dialogs.Current, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Background="{DynamicResource OverlayBrush}" />
+            <ContentControl Content="{Binding Dialogs.Current}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="sv:DialogRequest">
+                        <views:DialogView />
+                    </DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </Panel>
+
+        <!-- Avisos rápidos -->
+        <Border IsVisible="{Binding Dialogs.Toast, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="232,0,0,28"
+                Background="{DynamicResource TextPrimaryBrush}" CornerRadius="99" Padding="20,10">
+            <TextBlock Text="{Binding Dialogs.Toast}" Foreground="{DynamicResource BackgroundBrush}" FontWeight="SemiBold" />
+        </Border>
+    </Grid>
+</Window>

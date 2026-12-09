@@ -2,6 +2,7 @@
 bin/
 obj/
 artifacts/*.apk
+artifacts/desktop/
 *.user
 *.suo
 .vs/
@@ -12,6 +13,9 @@ TestResults/
 *.db3-shm
 *.db3-wal
 gymtrack-design.db3*
+
+# Entregas copiadas para a pasta local (APK, pacotes, imagens de conferência)
+Claude outputs/
 
 # Assinatura (nunca versionar)
 *.keystore

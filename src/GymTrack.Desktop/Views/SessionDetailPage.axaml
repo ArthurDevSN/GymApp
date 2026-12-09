@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.SessionDetailPage"
+             x:DataType="vm:SessionDetailViewModel"
+             x:Name="Page">
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <c:PageHeader Overline="{Binding DateText}" Title="{Binding Name}" BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Subtitle>
+                    <MultiBinding StringFormat="{}{0} · {1}">
+                        <Binding Path="ProgramText" />
+                        <Binding Path="TimeText" />
+                    </MultiBinding>
+                </c:PageHeader.Subtitle>
+                <c:PageHeader.Actions>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Classes="outline" Command="{Binding CompareCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Classes="icon small" Text="{x:Static h:Icons.Compare}" />
+                                <TextBlock Text="Comparar" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="outline" Content="Corrigir registros" Command="{Binding ToggleEditCommand}" IsVisible="{Binding !IsEditing}" />
+                        <Button Classes="primary" Content="Concluir correções" Command="{Binding ToggleEditCommand}" IsVisible="{Binding IsEditing}" />
+                        <Button Classes="icon" Content="{x:Static h:Icons.Dots}" Command="{Binding MoreCommand}" ToolTip.Tip="Mais opções" />
+                    </StackPanel>
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Border Classes="pill accent" HorizontalAlignment="Left" Padding="12,5" IsVisible="{Binding HasRecords}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="icon small accent" Text="{x:Static h:Icons.Trophy}" />
+                    <TextBlock Classes="small semibold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center">
+                        <Run Text="{Binding RecordCount}" />
+                        <Run Text=" série(s) com recorde pessoal neste treino" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource StatTemplate}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" ColumnSpacing="12" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <Border Classes="hero" Padding="18,12" IsVisible="{Binding IsEditing}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Pencil}" />
+                    <TextBlock Grid.Column="1" Classes="body secondary wrap" VerticalAlignment="Center"
+                               Text="Modo de correção: clique em uma série para corrigir carga, repetições ou status. Totais e recordes são recalculados." />
+                </Grid>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Exercises}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="12" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ExerciseBlock">
+                        <Border Classes="card" Padding="16,14">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <Border Classes="thumb" Width="48" Height="48">
+                                        <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Classes="body bold trim" Text="{Binding Name}" />
+                                        <TextBlock Classes="small trim" Text="{Binding Subtitle}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Classes="caption num" Text="{Binding VolumeText}" VerticalAlignment="Center" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Sets}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="3" ColumnSpacing="8" RowSpacing="8" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SetLine">
+                                            <Button Classes="setTile" Classes.missed="{Binding !Completed}"
+                                                    IsHitTestVisible="{Binding #Page.((vm:SessionDetailViewModel)DataContext).IsEditing}"
+                                                    Command="{Binding #Page.((vm:SessionDetailViewModel)DataContext).EditSetCommand}"
+                                                    CommandParameter="{Binding}" ToolTip.Tip="Clique para corrigir esta série">
+                                                <Grid ColumnDefinitions="28,*,Auto,Auto" ColumnSpacing="8">
+                                                    <TextBlock Classes="body bold" Text="{Binding Badge}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Classes="body semibold num trim" Text="{Binding Text}" />
+                                                        <TextBlock Classes="small wrap" Text="{Binding Extra}"
+                                                                   IsVisible="{Binding Extra, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" Classes="icon small accent" Text="{x:Static h:Icons.Trophy}" IsVisible="{Binding IsRecord}"
+                                                               ToolTip.Tip="Recorde pessoal" />
+                                                    <Panel Grid.Column="3">
+                                                        <TextBlock Classes="icon small accent" Text="{x:Static h:Icons.Check}" IsVisible="{Binding Completed}" />
+                                                        <TextBlock Classes="icon small danger" Text="{x:Static h:Icons.Close}" IsVisible="{Binding !Completed}"
+                                                                   ToolTip.Tip="Não realizada" />
+                                                    </Panel>
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Classes="small wrap" Text="{Binding Notes}" IsVisible="{Binding HasNotes}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="8" IsVisible="{Binding Notes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Classes="section" Text="Observações" />
+                <Border Classes="card">
+                    <TextBlock Classes="body secondary wrap" Text="{Binding Notes}" />
+                </Border>
+            </StackPanel>
+
+            <Button Classes="danger" Content="Excluir treino do histórico" Command="{Binding DeleteCommand}" HorizontalAlignment="Left" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,21 @@
+GymTrack para macOS (Apple Silicon ou Intel)
+=============================================
+
+Baixe o pacote do seu processador:
+  - osx-arm64: Macs com chip Apple (M1, M2, M3, M4...)
+  - osx-x64:   Macs com processador Intel
+
+1. Extraia o .zip e arraste GymTrack.app para a pasta Aplicativos.
+2. Na primeira vez, clique com o botão direito em GymTrack.app > Abrir > Abrir.
+   O app não é assinado nem notarizado pela Apple, por isso o macOS pede essa confirmação.
+3. Se o macOS disser que o app "está danificado" ou não deixar abrir, rode no Terminal:
+       xattr -dr com.apple.quarantine /Applications/GymTrack.app
+   e abra de novo.
+
+Requer macOS 14 (Sonoma) ou mais novo (o .NET 10 é suportado oficialmente a partir dele).
+
+Seus dados ficam em ~/Library/Application Support/GymTrack.
+Para levar os dados para o celular ou outro computador: Configurações > Exportar backup
+em um e Restaurar backup no outro.
+
+O app funciona 100% offline: não usa internet, não tem login nem telemetria.

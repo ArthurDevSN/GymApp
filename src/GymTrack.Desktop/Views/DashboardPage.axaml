@@ -1,0 +1,257 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.DashboardPage"
+             x:DataType="vm:DashboardViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <c:PageHeader Title="{Binding Greeting}" Subtitle="{Binding TodayText}">
+                <c:PageHeader.Actions>
+                    <Button Classes="outline" Command="{Binding StartFreeCommand}" IsVisible="{Binding HasPrograms}"
+                            ToolTip.Tip="Treino sem ficha: escolha os exercícios na hora">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="icon small accent" Text="{x:Static h:Icons.Play}" />
+                            <TextBlock Text="Iniciar treino livre" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <!-- Treino em andamento -->
+            <Border Classes="hero" IsVisible="{Binding HasActiveSession}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                    <Border Classes="iconBadge" Width="48" Height="48">
+                        <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Timer}" FontSize="26" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="overline" Text="TREINO EM ANDAMENTO" />
+                        <TextBlock Classes="h3 trim" Text="{Binding ActiveSessionTitle}" />
+                        <TextBlock Classes="caption" Text="{Binding ActiveSessionDetails}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="primary" Content="Retomar treino" Command="{Binding ResumeSessionCommand}" />
+                </Grid>
+            </Border>
+
+            <!-- Boas-vindas (ainda sem programas) -->
+            <Border Classes="card" Padding="32" IsVisible="{Binding ShowWelcome}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="32">
+                    <StackPanel Spacing="14" MaxWidth="620" HorizontalAlignment="Left">
+                        <TextBlock Classes="h2" Text="Bem-vindo ao GymTrack" FontSize="24" />
+                        <TextBlock Classes="body secondary wrap" LineHeight="22"
+                                   Text="Crie seu programa de treinamento com fichas e exercícios, registre cada série e acompanhe sua evolução. Tudo fica salvo neste computador, sem internet." />
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10" Margin="0,6,0,0">
+                            <Button Classes="primary" Content="Criar meu programa" Command="{Binding CreateProgramCommand}" />
+                            <Button Classes="outline" Content="Carregar exemplo (Treino ABC)" Command="{Binding LoadSampleCommand}" MinHeight="42" />
+                            <Button Classes="ghost" Content="Iniciar treino livre" Command="{Binding StartFreeCommand}" MinHeight="42" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <Border Grid.Column="1" Classes="iconBadge" Width="120" Height="120" CornerRadius="32" VerticalAlignment="Center">
+                        <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Dumbbell}" FontSize="64" HorizontalAlignment="Center" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Programa, próximo treino e resumo -->
+            <Grid ColumnDefinitions="3*,2*" ColumnSpacing="20" IsVisible="{Binding HasPrograms}">
+                <StackPanel Spacing="12">
+                    <!-- Sem programa ativo -->
+                    <Border Classes="card" IsVisible="{Binding ShowNoActiveProgram}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h3" Text="Nenhum programa ativo" />
+                            <TextBlock Classes="caption wrap" Text="Ative um programa em Meus treinos para receber sugestões do próximo treino." />
+                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                                <Button Classes="primary" Content="Ver meus treinos" Command="{Binding OpenProgramsCommand}" />
+                                <Button Classes="ghost" Content="Iniciar treino livre" Command="{Binding StartFreeCommand}" MinHeight="42" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Programa ativo -->
+                    <StackPanel Spacing="12" IsVisible="{Binding HasActiveProgram}">
+                        <Button Classes="row" Command="{Binding OpenActiveProgramCommand}" Padding="4,4" ToolTip.Tip="Abrir o programa">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="overline" Text="PROGRAMA ATIVO" />
+                                    <TextBlock Classes="h3 trim" Text="{Binding ActiveProgramName}" />
+                                    <TextBlock Classes="caption trim" Text="{Binding ActiveProgramDetails}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" />
+                            </Grid>
+                        </Button>
+
+                        <Border Classes="hero" IsVisible="{Binding Suggested, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Classes="icon small accent" Text="{x:Static h:Icons.Lightning}" />
+                                        <TextBlock Classes="overline" Text="PRÓXIMO TREINO SUGERIDO" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Classes="h2 trim" Text="{Binding Suggested.Name, FallbackValue=''}" />
+                                    <TextBlock Classes="caption" Text="{Binding Suggested.Subtitle, FallbackValue=''}" />
+                                    <TextBlock Classes="small accent semibold wrap" Text="{Binding Suggested.MuscleText, FallbackValue=''}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center" Command="{Binding StartSuggestedCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Classes="icon small" Text="{x:Static h:Icons.Play}" Foreground="{StaticResource OnAccentBrush}" />
+                                        <TextBlock Text="Iniciar treino" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Classes="overline" Text="ESCOLHER OUTRO TREINO" Margin="4,6,0,0" IsVisible="{Binding HasOtherTemplates}" />
+                        <ItemsControl ItemsSource="{Binding Templates}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TemplateCardItem">
+                                    <Border Classes="card" Padding="16,10">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Classes="body semibold trim" Text="{Binding Name}" />
+                                                <TextBlock Classes="small trim" Text="{Binding Subtitle}" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="icon gold" Content="{x:Static h:Icons.Play}"
+                                                    IsEnabled="{Binding CanStart}" ToolTip.Tip="Iniciar este treino"
+                                                    Command="{Binding $parent[ItemsControl].((vm:DashboardViewModel)DataContext).StartTemplateCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Resumo -->
+                <StackPanel Grid.Column="1" Spacing="12">
+                    <TextBlock Classes="section" Text="Resumo" />
+                    <ItemsControl ItemsSource="{Binding Stats}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" ColumnSpacing="10" RowSpacing="10" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StatItem">
+                                <Border Classes="card" Padding="16,14">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="icon accent" Text="{Binding Icon}" HorizontalAlignment="Left" />
+                                        <TextBlock Classes="big num trim" Text="{Binding Value}" />
+                                        <TextBlock Classes="small trim" Text="{Binding Label}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Classes="pill accent" HorizontalAlignment="Left" Padding="12,6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Classes="icon small accent" Text="{x:Static h:Icons.Fire}" />
+                            <TextBlock Classes="small semibold wrap" Text="{Binding StreakText}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Frequência e último treino -->
+            <Grid ColumnDefinitions="3*,2*" ColumnSpacing="20" IsVisible="{Binding HasPrograms}">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                        <TextBlock Classes="section" Text="Frequência" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="ghost" Content="Ver histórico" Command="{Binding OpenHistoryCommand}" />
+                    </Grid>
+                    <Border Classes="card">
+                        <StackPanel Spacing="8">
+                            <c:HeatmapView Cells="{Binding Heatmap}" FirstDayOfWeek="{Binding FirstDayOfWeek}" CellSize="18" />
+                            <TextBlock Classes="small wrap"
+                                       Text="Últimas 16 semanas · cada quadrado é um dia; passe o mouse para ver os detalhes. Dias de descanso também fazem parte do treino." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="10" IsVisible="{Binding LastSession, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Grid MinHeight="36">
+                        <TextBlock Classes="section" Text="Último treino" VerticalAlignment="Center" />
+                    </Grid>
+                    <Button Classes="item" Command="{Binding OpenLastSessionCommand}" ToolTip.Tip="Ver detalhes do treino">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <Border Classes="soft" Padding="10,6" Width="60" VerticalAlignment="Center">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding LastSession.Day, FallbackValue=''}" FontSize="22" FontWeight="ExtraBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock Classes="small" Text="{Binding LastSession.Month, FallbackValue=''}" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Classes="body semibold trim" Text="{Binding LastSession.Name, FallbackValue=''}" />
+                                <TextBlock Classes="small trim" Text="{Binding LastSession.Details, FallbackValue=''}" />
+                                <TextBlock Classes="small accent trim" Text="{Binding LastSession.MuscleText, FallbackValue=''}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Recordes e evolução de cargas -->
+            <Grid ColumnDefinitions="3*,2*" ColumnSpacing="20">
+                <StackPanel Spacing="10" IsVisible="{Binding HasRecords}">
+                    <Grid MinHeight="36">
+                        <TextBlock Classes="section" Text="Recordes pessoais recentes" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Classes="card" Padding="16,6">
+                        <ItemsControl ItemsSource="{Binding Records}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RecordItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,9">
+                                        <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Trophy}" />
+                                        <StackPanel Grid.Column="1" Spacing="1">
+                                            <TextBlock Classes="body semibold trim" Text="{Binding ExerciseName}" />
+                                            <TextBlock Classes="small trim" Text="{Binding Title}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Spacing="1">
+                                            <TextBlock Classes="body bold num" Text="{Binding Value}" HorizontalAlignment="Right" />
+                                            <TextBlock Classes="small" FontSize="11" Text="{Binding Detail}" HorizontalAlignment="Right" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="10" IsVisible="{Binding HasTrends}">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                        <TextBlock Classes="section" Text="Evolução de cargas" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="ghost" Content="Ver gráficos" Command="{Binding OpenProgressCommand}" />
+                    </Grid>
+                    <Border Classes="card" Padding="16,6">
+                        <ItemsControl ItemsSource="{Binding Trends}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TrendItem">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,9">
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Classes="body semibold trim" Text="{Binding Name}" />
+                                            <TextBlock Classes="small" FontSize="11" Text="Melhor carga nos últimos 30 dias" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Classes="body bold num" Text="{Binding Current}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" MinWidth="72" VerticalAlignment="Center">
+                                            <TextBlock Classes="icon small" Text="{Binding Icon}" Foreground="{Binding ChangeBrush}" />
+                                            <TextBlock Classes="small semibold num" Text="{Binding Change}" Foreground="{Binding ChangeBrush}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

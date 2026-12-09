@@ -264,7 +264,12 @@ public sealed partial class ExerciseDetailViewModel(
 
     [RelayCommand]
     private Task Zoom() => Navigation.GoToAsync(nameof(ImageViewerPage), Params(
-        ("path", _exercise?.PrimaryMedia?.Path ?? ""), ("group", _exercise?.PrimaryMuscleGroupId ?? 0), ("title", Name), ("caption", ImageCaption)));
+        ("path", _exercise?.PrimaryMedia?.Path ?? ""), ("group", _exercise?.PrimaryMuscleGroupId ?? 0), ("title", Name), ("caption", ZoomCaption())));
+
+    /// <summary>Na ampliação, imagens da biblioteca mostram também a fonte (as licenças CC pedem o link do original).</summary>
+    private string ZoomCaption() => _exercise?.PrimaryMedia is { Source: MediaSource.Bundled, SourceUrl: { Length: > 0 } url }
+        ? $"{ImageCaption}\nFonte: {url}"
+        : ImageCaption;
 
     [RelayCommand]
     private Task Progress() => Navigation.GoToAsync(nameof(ExerciseProgressPage), Params(("id", _id)));

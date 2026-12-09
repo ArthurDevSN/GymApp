@@ -204,7 +204,9 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
         var exercise = await uow.Exercises.GetAsync(id, ct) ?? throw new NotFoundException("Exercício não encontrado.");
         var now = clock.UtcNow;
         foreach (var media in exercise.Media) media.IsPrimary = false;
-        var fallback = exercise.Media.Where(m => m.Source != MediaSource.UserImported).OrderByDescending(m => m.CreatedAt).FirstOrDefault();
+        // Prefere a imagem da biblioteca ao placeholder (exercícios antigos guardam os dois registros).
+        var fallback = exercise.Media.Where(m => m.Source != MediaSource.UserImported)
+            .OrderBy(m => m.Source == MediaSource.Bundled ? 0 : 1).ThenByDescending(m => m.CreatedAt).FirstOrDefault();
         if (fallback is null)
         {
             fallback = new ExerciseMedia

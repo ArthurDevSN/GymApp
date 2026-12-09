@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             x:Class="GymTrack.Desktop.Views.TemplateVersionsPage"
+             x:DataType="vm:TemplateVersionsViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <c:PageHeader Overline="HISTÓRICO DE VERSÕES" Title="{Binding TemplateName}" BackCommand="{Binding BackCommand}"
+                          Subtitle="Cada alteração estrutural em uma ficha já utilizada gera uma nova versão. As sessões antigas continuam vinculadas à versão executada." />
+            <ItemsControl ItemsSource="{Binding Versions}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" ColumnSpacing="14" RowSpacing="14" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:VersionItem">
+                        <Border Classes="card" VerticalAlignment="Stretch">
+                            <StackPanel Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="h3" Text="{Binding Title}" />
+                                    <Border Grid.Column="1" Classes="pill accent" Padding="8,2" IsVisible="{Binding IsCurrent}">
+                                        <TextBlock Classes="small bold accent" FontSize="11" Text="Atual" />
+                                    </Border>
+                                </Grid>
+                                <TextBlock Classes="small" Text="{Binding Subtitle}" />
+                                <Border Classes="divider" Margin="0,6" />
+                                <ItemsControl ItemsSource="{Binding Lines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:VersionExerciseLine">
+                                            <TextBlock Classes="body wrap" Text="{Binding Text}" Margin="0,3" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

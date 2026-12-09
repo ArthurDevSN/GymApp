@@ -231,9 +231,13 @@ public sealed partial class SettingsViewModel(
     private Task ShowLicenses() => Dialogs.AlertAsync("Licenças e créditos",
         "• Fonte Inter — SIL Open Font License 1.1 (The Inter Project Authors)\n" +
         "• Material Design Icons — Apache 2.0 (Pictogrammers)\n" +
-        "• .NET MAUI, EF Core, SQLite (SQLitePCLRaw), CommunityToolkit — MIT\n" +
+        "• .NET MAUI, EF Core, Microsoft.Data.Sqlite, CommunityToolkit — MIT\n" +
+        "• SQLite — domínio público · SQLitePCLRaw — Apache 2.0\n" +
         "• LiveCharts2 — MIT · SkiaSharp — MIT\n\n" +
-        "Imagens dos exercícios: placeholders próprios do GymTrack. Imagens importadas da galeria pertencem a você.");
+        "Imagens dos exercícios: ilustrações do Everkinetic (everkinetic.com, Greg Priday) sob CC BY-SA 4.0 e fotos/ilustrações do " +
+        "Wikimedia Commons (CC BY, CC BY-SA, CC0 ou domínio público), todas adaptadas (recorte e cores) e redistribuídas sob a mesma licença. " +
+        "O autor e a licença de cada uma aparecem na tela do exercício; a lista completa acompanha o código-fonte (docs/licenses). " +
+        "Exercícios sem imagem livre verificada usam placeholders próprios do GymTrack. Imagens importadas por você pertencem a você.");
 
     [RelayCommand]
     private Task ShowPrivacy() => Dialogs.AlertAsync("Privacidade",

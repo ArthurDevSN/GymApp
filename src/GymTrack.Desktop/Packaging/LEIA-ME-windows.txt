@@ -1,0 +1,15 @@
+GymTrack para Windows (10 ou 11, 64 bits)
+=========================================
+
+1. Extraia o .zip para uma pasta (ex.: C:\Programas\GymTrack ou Documentos).
+2. Abra GymTrack.exe. Não precisa instalar nada nem ter o .NET instalado.
+
+Primeira execução: como o app não tem assinatura digital paga, o Windows SmartScreen
+pode mostrar "O Windows protegeu o computador". Clique em "Mais informações" e depois
+em "Executar assim mesmo". Isso só acontece uma vez.
+
+Seus dados ficam em %LOCALAPPDATA%\GymTrack (banco, imagens e backups automáticos).
+Para levar os dados para o celular ou outro computador: Configurações > Exportar backup
+em um e Restaurar backup no outro.
+
+O app funciona 100% offline: não usa internet, não tem login nem telemetria.

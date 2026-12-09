@@ -23,6 +23,16 @@ Destaque verde neon substituído por dourado, com neutros quentes no modo escuro
 (texto dourado escuro com contraste adequado, vermelho mais escuro para ações destrutivas). Barras do sistema do Android
 acompanham o tema, o tema escolhido abre já na primeira tela e ícone e tela de abertura também ficaram dourados.
 
+## Versão 1.3 — versão para computador (Windows, macOS e Linux)
+
+Novo projeto `GymTrack.Desktop` em Avalonia UI 12 com todas as telas do celular redesenhadas para monitor (menu lateral,
+cartões em colunas, atalhos de teclado, diálogos na própria janela, zoom de imagem com a roda do mouse), temas escuro e
+claro dourados, aviso sonoro e notificação do fim do descanso, janelas nativas para backup/CSV/imagens e pacotes
+autocontidos (`tools/publish-desktop.sh`). Mesmo banco e backup do celular: os dados vão de um para o outro pelo backup.
+Conferido com testes de interface sem janela (todas as telas nos dois temas) e executado de verdade no Linux (X11);
+os pacotes de Windows e macOS foram gerados e verificados (executável, ícone, assinatura ad hoc), mas não executados
+nesses sistemas.
+
 ## Próximos passos recomendados
 
 1. **Testar em um celular real** (Android 10+). A interface foi conferida em emulador Android 12 com CPU emulada por software
@@ -39,6 +49,10 @@ acompanham o tema, o tema escolhido abre já na primeira tela e ícone e tela de
    depois, Live Activities para mostrar a contagem regressiva na tela de bloqueio (extensão em Swift) e layout para iPad.
 9. **Modelo compilado do EF Core** (`dotnet ef dbcontext optimize --precompile-queries`) antes de migrar para o .NET 11,
    quando o iOS passa a usar o runtime CoreCLR e o interpretador Mono deixa de existir.
+10. **Computador**: abrir os pacotes em um Windows e em um Mac reais; se for distribuir para outras pessoas, assinatura de
+    código (certificado no Windows; Developer ID + notarização no macOS) e instaladores (MSIX/Inno Setup, `.dmg`, Flatpak/AppImage).
+11. **Computador**: notificação nativa do Windows (hoje o aviso em segundo plano é som + destaque na barra de tarefas) e
+    arrastar-e-soltar para reordenar exercícios da ficha (hoje por setas).
 
 ## Funcionalidades futuras (arquitetura preparada, não implementadas)
 
@@ -51,12 +65,13 @@ acompanham o tema, o tema escolhido abre já na primeira tela e ícone e tela de
 | Medidas corporais, % de gordura, fotos de evolução | Novas entidades + migrações; mídia local já tem armazenamento e backup |
 | IA para análise de desempenho | Séries planas (`SetRecord`) e métricas por tipo de exercício já calculadas no domínio |
 | Versão web | Domain/Application são bibliotecas .NET puras, sem dependência de MAUI |
-| Versão Windows / Mac Catalyst | Adicionar o TFM e implementar `IRestTimerPlatform` e `IFileExporter` (como foi feito para o iOS) |
+| ~~Versão Windows / Mac~~ | Entregue na 1.3 como app Avalonia (Windows, macOS e Linux) — ver "Versão para computador" no README |
 | GIFs e vídeos demonstrativos | `ExerciseMedia.MediaType` já prevê `Gif` e `Video` |
 
 ## Limitações conhecidas da 1.0.0
 
-- Imagens dos exercícios são **placeholders identificados** por grupo muscular (nenhuma imagem com licença verificável foi incluída).
+- Sete exercícios ainda usam **placeholders identificados** (sem imagem livre verificável que mostre exatamente o movimento);
+  os outros 94 têm ilustrações com licença livre (créditos em `docs/licenses/imagens-exercicios.md`).
 - APK assinado com a chave de depuração do SDK.
 - Exercícios com peso corporal não somam o peso do usuário ao volume (ainda não registrado).
 - Alguns fabricantes encerram serviços em segundo plano de forma agressiva; se o aviso de fim do descanso atrasar com a tela bloqueada,

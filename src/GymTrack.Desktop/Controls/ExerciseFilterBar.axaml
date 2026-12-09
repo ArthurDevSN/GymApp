@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Controls.ExerciseFilterBar"
+             x:DataType="vm:ExerciseListViewModelBase">
+    <!-- Busca e filtros da biblioteca de exercícios (biblioteca e seletor de exercícios). -->
+    <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+            <TextBox Classes="search" Text="{Binding SearchText}" PlaceholderText="Buscar exercício (ex.: supino, tríceps)   ·   Ctrl+F">
+                <TextBox.InnerLeftContent>
+                    <TextBlock Classes="icon small" Text="{x:Static h:Icons.Search}" Margin="12,0,0,0" />
+                </TextBox.InnerLeftContent>
+            </TextBox>
+            <TextBlock Grid.Column="1" Classes="caption num" Text="{Binding CountText}" VerticalAlignment="Center" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding MuscleChips}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}" />
+        <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+            <Button Classes="chip" Classes.on="{Binding Equipment, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    Command="{Binding ChooseEquipmentCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding EquipmentText}" VerticalAlignment="Center" />
+                    <TextBlock Classes="icon small" Text="{x:Static h:Icons.ChevronDown}" Foreground="{Binding $parent[Button].Foreground}" />
+                </StackPanel>
+            </Button>
+            <Button Classes="chip" Classes.on="{Binding FavoritesOnly}" Command="{Binding ToggleFavoritesFilterCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Classes="icon small accent" Text="{x:Static h:Icons.Star}" />
+                    <TextBlock Text="Favoritos" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button Classes="chip" Classes.on="{Binding CustomOnly}" Content="Personalizados" Command="{Binding ToggleCustomFilterCommand}" />
+            <Button Classes="chip" Classes.on="{Binding ShowArchived}" Content="Arquivados" Command="{Binding ToggleArchivedFilterCommand}" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

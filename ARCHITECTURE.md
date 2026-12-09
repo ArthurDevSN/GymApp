@@ -2,12 +2,14 @@
 
 ## Visão geral
 
-Clean Architecture em quatro projetos, com dependências apontando para dentro:
+Clean Architecture com dependências apontando para dentro; dois apps (celular e computador) sobre o mesmo núcleo:
 
 ```
-GymTrack.Mobile ──► GymTrack.Infrastructure ──► GymTrack.Application ──► GymTrack.Domain
-      │                                               ▲
-      └───────────────────────────────────────────────┘ (ViewModels usam apenas serviços de aplicação)
+GymTrack.Mobile  ──┐
+                   ├──► GymTrack.Infrastructure ──► GymTrack.Application ──► GymTrack.Domain
+GymTrack.Desktop ──┘                                      ▲
+      │                                                   │
+      └───────────────────────────────────────────────────┘ (ViewModels usam apenas serviços de aplicação)
 ```
 
 | Projeto | Responsabilidade | Depende de |
@@ -16,6 +18,7 @@ GymTrack.Mobile ──► GymTrack.Infrastructure ──► GymTrack.Application
 | **Application** (`net10.0`) | Casos de uso (serviços), contratos de persistência (`IUnitOfWork`, repositórios), `IBackupService`, `IMediaStorage`, `IClock`, validação com mensagens em pt-BR, DTOs e textos/formatadores (`Labels`). | Domain |
 | **Infrastructure** (`net10.0`) | EF Core 10 + SQLite (`GymTrackDbContext`, migrações, repositórios, unidade de trabalho), inicializador do banco (WAL + backup antes de migrar), seed da biblioteca de exercícios (JSON embutido), armazenamento de mídia em disco, backup/restauração. | Application |
 | **Mobile** (`net10.0-android`, `net10.0-ios`) | .NET MAUI: Shell com 5 abas, páginas XAML com bindings compilados, ViewModels (CommunityToolkit.Mvvm), design system, serviços de plataforma (cronômetro, exportação de arquivos, compartilhamento, seletor de fotos, permissões). | Infrastructure (composição) |
+| **Desktop** (`net10.0`) | Avalonia UI 12 para Windows, macOS e Linux: menu lateral, telas desenhadas para mouse e teclado, ViewModels adaptados dos do celular, serviços de computador (janelas de arquivo, aviso sonoro, notificações). | Infrastructure (composição) |
 
 ## Decisões principais
 
@@ -105,11 +108,19 @@ da última série. A duração desconta o tempo pausado.
 
 ### Imagens dos exercícios
 - Todas as mídias ficam em disco (`AppData/media`): `bundled/` (copiadas do pacote na primeira execução de cada versão) e `user/` (importadas).
-- Não foram encontradas imagens de execução com licença verificável para os 101 exercícios, então cada exercício usa um
-  **placeholder identificado** do seu grupo muscular (arte própria, selo "PLACEHOLDER"). Nenhuma imagem de terceiros, hotlink ou atribuição inventada.
-- **Substituição futura**: coloque os arquivos em `src/GymTrack.Mobile/Resources/Raw/media/bundled/exercises/` e registre cada um em
-  `src/GymTrack.Infrastructure/Seed/media-manifest.json` (com licença, autor e fonte reais), incrementando `version`.
-  O seeder atualiza os registros sem sobrescrever imagens escolhidas pelo usuário.
+- **94 exercícios têm imagem de execução** em `src/GymTrack.Mobile/Resources/Raw/media/bundled/exercises/` (1200×900, figura
+  centralizada numa área segura de 840×740 para caber nos recortes quadrados e 3:2 das telas; duas cores, tinta `#26211B` sobre `#F8F4EC`):
+  77 ilustrações do Everkinetic (CC BY-SA 4.0) em PNG de 16 cores e 17 fotos/ilustrações do Wikimedia Commons em JPEG.
+  Todas são adaptações redistribuídas sob a licença do original; autor, licença, link e alterações de cada uma estão em
+  `docs/licenses/imagens-exercicios.md` e no manifesto. Nada é carregado da internet (sem hotlink).
+- Os **7 exercícios restantes** (barra fixa assistida, remada na máquina, elevação lateral na polia, face pull, agachamento goblet,
+  elevação pélvica e rosca de punho inversa) usam o **placeholder identificado** do grupo muscular (arte própria, selo "PLACEHOLDER"),
+  porque não houve imagem livre verificável que mostrasse exatamente o exercício.
+- **Incluir ou trocar uma imagem**: coloque o arquivo na pasta acima, registre-o em `src/GymTrack.Infrastructure/Seed/media-manifest.json`
+  (licença, autor e fonte reais), atualize `docs/licenses/imagens-exercicios.md` e incremente `version` do manifesto e
+  `BundledMediaRevision` nos dois `AppStartup`. O seeder atualiza os registros sem sobrescrever imagens escolhidas pelo usuário,
+  e o app de computador embute a mesma pasta (`GymTrack.Desktop.csproj`).
+- A legenda mostra "licença · autor"; ao ampliar, a legenda inclui o link do original.
 - O usuário pode importar fotos da galeria (seletor do sistema, sem permissão de armazenamento; redimensionadas para 1600 px, com rotação EXIF).
 - `ExerciseMedia.MediaType` já prevê GIF e vídeo.
 
@@ -160,6 +171,38 @@ da última série. A duração desconta o tempo pausado.
 - **Suspensão**: ao perder o foco, a tela de treino grava na hora as edições ainda no atraso de 0,7 s (`OnAppDeactivated`),
   porque o iOS suspende o app logo depois.
 
+### Versão para computador (Avalonia)
+
+O .NET MAUI não tem Linux e o backend Avalonia para MAUI ainda é prévia, então o app de computador é um projeto Avalonia
+próprio que reaproveita Domain/Application/Infrastructure sem mudanças. O banco, as migrações, o seed, as regras e o
+formato do backup são os mesmos: um backup do celular restaura no computador e vice-versa.
+
+- **ViewModels**: copiados do celular e adaptados (imagens `Bitmap`, cores `IBrush`, `DispatcherTimer` do Avalonia).
+  Para mudar pouco, o projeto tem "calços" com os nomes das APIs do MAUI: `MainThread`, `Preferences` (JSON na pasta de dados),
+  `Keyboard` e `IQueryAttributable`. Regra de negócio continua só em Domain/Application.
+- **Navegação** (`Services/NavigationService.cs`): uma pilha por seção do menu lateral, com as rotas do Shell
+  (`Pagina`, `..`, `../Pagina`, `//secao`) e `//secao/Pagina`. O treino em andamento sempre abre em `//home/SessionPage`,
+  então concluir ou descartar com `//home` fecha o fluxo inteiro. Telas com alterações não salvas são consultadas
+  (`ConfirmLeaveAsync`) antes de saírem da pilha e antes de fechar a janela.
+- **Diálogos** (`DialogService`): sobreposição dentro da janela (alerta, confirmação, escolha e pergunta), com fila e Esc.
+- **Fechar a janela**: grava as edições ainda no atraso de 0,7 s do treino (`FlushPendingAsync`) e pergunta sobre fichas
+  não salvas; o treino em andamento continua salvo e é retomado na próxima abertura (mesma recuperação do celular).
+- **Visual**: as cores de `Styles/Colors.axaml` repetem as do celular (escuro e claro) e `Helpers/Palette` as repete para
+  gráficos; classes de estilo em `Styles/Controls.axaml`. `Icons.cs` e a fonte MDI são **as mesmas do celular** (arquivos
+  ligados ao projeto), então um ícone novo continua exigindo regerar o subconjunto da fonte. Gráficos com
+  LiveCharts2 para Avalonia; mapa de calor desenhado em código (`Controls/HeatmapView.cs`).
+- **Arquivos**: backup, CSV e imagens usam as janelas nativas do sistema (`StorageProvider`). Ao exportar, o app pergunta
+  primeiro onde salvar e só então gera o arquivo. Imagens escolhidas são giradas conforme o EXIF e reduzidas a 1600 px.
+- **Aviso do descanso** (`Services/RestAlerts.cs`): bipe sintetizado pelo próprio app (sem arquivo de áudio de terceiros);
+  com a janela em segundo plano, `notify-send` (Linux), `osascript` (macOS) e `FlashWindowEx` (Windows).
+- **Dados**: `%LOCALAPPDATA%\GymTrack`, `~/Library/Application Support/GymTrack` ou `~/.local/share/GymTrack`
+  (`GYMTRACK_DATA_DIR` troca a pasta). Placeholders próprios embutidos (`Resources/media/bundled`, texto sem
+  menção à galeria do celular) e as mesmas imagens de exercícios do celular (vinculadas no `.csproj`), copiados para a pasta de mídia
+  na primeira execução.
+- **Pacotes** (`tools/publish-desktop.sh`): autocontidos, sem *trimming* (o EF Core usa reflexão). Windows e Linux em
+  arquivo único; macOS em `.app` (Info.plist e ícone em `Packaging/`) com assinatura ad hoc gerada pelo SDK — sem
+  notarização, que exige a conta paga da Apple. Licenças e avisos de terceiros vão na pasta `licencas/` de cada pacote.
+
 ## Testes
 
 - **UnitTests**: regras de domínio (volume, 1RM, recordes, sugestão de carga, versionamento, rodízio, comparação, frequência,
@@ -169,6 +212,10 @@ da última série. A duração desconta o tempo pausado.
   biblioteca, programas, versionamento, preservação do histórico ao trocar/arquivar/excluir programas e renomear exercícios,
   registro de séries, recuperação após "fechamento inesperado", pausas, recordes (detecção e recálculo), dashboard,
   backup/restauração (ida e volta, arquivos inválidos, adulterados e falha no meio da restauração), dados de exemplo e CSV.
+- **Desktop.Tests**: o app de computador real (mesmo `App.axaml`, DI e SQLite) renderizado sem janela (Avalonia Headless):
+  percorre todas as telas com dados de exemplo nos temas escuro e claro e falha com erro de binding, exceção registrada ou
+  alerta de erro; executa um treino completo (série, descanso, diálogo, resumo); valida as rotas da navegação e que fechar
+  a janela grava séries recém-digitadas e pergunta sobre fichas não salvas. `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
 
 ## Pontos de extensão (preparados)
 

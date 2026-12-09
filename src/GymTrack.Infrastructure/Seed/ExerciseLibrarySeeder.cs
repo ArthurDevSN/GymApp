@@ -118,7 +118,7 @@ public sealed class ExerciseLibrarySeeder(IClock clock)
             foreach (var id in secondary.Where(id => exercise.SecondaryMuscles.All(s => s.MuscleGroupId != id)))
                 exercise.SecondaryMuscles.Add(new ExerciseSecondaryMuscle { ExerciseId = exercise.Id, MuscleGroupId = id });
 
-            SyncMedia(exercise, media.GetValueOrDefault(item.Key), now);
+            SyncMedia(db, exercise, media.GetValueOrDefault(item.Key), now);
         }
 
         settings.LibraryVersion = libraryVersion;
@@ -126,14 +126,14 @@ public sealed class ExerciseLibrarySeeder(IClock clock)
         await db.SaveChangesAsync(ct);
     }
 
-    private static void SyncMedia(Exercise exercise, MediaManifestItem? bundled, DateTime now)
+    private static void SyncMedia(GymTrackDbContext db, Exercise exercise, MediaManifestItem? bundled, DateTime now)
     {
         var userPrimary = exercise.Media.Any(m => m.IsPrimary && m.Source == MediaSource.UserImported);
         ExerciseMedia target;
         if (bundled is not null)
         {
             target = exercise.Media.FirstOrDefault(m => m.Source == MediaSource.Bundled && m.Path == bundled.File)
-                     ?? AddMedia(exercise, MediaSource.Bundled, bundled.File, now);
+                     ?? AddMedia(db, exercise, MediaSource.Bundled, bundled.File, now);
             target.MediaType = Enum.TryParse<MediaType>(bundled.MediaType, out var type) ? type : MediaType.Image;
             target.License = bundled.License;
             target.Attribution = bundled.Attribution;
@@ -143,7 +143,7 @@ public sealed class ExerciseLibrarySeeder(IClock clock)
         {
             var path = MediaPaths.PlaceholderFor(exercise.PrimaryMuscleGroupId);
             target = exercise.Media.FirstOrDefault(m => m.Source == MediaSource.Placeholder)
-                     ?? AddMedia(exercise, MediaSource.Placeholder, path, now);
+                     ?? AddMedia(db, exercise, MediaSource.Placeholder, path, now);
             target.Path = path;
         }
 
@@ -154,10 +154,13 @@ public sealed class ExerciseLibrarySeeder(IClock clock)
         }
     }
 
-    private static ExerciseMedia AddMedia(Exercise exercise, MediaSource source, string path, DateTime now)
+    private static ExerciseMedia AddMedia(GymTrackDbContext db, Exercise exercise, MediaSource source, string path, DateTime now)
     {
         var media = new ExerciseMedia { ExerciseId = exercise.Id, Source = source, Path = path, CreatedAt = now };
         exercise.Media.Add(media);
+        // Inclusão explícita: num exercício que já está no banco, o EF trataria a mídia nova (Id já preenchido)
+        // como registro existente e tentaria um UPDATE (falha ao atualizar a biblioteca de uma instalação antiga).
+        db.Add(media);
         return media;
     }
 

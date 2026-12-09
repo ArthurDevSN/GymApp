@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             x:Class="GymTrack.Desktop.Views.ProgramEditPage"
+             x:DataType="vm:ProgramEditViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page narrow">
+            <c:PageHeader Title="{Binding PageTitle}" BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" ToolTip.Tip="Salvar (Ctrl+S)" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Border Classes="card" Padding="24">
+                <StackPanel Spacing="18">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="overline" Text="NOME" />
+                        <TextBox x:Name="NameBox" Text="{Binding Name}" PlaceholderText="Ex.: Hipertrofia — Dezembro de 2026" MaxLength="100" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="overline" Text="OBJETIVO" />
+                            <ComboBox ItemsSource="{Binding GoalNames}" SelectedIndex="{Binding GoalIndex}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <CheckBox IsChecked="{Binding HasStartDate}" Padding="6,0,0,0" MinHeight="0">
+                                <TextBlock Classes="overline" Text="DATA DE INÍCIO" />
+                            </CheckBox>
+                            <CalendarDatePicker SelectedDate="{Binding StartDate}" IsEnabled="{Binding HasStartDate}"
+                                                HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <CheckBox IsChecked="{Binding HasEndDate}" Padding="6,0,0,0" MinHeight="0">
+                                <TextBlock Classes="overline" Text="DATA DE ENCERRAMENTO" />
+                            </CheckBox>
+                            <CalendarDatePicker SelectedDate="{Binding EndDate}" IsEnabled="{Binding HasEndDate}"
+                                                HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="overline" Text="DESCRIÇÃO" />
+                        <TextBox Classes="multiline" Text="{Binding Description}" MaxLength="1000"
+                                 PlaceholderText="Ex.: ABCDE com foco em membros superiores" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="overline" Text="OBSERVAÇÕES" />
+                        <TextBox Classes="multiline" Text="{Binding Notes}" MaxLength="2000"
+                                 PlaceholderText="Periodização, cadência, técnicas avançadas..." />
+                    </StackPanel>
+
+                    <Border Classes="soft" Padding="16,12" IsVisible="{Binding IsNew}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                            <ToggleSwitch IsChecked="{Binding SetActive}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Classes="body semibold" Text="Definir como programa ativo" />
+                                <TextBlock Classes="small wrap" Text="Apenas um programa fica ativo por vez; o anterior será desativado (nada é apagado)." />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" HorizontalAlignment="Left" MinWidth="140" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

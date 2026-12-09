@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.ExercisesPage"
+             x:DataType="vm:ExercisesViewModel">
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <c:PageHeader Title="Exercícios" Subtitle="Biblioteca com execução, músculos trabalhados e seus recordes">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Command="{Binding CreateCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="icon small" Text="{x:Static h:Icons.Plus}" Foreground="{StaticResource OnAccentBrush}" />
+                            <TextBlock Text="Novo exercício" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <c:ExerciseFilterBar />
+
+            <Panel IsVisible="{Binding IsLoaded}">
+<Border Classes="card" Padding="32" IsVisible="{Binding !Items.Count}">
+                <StackPanel Spacing="10" HorizontalAlignment="Center">
+                    <TextBlock Classes="icon" Text="{x:Static h:Icons.Search}" FontSize="44" HorizontalAlignment="Center" />
+                    <TextBlock Classes="body secondary" Text="Nenhum exercício encontrado com esses filtros." HorizontalAlignment="Center" />
+                    <Button Classes="outline" Content="Criar exercício personalizado" Command="{Binding CreateCommand}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+</Panel>
+
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" ColumnSpacing="12" RowSpacing="12" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ExerciseListItem">
+                        <Button Classes="item" Padding="10"
+                                Opacity="{Binding IsArchived, Converter={x:Static c:Converters.ArchivedOpacity}}"
+                                Command="{Binding $parent[ItemsControl].((vm:ExercisesViewModel)DataContext).OpenCommand}"
+                                CommandParameter="{Binding}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                <Border Classes="thumb" Width="60" Height="60">
+                                    <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Classes="body semibold trim" Text="{Binding Name}" />
+                                    <TextBlock Classes="small trim" Text="{Binding Subtitle}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Border Classes="pill accent" Padding="6,1" IsVisible="{Binding IsCustom}">
+                                            <TextBlock Classes="small bold accent" FontSize="10" Text="Personalizado" />
+                                        </Border>
+                                        <Border Classes="pill" Padding="6,1" IsVisible="{Binding IsArchived}">
+                                            <TextBlock Classes="small" FontSize="10" Text="Arquivado" />
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                                <Panel Grid.Column="2">
+                                    <Button Classes="icon" Content="{x:Static h:Icons.StarOutline}" IsVisible="{Binding !IsFavorite}" ToolTip.Tip="Favoritar"
+                                            Command="{Binding $parent[ItemsControl].((vm:ExercisesViewModel)DataContext).ToggleFavoriteCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <Button Classes="icon gold" Content="{x:Static h:Icons.Star}" IsVisible="{Binding IsFavorite}" ToolTip.Tip="Remover dos favoritos"
+                                            Command="{Binding $parent[ItemsControl].((vm:ExercisesViewModel)DataContext).ToggleFavoriteCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Panel>
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

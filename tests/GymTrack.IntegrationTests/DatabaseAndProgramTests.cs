@@ -6,6 +6,7 @@ using GymTrack.Domain.Common;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
+using GymTrack.Infrastructure.Seed;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymTrack.IntegrationTests;
@@ -145,6 +146,92 @@ public class ExerciseLibraryTests
 
         await service.ResetImageAsync(id);
         Assert.NotEqual(MediaSource.UserImported, (await service.GetAsync(id))!.PrimaryMedia!.Source);
+    }
+
+    [Fact]
+    public void Bundled_images_have_files_and_real_credits()
+    {
+        var manifest = ExerciseLibrarySeeder.LoadMediaManifest();
+        var keys = ExerciseLibrarySeeder.LoadLibrary().Exercises.Select(e => e.Key).ToHashSet();
+        var root = RepoRoot();
+        var media = Path.Combine(root, "src", "GymTrack.Mobile", "Resources", "Raw", "media");
+        var credits = File.ReadAllText(Path.Combine(root, "docs", "licenses", "imagens-exercicios.md"));
+
+        Assert.True(manifest.Version >= 2);
+        Assert.NotEmpty(manifest.Items);
+        Assert.Equal(manifest.Items.Count, manifest.Items.Select(i => i.ExerciseKey).Distinct().Count());
+        foreach (var item in manifest.Items)
+        {
+            Assert.Contains(item.ExerciseKey, keys);
+            Assert.StartsWith("bundled/exercises/", item.File);
+            Assert.False(string.IsNullOrWhiteSpace(item.License), item.ExerciseKey);
+            Assert.False(string.IsNullOrWhiteSpace(item.Attribution), item.ExerciseKey);
+            Assert.StartsWith("https://", item.SourceUrl);
+            Assert.True(File.Exists(Path.Combine(media, item.File)), $"Arquivo ausente: {item.File}");
+            Assert.Contains($"`{Path.GetFileName(item.File)}`", credits);
+        }
+
+        // Nenhum arquivo empacotado fica sem registro (e, portanto, sem crédito).
+        var registered = manifest.Items.Select(i => Path.GetFileName(i.File)).ToHashSet();
+        Assert.All(Directory.GetFiles(Path.Combine(media, "bundled", "exercises")), f => Assert.Contains(Path.GetFileName(f), registered));
+    }
+
+    [Fact]
+    public async Task Library_images_replace_placeholders_on_update_but_keep_user_images()
+    {
+        var manifest = ExerciseLibrarySeeder.LoadMediaManifest().Items.ToDictionary(i => i.ExerciseKey);
+        await using var first = await TestApp.CreateAsync();
+        await using (var db = first.CreateDb())
+        {
+            foreach (var e in await db.Exercises.Include(e => e.Media).Where(e => e.SeedKey != null).ToListAsync())
+            {
+                var primary = e.Media.Single(m => m.IsPrimary);
+                if (manifest.TryGetValue(e.SeedKey!, out var item))
+                {
+                    Assert.Equal(MediaSource.Bundled, primary.Source);
+                    Assert.Equal(item.File, primary.Path);
+                    Assert.Equal(item.License, primary.License);
+                    Assert.Equal(item.Attribution, primary.Attribution);
+                }
+                else
+                {
+                    Assert.Equal(MediaSource.Placeholder, primary.Source);
+                }
+            }
+        }
+
+        // Simula uma instalação feita com o manifesto 1: só placeholders, e uma foto escolhida pelo usuário.
+        var bench = await first.ExerciseIdAsync("supino-reto-barra");
+        var curl = await first.ExerciseIdAsync("rosca-direta-barra");
+        await first.Get<ExerciseService>().SetImageAsync(curl, new MemoryStream([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]), ".png");
+        await using (var db = first.CreateDb())
+        {
+            var exercise = await db.Exercises.Include(e => e.Media).SingleAsync(e => e.Id == bench);
+            db.RemoveRange(exercise.Media);
+            db.Add(new ExerciseMedia
+            {
+                ExerciseId = bench, Source = MediaSource.Placeholder, IsPrimary = true, CreatedAt = first.Clock.UtcNow,
+                Path = MediaPaths.PlaceholderFor(exercise.PrimaryMuscleGroupId)
+            });
+            (await db.Settings.SingleAsync()).LibraryVersion = 1001;
+            await db.SaveChangesAsync();
+        }
+
+        await using var app = await first.RestartAsync();
+        var service = app.Get<ExerciseService>();
+        Assert.Equal(MediaSource.Bundled, (await service.GetAsync(bench))!.PrimaryMedia!.Source);
+        Assert.Equal(MediaSource.UserImported, (await service.GetAsync(curl))!.PrimaryMedia!.Source);
+
+        // "Restaurar imagem" volta para a ilustração da biblioteca, não para o placeholder antigo.
+        await service.ResetImageAsync(curl);
+        Assert.Equal(MediaSource.Bundled, (await service.GetAsync(curl))!.PrimaryMedia!.Source);
+    }
+
+    private static string RepoRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "GymTrack.sln"))) return dir.FullName;
+        throw new InvalidOperationException("Raiz do repositório não encontrada.");
     }
 }
 

@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    GymTrack para computador (Windows, macOS e Linux) com Avalonia UI.
+    Reaproveita Domain, Application e Infrastructure do app de celular: mesmas regras, mesmo banco e mesmo formato de backup.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>GymTrack.Desktop</RootNamespace>
+    <AssemblyName>GymTrack</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\gymtrack.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- Pacotes (tools/publish-desktop.sh): autocontidos, sem símbolos de depuração. Sem "trimming": o EF Core usa reflexão. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PublishTrimmed>false</PublishTrimmed>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.Avalonia" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GymTrack.Infrastructure\GymTrack.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <!-- Fonte de ícones e constantes compartilhadas com o app de celular (um único subconjunto MDI). -->
+    <AvaloniaResource Include="..\GymTrack.Mobile\Resources\Fonts\MaterialDesignIcons.ttf" Link="Assets\Fonts\MaterialDesignIcons.ttf" />
+    <Compile Include="..\GymTrack.Mobile\Helpers\Icons.cs" Link="Helpers\Icons.cs" />
+    <!-- Placeholders próprios (mesmos nomes do celular; o texto sugere trocar por uma imagem do computador),
+         copiados para a pasta de mídia na primeira execução. -->
+    <EmbeddedResource Include="Resources\media\bundled\*.png" LogicalName="media/bundled/%(Filename)%(Extension)" />
+    <!-- Ilustrações dos exercícios: as mesmas do celular (uma única cópia no repositório; créditos em docs/licenses). -->
+    <EmbeddedResource Include="..\GymTrack.Mobile\Resources\Raw\media\bundled\exercises\*.*"
+                      Link="Resources\media\bundled\exercises\%(Filename)%(Extension)"
+                      LogicalName="media/bundled/exercises/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

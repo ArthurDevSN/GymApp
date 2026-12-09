@@ -49,7 +49,7 @@ public sealed class AppStartup(
     }
 
     /// <summary>Revisão das imagens empacotadas: incremente ao trocar arquivos de media/bundled sem mudar a versão do app.</summary>
-    private const int BundledMediaRevision = 2; // 2: placeholders no tema dourado
+    private const int BundledMediaRevision = 3; // 2: placeholders no tema dourado · 3: ilustrações dos exercícios
 
     /// <summary>Copia placeholders e imagens empacotadas para a pasta local de mídia (uma vez por versão do app).</summary>
     private async Task InstallBundledMediaAsync()

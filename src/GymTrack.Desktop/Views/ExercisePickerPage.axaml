@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.ExercisePickerPage"
+             x:DataType="vm:ExercisePickerViewModel">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollViewer>
+            <StackPanel Classes="page">
+                <c:PageHeader Title="{Binding PageTitle}" Subtitle="Clique nos exercícios para selecionar; a ordem dos cliques vira a ordem na lista."
+                              BackCommand="{Binding BackCommand}" />
+
+                <c:ExerciseFilterBar />
+
+                <Panel IsVisible="{Binding IsLoaded}">
+<Border Classes="card" Padding="32" IsVisible="{Binding !Items.Count}">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <TextBlock Classes="icon" Text="{x:Static h:Icons.Search}" FontSize="44" HorizontalAlignment="Center" />
+                        <TextBlock Classes="body secondary" Text="Nenhum exercício encontrado com esses filtros." HorizontalAlignment="Center" />
+                        <Button Classes="outline" Content="Criar exercício personalizado" Command="{Binding CreateCustomCommand}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+</Panel>
+
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2" ColumnSpacing="12" RowSpacing="12" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ExerciseListItem">
+                            <Button Classes="item" Classes.selected="{Binding IsSelected}" Padding="10"
+                                    Command="{Binding $parent[ItemsControl].((vm:ExercisePickerViewModel)DataContext).ToggleCommand}"
+                                    CommandParameter="{Binding}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <Border Classes="thumb" Width="56" Height="56">
+                                        <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                        <TextBlock Classes="body semibold trim" Text="{Binding Name}" />
+                                        <TextBlock Classes="small trim" Text="{Binding Subtitle}" />
+                                        <Border Classes="pill accent" Padding="6,1" HorizontalAlignment="Left" IsVisible="{Binding IsCustom}">
+                                            <TextBlock Classes="small bold accent" FontSize="10" Text="Personalizado" />
+                                        </Border>
+                                    </StackPanel>
+                                    <Panel Grid.Column="2" Margin="0,0,6,0">
+                                        <TextBlock Classes="icon" Text="{x:Static h:Icons.PlusCircle}" FontSize="26" IsVisible="{Binding !IsSelected}" />
+                                        <TextBlock Classes="icon accent" Text="{x:Static h:Icons.CheckCircle}" FontSize="26" IsVisible="{Binding IsSelected}" />
+                                    </Panel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+            <Grid Classes="page" Margin="36,12" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Button Classes="ghost" Content="Criar exercício personalizado" Command="{Binding CreateCustomCommand}" />
+                <Button Grid.Column="2" Classes="primary" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}"
+                        IsEnabled="{Binding HasSelection}" MinWidth="220" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
