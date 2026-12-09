@@ -1,0 +1,128 @@
+namespace GymTrack.Domain.Enums;
+
+/// <summary>Status de um programa de treinamento. Apenas um programa pode estar ativo.</summary>
+public enum ProgramStatus
+{
+    Active = 1,
+    Inactive = 2,
+    Archived = 3
+}
+
+public enum TrainingGoal
+{
+    Hypertrophy = 1,
+    Strength = 2,
+    Cutting = 3,
+    Bulking = 4,
+    Endurance = 5,
+    Maintenance = 6,
+    Conditioning = 7,
+    Other = 99
+}
+
+public enum EquipmentType
+{
+    Barbell = 1,
+    Dumbbell = 2,
+    Machine = 3,
+    Cable = 4,
+    Bodyweight = 5,
+    SmithMachine = 6,
+    Kettlebell = 7,
+    EzBar = 8,
+    ResistanceBand = 9,
+    CardioMachine = 10,
+    Other = 99
+}
+
+/// <summary>Define quais métricas fazem sentido para o exercício.</summary>
+public enum ExerciseType
+{
+    /// <summary>Carga externa × repetições (ex.: supino).</summary>
+    WeightReps = 1,
+    /// <summary>Somente peso corporal; registra repetições (ex.: flexão).</summary>
+    Bodyweight = 2,
+    /// <summary>Peso corporal + carga adicional (ex.: barra fixa com lastro).</summary>
+    WeightedBodyweight = 3,
+    /// <summary>Peso corporal com assistência; a carga registrada é a assistência (menor = melhor).</summary>
+    AssistedBodyweight = 4,
+    /// <summary>Baseado em duração (ex.: prancha).</summary>
+    Duration = 5,
+    /// <summary>Cardio: duração e distância opcional.</summary>
+    Cardio = 6
+}
+
+public enum SetType
+{
+    Warmup = 1,
+    Preparatory = 2,
+    Working = 3,
+    DropSet = 4,
+    BackOff = 5,
+    Failure = 6
+}
+
+public enum SessionStatus
+{
+    InProgress = 1,
+    Paused = 2,
+    Completed = 3
+}
+
+public enum MediaType
+{
+    Image = 1,
+    Gif = 2,
+    Video = 3
+}
+
+public enum MediaSource
+{
+    Placeholder = 1,
+    Bundled = 2,
+    UserImported = 3
+}
+
+public enum RecordType
+{
+    MaxWeight = 1,
+    MaxRepsAtWeight = 2,
+    MaxSessionVolume = 3,
+    MaxEstimatedOneRepMax = 4,
+    MaxReps = 5,
+    MaxDuration = 6,
+    MaxDistance = 7
+}
+
+public enum WeightUnit
+{
+    Kg = 1,
+    Lb = 2
+}
+
+public enum ThemePreference
+{
+    System = 0,
+    Dark = 1,
+    Light = 2
+}
+
+[Flags]
+public enum WeekDays
+{
+    None = 0,
+    Sunday = 1,
+    Monday = 2,
+    Tuesday = 4,
+    Wednesday = 8,
+    Thursday = 16,
+    Friday = 32,
+    Saturday = 64
+}
+
+public static class WeekDaysExtensions
+{
+    public static WeekDays ToFlag(this DayOfWeek day) => (WeekDays)(1 << (int)day);
+
+    public static bool Includes(this WeekDays days, DayOfWeek day) => (days & day.ToFlag()) != 0;
+}

@@ -1,0 +1,116 @@
+using CommunityToolkit.Maui;
+using GymTrack.Application;
+using GymTrack.Infrastructure;
+using GymTrack.Infrastructure.Media;
+using GymTrack.Mobile.Services;
+using GymTrack.Mobile.ViewModels;
+using GymTrack.Mobile.Views;
+using LiveChartsCore.SkiaSharpView.Maui;
+using Microsoft.Extensions.Logging;
+using SkiaSharp.Views.Maui.Controls.Hosting;
+
+namespace GymTrack.Mobile;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        // Inicialização explícita do SQLite nativo (seguro com trimming no build Release).
+        SQLitePCL.Batteries_V2.Init();
+#if ANDROID
+        GymTrack.Mobile.Platforms.Android.EmulationQuirks.Apply();
+        GymTrack.Mobile.Platforms.Android.HandlerCustomizations.Apply();
+#elif IOS
+        GymTrack.Mobile.Platforms.iOS.HandlerCustomizations.Apply();
+#endif
+
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .UseMauiCommunityToolkit()
+            .UseSkiaSharp()
+            .UseLiveCharts()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("Inter_400Regular.ttf", "InterRegular");
+                fonts.AddFont("Inter_500Medium.ttf", "InterMedium");
+                fonts.AddFont("Inter_600SemiBold.ttf", "InterSemiBold");
+                fonts.AddFont("Inter_700Bold.ttf", "InterBold");
+                fonts.AddFont("Inter_800ExtraBold.ttf", "InterExtraBold");
+                fonts.AddFont("MaterialDesignIcons.ttf", "MDI");
+            });
+
+        var dataDirectory = FileSystem.AppDataDirectory;
+#if IOS
+        dataDirectory = Platforms.iOS.IosStorage.PrepareDataDirectory(dataDirectory);
+#endif
+        var storage = new StorageOptions
+        {
+            DatabasePath = Path.Combine(dataDirectory, "gymtrack.db3"),
+            MediaRootPath = Path.Combine(dataDirectory, "media"),
+            BackupsPath = Path.Combine(dataDirectory, "backups"),
+            AppVersion = AppInfo.Current.VersionString
+        };
+
+        builder.Services
+            .AddGymTrackInfrastructure(storage)
+            .AddGymTrackApplication();
+
+        // Serviços do app
+        builder.Services.AddSingleton<INavigationService, NavigationService>();
+        builder.Services.AddSingleton<IDialogService, DialogService>();
+        builder.Services.AddSingleton<HapticsService>();
+        builder.Services.AddSingleton<AppStartup>();
+        builder.Services.AddSingleton<AppServices>();
+        builder.Services.AddSingleton<RestTimerService>();
+        builder.Services.AddSingleton<WorkoutLauncher>();
+        builder.Services.AddSingleton<ShareService>();
+        builder.Services.AddSingleton<ImagePickerService>();
+        builder.Services.AddSingleton<NotificationPermissionService>();
+#if ANDROID
+        builder.Services.AddSingleton<IRestTimerPlatform, Platforms.Android.AndroidRestTimerPlatform>();
+        builder.Services.AddSingleton<IFileExporter, Platforms.Android.AndroidFileExporter>();
+#elif IOS
+        builder.Services.AddSingleton<IRestTimerPlatform, Platforms.iOS.IosRestTimerPlatform>();
+        builder.Services.AddSingleton<IFileExporter, Platforms.iOS.IosFileExporter>();
+#else
+        builder.Services.AddSingleton<IRestTimerPlatform, NullRestTimerPlatform>();
+        builder.Services.AddSingleton<IFileExporter, UnsupportedFileExporter>();
+#endif
+
+        // Shell, páginas e ViewModels
+        builder.Services.AddSingleton<AppShell>();
+        AddPage<DashboardPage, DashboardViewModel>(builder.Services);
+        AddPage<ProgramsPage, ProgramsViewModel>(builder.Services);
+        AddPage<ProgramDetailPage, ProgramDetailViewModel>(builder.Services);
+        AddPage<ProgramEditPage, ProgramEditViewModel>(builder.Services);
+        AddPage<TemplateEditPage, TemplateEditViewModel>(builder.Services);
+        AddPage<TemplateVersionsPage, TemplateVersionsViewModel>(builder.Services);
+        AddPage<ExercisesPage, ExercisesViewModel>(builder.Services);
+        AddPage<ExerciseDetailPage, ExerciseDetailViewModel>(builder.Services);
+        AddPage<ExerciseEditPage, ExerciseEditViewModel>(builder.Services);
+        AddPage<ExercisePickerPage, ExercisePickerViewModel>(builder.Services);
+        AddPage<SessionPage, SessionViewModel>(builder.Services);
+        AddPage<SessionSummaryPage, SessionSummaryViewModel>(builder.Services);
+        AddPage<HistoryPage, HistoryViewModel>(builder.Services);
+        AddPage<SessionDetailPage, SessionDetailViewModel>(builder.Services);
+        AddPage<SessionComparePage, SessionCompareViewModel>(builder.Services);
+        AddPage<ProgressPage, ProgressViewModel>(builder.Services);
+        AddPage<ExerciseProgressPage, ExerciseProgressViewModel>(builder.Services);
+        AddPage<SettingsPage, SettingsViewModel>(builder.Services);
+        AddPage<ImageViewerPage, ImageViewerViewModel>(builder.Services);
+
+#if DEBUG
+        builder.Logging.AddDebug();
+#endif
+        return builder.Build();
+    }
+
+    private static void AddPage<TPage, TViewModel>(IServiceCollection services)
+        where TPage : Page
+        where TViewModel : class
+    {
+        services.AddTransient<TPage>();
+        services.AddTransient<TViewModel>();
+    }
+}

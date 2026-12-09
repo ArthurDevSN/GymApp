@@ -1,0 +1,11 @@
+{
+  // Imagens de execução empacotadas com o app (pasta GymTrack.Mobile/Resources/Raw/media/).
+  // Adicione apenas imagens próprias, de domínio público ou com licença compatível,
+  // informando a licença e a atribuição REAIS de cada arquivo. Sem entrada = placeholder.
+  // Exemplo:
+  // { "exerciseKey": "supino-reto-barra", "file": "bundled/exercises/supino-reto-barra.webp",
+  //   "license": "CC0 1.0", "attribution": "Autor", "sourceUrl": "https://..." }
+  // Ao alterar este arquivo, incremente "version" para que o app atualize os registros.
+  "version": 1,
+  "items": []
+}

@@ -1,0 +1,89 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Plataformas: Android sempre; iOS é incluído automaticamente no macOS. No Windows o iOS exige um Mac pareado
+    ("Pair to Mac"); para habilitá-lo, use -p:GymTrackIncludeIos=true ou troque o valor abaixo por true.
+  -->
+  <PropertyGroup>
+    <GymTrackIncludeIos Condition="'$(GymTrackIncludeIos)' == '' and $([MSBuild]::IsOSPlatform('osx'))">true</GymTrackIncludeIos>
+    <GymTrackIncludeIos Condition="'$(GymTrackIncludeIos)' == ''">false</GymTrackIncludeIos>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="'$(GymTrackIncludeIos)' == 'true'">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>GymTrack.Mobile</RootNamespace>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+
+    <ApplicationTitle>GymTrack</ApplicationTitle>
+    <ApplicationId>com.gymtrack.app</ApplicationId>
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <NoWarn>$(NoWarn);XC0103</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <!--
+      O EF Core monta o modelo e compila expressões em tempo de execução. No iOS isso só funciona com o interpretador
+      Mono habilitado: sem ele o SDK desliga o suporte a código dinâmico e o EF Core recusa montar o modelo.
+      Debug: tudo interpretado (builds rápidos). Release: tudo compilado AOT, com o interpretador só para código dinâmico.
+    -->
+    <UseInterpreter Condition="'$(Configuration)' == 'Debug'">true</UseInterpreter>
+    <MtouchInterpreter Condition="'$(Configuration)' != 'Debug'">-all</MtouchInterpreter>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidLinkTool>r8</AndroidLinkTool>
+  </PropertyGroup>
+
+  <!-- Manifesto de privacidade exigido pela Apple para apps .NET (APIs de "motivo obrigatório"). -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+    <BundleResource Include="Platforms\iOS\PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0E0D0B" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0E0D0B" BaseSize="160,160" />
+    <MauiImage Include="Resources\Images\*" />
+    <MauiFont Include="Resources\Fonts\*" />
+    <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" />
+    <PackageReference Include="CommunityToolkit.Maui" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.Maui" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GymTrack.Infrastructure\GymTrack.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- EF Core e a camada de dados usam reflexão: preservados integralmente no build Release (trimming). -->
+  <ItemGroup>
+    <TrimmerRootAssembly Include="GymTrack.Domain" />
+    <TrimmerRootAssembly Include="GymTrack.Application" />
+    <TrimmerRootAssembly Include="GymTrack.Infrastructure" />
+    <TrimmerRootAssembly Include="Microsoft.EntityFrameworkCore" />
+    <TrimmerRootAssembly Include="Microsoft.EntityFrameworkCore.Relational" />
+    <TrimmerRootAssembly Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <TrimmerRootAssembly Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+</Project>

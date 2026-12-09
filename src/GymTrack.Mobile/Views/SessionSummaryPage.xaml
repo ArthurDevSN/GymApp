@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.SessionSummaryPage"
+            x:DataType="vm:SessionSummaryViewModel"
+            Shell.NavBarIsVisible="False"
+            Shell.TabBarIsVisible="False"
+            SafeAreaEdges="Container"
+            Title="Resumo">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,40,20,24" Spacing="16">
+                <Border x:Name="Badge" WidthRequest="96" HeightRequest="96" StrokeShape="RoundRectangle 48" StrokeThickness="0"
+                        BackgroundColor="{StaticResource Accent}" HorizontalOptions="Center">
+                    <Label Text="{x:Static h:Icons.CheckBold}" Style="{StaticResource Icon}" FontSize="52" TextColor="{StaticResource OnAccent}" />
+                </Border>
+                <Label Text="Treino concluído!" Style="{StaticResource H1}" HorizontalOptions="Center" />
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="{Binding Name}" Style="{StaticResource H3}" HorizontalTextAlignment="Center" />
+                    <Label Text="{Binding DateText}" Style="{StaticResource Secondary}" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+
+                <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding Stats}" BindableLayout.ItemTemplate="{StaticResource StatTemplate}" />
+
+                <Border Style="{StaticResource CardAlt}" IsVisible="{Binding ComparisonText, Converter={StaticResource HasText}}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="{x:Static h:Icons.Compare}" Style="{StaticResource IconAccent}" />
+                        <Label Grid.Column="1" Text="{Binding ComparisonText}" Style="{StaticResource Secondary}" />
+                    </Grid>
+                </Border>
+
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding HasRecords}">
+                    <Label Text="Novos recordes pessoais" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource HeroCard}" Padding="14,8">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Records}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RecordItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,8">
+                                        <Label Text="{x:Static h:Icons.Trophy}" Style="{StaticResource IconAccent}" FontSize="24" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                            <Label Text="{Binding ExerciseName}" FontFamily="InterSemiBold" />
+                                            <Label Text="{Binding Title}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="2" HorizontalOptions="End">
+                                            <Label Text="{Binding Value}" FontFamily="InterBold" HorizontalOptions="End" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11" HorizontalOptions="End" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowNoRecords}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Label Text="{x:Static h:Icons.Fire}" Style="{StaticResource IconAccent}" FontSize="26" />
+                        <Label Grid.Column="1" Text="Sem recordes desta vez — consistência é o que constrói resultados. Continue assim!" Style="{StaticResource Secondary}" />
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="10" Padding="20,10,20,20">
+            <Button Text="Ver detalhes" Style="{StaticResource SecondaryButton}" Command="{Binding DetailsCommand}" />
+            <Button Grid.Column="1" Text="Concluir" Command="{Binding DoneCommand}" />
+        </Grid>
+    </Grid>
+</c:BasePage>

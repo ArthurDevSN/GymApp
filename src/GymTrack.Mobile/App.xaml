@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+             xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Mobile.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
+                <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <toolkit:InvertedBoolConverter x:Key="Not" />
+            <toolkit:IsNotNullConverter x:Key="NotNull" />
+            <toolkit:IsNullConverter x:Key="IsNull" />
+            <toolkit:IsStringNotNullOrEmptyConverter x:Key="HasText" />
+
+            <!-- Chip selecionável compartilhado (filtros, dias, grupos musculares) -->
+            <DataTemplate x:Key="ChipTemplate" x:DataType="vm:ChipItem">
+                <Border Padding="14,8" Margin="0,0,6,6" StrokeShape="RoundRectangle 16" StrokeThickness="0" MinimumHeightRequest="36"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource LightSurfaceAlt}, Dark={StaticResource DarkSurfaceAlt}}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                            <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding TapCommand}" CommandParameter="{Binding .}" />
+                    </Border.GestureRecognizers>
+                    <Label Text="{Binding Label}" FontFamily="InterSemiBold" FontSize="14" VerticalOptions="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                </Border>
+            </DataTemplate>
+
+            <!-- Cartão de sessão compartilhado (histórico, calendário, comparação) -->
+            <DataTemplate x:Key="SessionCardTemplate" x:DataType="vm:SessionCardItem">
+                <Border Style="{StaticResource Card}" Padding="12" Margin="0,0,0,8">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding TapCommand}" CommandParameter="{Binding .}" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Style="{StaticResource CardAlt}" Padding="8,6" WidthRequest="54" VerticalOptions="Center">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Day}" FontFamily="InterExtraBold" FontSize="19" HorizontalOptions="Center" />
+                                <Label Text="{Binding Month}" Style="{StaticResource Caption}" FontSize="11" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding ProgramName}" Style="{StaticResource Caption}" IsVisible="{Binding HasProgram}" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding MuscleText}" Style="{StaticResource AccentText}" FontSize="12" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
+
+            <!-- Indicador (ícone, valor, rótulo) -->
+            <DataTemplate x:Key="StatTemplate" x:DataType="vm:StatItem">
+                <Border Style="{StaticResource Card}" Padding="14" FlexLayout.Basis="48.5%" Margin="0,0,0,10">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding Icon}" Style="{StaticResource IconAccent}" FontSize="20" HorizontalOptions="Start" />
+                        <Label Text="{Binding Value}" Style="{StaticResource StatValue}" />
+                        <Label Text="{Binding Label}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

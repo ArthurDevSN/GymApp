@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Marca: dourado. Os valores são espelhados em Helpers/Palette (cores usadas em código). -->
+    <Color x:Key="Accent">#E0B23E</Color>
+    <Color x:Key="OnAccent">#14110B</Color>
+    <Color x:Key="Danger">#FF5A5F</Color>
+    <Color x:Key="Warning">#FF8A3D</Color>
+    <Color x:Key="Info">#4DB6FF</Color>
+
+    <!-- Tema escuro (padrão): preto quente com dourado -->
+    <Color x:Key="DarkBackground">#0E0D0B</Color>
+    <Color x:Key="DarkSurface">#181613</Color>
+    <Color x:Key="DarkSurfaceAlt">#221F1B</Color>
+    <Color x:Key="DarkBorder">#2D2924</Color>
+    <Color x:Key="DarkTextPrimary">#F5F2EC</Color>
+    <Color x:Key="DarkTextSecondary">#A8A096</Color>
+    <Color x:Key="DarkTextTertiary">#6F685F</Color>
+    <Color x:Key="DarkAccentText">#E0B23E</Color>
+    <Color x:Key="DarkAccentSoft">#29E0B23E</Color>
+
+    <!-- Tema claro: branco com dourado. Texto e ícones dourados usam um tom escuro (contraste mínimo de 4,5:1 sobre o branco). -->
+    <Color x:Key="LightBackground">#F7F6F3</Color>
+    <Color x:Key="LightSurface">#FFFFFF</Color>
+    <Color x:Key="LightSurfaceAlt">#F1EEE8</Color>
+    <Color x:Key="LightBorder">#E5E0D7</Color>
+    <Color x:Key="LightTextPrimary">#17140F</Color>
+    <Color x:Key="LightTextSecondary">#5F584E</Color>
+    <Color x:Key="LightTextTertiary">#8C8478</Color>
+    <Color x:Key="LightAccentText">#83650F</Color>
+    <Color x:Key="LightAccentSoft">#3DE0B23E</Color>
+    <Color x:Key="LightChartAccent">#B8860B</Color>
+    <Color x:Key="LightDanger">#C9343A</Color>
+
+</ResourceDictionary>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema claro (values-night tem o escuro). A barra de status acompanha o tema em tempo de execução (SystemBars);
+         aqui ela fica escura para combinar com a tela de abertura. colorAccent: cursor, alças de seleção e calendário. -->
+    <color name="colorPrimary">#F7F6F3</color>
+    <color name="colorPrimaryDark">#0E0D0B</color>
+    <color name="colorAccent">#83650F</color>
+</resources>

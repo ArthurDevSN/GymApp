@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.ProgramDetailPage"
+            x:DataType="vm:ProgramDetailViewModel"
+            Title="Programa">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Mais opções" Command="{Binding MoreCommand}">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.Dots}" Size="24"
+                                 Color="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,4,16,28" Spacing="14">
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <HorizontalStackLayout Spacing="6">
+                        <Border Style="{StaticResource AccentChip}" Padding="8,3" IsVisible="{Binding IsActive}">
+                            <Label Text="Ativo" FontSize="11" FontFamily="InterBold" />
+                        </Border>
+                        <Border Style="{StaticResource Chip}" Padding="8,3" IsVisible="{Binding IsActive, Converter={StaticResource Not}}">
+                            <Label Text="{Binding StatusText}" Style="{StaticResource Caption}" FontSize="11" />
+                        </Border>
+                        <Border Style="{StaticResource Chip}" Padding="8,3" IsVisible="{Binding IsSample}">
+                            <Label Text="Exemplo" Style="{StaticResource Caption}" FontSize="11" />
+                        </Border>
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding Name}" Style="{StaticResource H2}" />
+                    <Label Style="{StaticResource Secondary}">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="{Binding GoalText}" FontFamily="InterSemiBold" />
+                                <Span Text=" · " />
+                                <Span Text="{Binding DatesText}" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                    <Label Text="{Binding Description}" Style="{StaticResource Secondary}" IsVisible="{Binding Description, Converter={StaticResource HasText}}" />
+                    <Label Text="{Binding Notes}" Style="{StaticResource Caption}" IsVisible="{Binding Notes, Converter={StaticResource HasText}}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource CardAlt}" IsVisible="{Binding IsArchived}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Label Text="Programa arquivado. Fichas, versões e sessões continuam disponíveis para consulta." Style="{StaticResource Secondary}" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Desarquivar" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleArchiveCommand}" />
+                </Grid>
+            </Border>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding IsArchived, Converter={StaticResource Not}}">
+                <Button Text="Ativar programa" Command="{Binding ToggleActiveCommand}" IsVisible="{Binding IsActive, Converter={StaticResource Not}}" />
+                <Button Text="Desativar" Style="{StaticResource SecondaryButton}" Command="{Binding ToggleActiveCommand}" IsVisible="{Binding IsActive}" />
+                <Button Grid.Column="1" Text="Editar dados" Style="{StaticResource SecondaryButton}" Command="{Binding EditCommand}" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Text="Fichas de treino" Style="{StaticResource SectionTitle}" />
+                <Button Grid.Column="1" Text="+ Nova ficha" Style="{StaticResource GhostButton}" Command="{Binding AddTemplateCommand}"
+                        IsVisible="{Binding IsArchived, Converter={StaticResource Not}}" />
+            </Grid>
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding ShowNoTemplates}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Nenhuma ficha ainda" Style="{StaticResource H3}" />
+                    <Label Text="Crie fichas como Treino A, B, C... e adicione os exercícios de cada uma." Style="{StaticResource Secondary}" />
+                    <Button Text="Criar primeira ficha" Command="{Binding AddTemplateCommand}" IsVisible="{Binding IsArchived, Converter={StaticResource Not}}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Templates}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ProgramTemplateItem">
+                        <Border Style="{StaticResource Card}" Padding="16,12">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsArchived}" Value="True">
+                                    <Setter Property="Opacity" Value="0.6" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenTemplateCommand, Source={RelativeSource AncestorType={x:Type vm:ProgramDetailViewModel}}, x:DataType=vm:ProgramDetailViewModel}" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                                    <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="16" />
+                                    <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding MuscleText}" Style="{StaticResource AccentText}" FontSize="12" IsVisible="{Binding MuscleText, Converter={StaticResource HasText}}" />
+                                    <Label Text="{Binding DaysText}" Style="{StaticResource Caption}" IsVisible="{Binding HasDays}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="{x:Static h:Icons.Swap}" Rotation="90" Style="{StaticResource IconButton}"
+                                        SemanticProperties.Description="Reordenar ficha"
+                                        Command="{Binding MoveTemplateCommand, Source={RelativeSource AncestorType={x:Type vm:ProgramDetailViewModel}}, x:DataType=vm:ProgramDetailViewModel}" CommandParameter="{Binding .}" />
+                                <Button Grid.Column="2" Text="{x:Static h:Icons.Play}" Style="{StaticResource IconButtonAccent}" IsVisible="{Binding CanStart}"
+                                        SemanticProperties.Description="Iniciar treino"
+                                        Command="{Binding StartTemplateCommand, Source={RelativeSource AncestorType={x:Type vm:ProgramDetailViewModel}}, x:DataType=vm:ProgramDetailViewModel}" CommandParameter="{Binding .}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasArchivedTemplates}" Padding="4,0">
+                <Label Text="Mostrar fichas arquivadas" Style="{StaticResource Secondary}" VerticalOptions="Center" />
+                <Switch Grid.Column="1" IsToggled="{Binding ShowArchivedTemplates}" />
+            </Grid>
+            <Label Text="Somente o programa ativo pode iniciar treinos. Alterações em fichas já utilizadas criam uma nova versão e preservam o histórico."
+                   Style="{StaticResource Caption}" Margin="4,0" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

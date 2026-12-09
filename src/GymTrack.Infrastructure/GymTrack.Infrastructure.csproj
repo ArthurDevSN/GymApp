@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>GymTrack.Infrastructure</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GymTrack.Application\GymTrack.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Seed\exercise-library.json" LogicalName="GymTrack.Infrastructure.Seed.exercise-library.json" />
+    <EmbeddedResource Include="Seed\media-manifest.json" LogicalName="GymTrack.Infrastructure.Seed.media-manifest.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GymTrack.IntegrationTests" />
+  </ItemGroup>
+</Project>

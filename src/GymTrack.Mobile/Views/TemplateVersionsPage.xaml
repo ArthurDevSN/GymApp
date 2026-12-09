@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            x:Class="GymTrack.Mobile.Views.TemplateVersionsPage"
+            x:DataType="vm:TemplateVersionsViewModel"
+            Title="Versões da ficha">
+    <CollectionView ItemsSource="{Binding Versions}" SelectionMode="None" Margin="16,0">
+        <CollectionView.Header>
+            <VerticalStackLayout Spacing="4" Padding="4,4,4,12">
+                <Label Text="{Binding TemplateName}" Style="{StaticResource H2}" />
+                <Label Text="Cada alteração estrutural em uma ficha já utilizada gera uma nova versão. As sessões antigas continuam vinculadas à versão que foi executada."
+                       Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+        </CollectionView.Header>
+        <CollectionView.ItemsLayout>
+            <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+        </CollectionView.ItemsLayout>
+        <CollectionView.ItemTemplate>
+            <DataTemplate x:DataType="vm:VersionItem">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="{Binding Title}" Style="{StaticResource H3}" />
+                            <Border Grid.Column="1" Style="{StaticResource AccentChip}" Padding="8,3" IsVisible="{Binding IsCurrent}">
+                                <Label Text="Atual" FontSize="11" FontFamily="InterBold" />
+                            </Border>
+                        </Grid>
+                        <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                        <BoxView Style="{StaticResource Divider}" Margin="0,4" />
+                        <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Lines}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:VersionExerciseLine">
+                                    <Label Text="{Binding Text}" FontSize="14" />
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </DataTemplate>
+        </CollectionView.ItemTemplate>
+    </CollectionView>
+</c:BasePage>

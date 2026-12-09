@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.ExercisesPage"
+            x:DataType="vm:ExercisesViewModel"
+            Title="Exercícios">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Configurações" Command="{Binding OpenSettingsCommand}">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.CogOutline}" Size="24"
+                                 Color="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
+        <Border Style="{StaticResource Field}" Margin="16,4,16,8" Padding="4,0">
+            <SearchBar Text="{Binding SearchText}" Placeholder="Buscar exercício (ex.: supino, triceps)" />
+        </Border>
+
+        <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="16,0,16,8">
+            <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding MuscleChips}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+        </ScrollView>
+
+        <ScrollView Grid.Row="2" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="16,0,16,8">
+            <HorizontalStackLayout Spacing="8">
+                <Border Style="{StaticResource Chip}">
+                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding ChooseEquipmentCommand}" /></Border.GestureRecognizers>
+                    <HorizontalStackLayout Spacing="4">
+                        <Label Text="{Binding EquipmentText}" FontFamily="InterSemiBold" FontSize="13" VerticalOptions="Center" />
+                        <Label Text="{x:Static h:Icons.ChevronDown}" Style="{StaticResource Icon}" FontSize="16" />
+                    </HorizontalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Chip}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding FavoritesOnly}" Value="True">
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightAccentSoft}, Dark={StaticResource DarkAccentSoft}}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding ToggleFavoritesFilterCommand}" /></Border.GestureRecognizers>
+                    <HorizontalStackLayout Spacing="4">
+                        <Label Text="{x:Static h:Icons.Star}" Style="{StaticResource IconAccent}" FontSize="16" />
+                        <Label Text="Favoritos" FontFamily="InterSemiBold" FontSize="13" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Chip}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding CustomOnly}" Value="True">
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightAccentSoft}, Dark={StaticResource DarkAccentSoft}}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding ToggleCustomFilterCommand}" /></Border.GestureRecognizers>
+                    <Label Text="Personalizados" FontFamily="InterSemiBold" FontSize="13" />
+                </Border>
+                <Border Style="{StaticResource Chip}">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding ShowArchived}" Value="True">
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightAccentSoft}, Dark={StaticResource DarkAccentSoft}}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding ToggleArchivedFilterCommand}" /></Border.GestureRecognizers>
+                    <Label Text="Arquivados" FontFamily="InterSemiBold" FontSize="13" />
+                </Border>
+                <Label Text="{Binding CountText}" Style="{StaticResource Caption}" VerticalOptions="Center" Margin="6,0,0,0" />
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <CollectionView Grid.Row="3" ItemsSource="{Binding Items}" SelectionMode="None" Margin="16,0">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="12,40" Spacing="10">
+                    <Label Text="{x:Static h:Icons.Search}" Style="{StaticResource IconMuted}" FontSize="44" />
+                    <Label Text="Nenhum exercício encontrado com esses filtros." Style="{StaticResource Secondary}" HorizontalTextAlignment="Center" />
+                    <Button Text="Criar exercício personalizado" Style="{StaticResource SecondaryButton}" Command="{Binding CreateCommand}" HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.Footer>
+                <BoxView HeightRequest="96" Color="Transparent" />
+            </CollectionView.Footer>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ExerciseListItem">
+                    <Border Style="{StaticResource Card}" Padding="10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:ExercisesViewModel}}, x:DataType=vm:ExercisesViewModel}" CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Border Style="{StaticResource Thumb}" WidthRequest="58" HeightRequest="58">
+                                <Image Source="{Binding Image}" Aspect="AspectFill" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                                <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                                <Border Style="{StaticResource AccentChip}" Padding="6,1" HorizontalOptions="Start" IsVisible="{Binding IsCustom}">
+                                    <Label Text="Personalizado" FontSize="10" FontFamily="InterBold" />
+                                </Border>
+                            </VerticalStackLayout>
+                            <Button Grid.Column="2" Style="{StaticResource IconButton}" Text="{x:Static h:Icons.StarOutline}"
+                                    SemanticProperties.Description="Favoritar"
+                                    Command="{Binding ToggleFavoriteCommand, Source={RelativeSource AncestorType={x:Type vm:ExercisesViewModel}}, x:DataType=vm:ExercisesViewModel}" CommandParameter="{Binding .}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsFavorite}" Value="True">
+                                        <Setter Property="Text" Value="{x:Static h:Icons.Star}" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccentText}, Dark={StaticResource Accent}}" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Button Grid.Row="3" Text="{x:Static h:Icons.Plus}" Style="{StaticResource Fab}" Command="{Binding CreateCommand}"
+                SemanticProperties.Description="Novo exercício personalizado" />
+    </Grid>
+</c:BasePage>

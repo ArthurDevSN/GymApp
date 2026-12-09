@@ -1,0 +1,232 @@
+using GymTrack.Domain.Analytics;
+using GymTrack.Mobile.Helpers;
+using GymTrack.Mobile.ViewModels;
+
+namespace GymTrack.Mobile.Controls;
+
+/// <summary>Página base: repassa o ciclo de vida para o ViewModel e aplica uma animação suave de entrada.</summary>
+public class BasePage : ContentPage
+{
+    private bool _animated;
+    private Window? _window;
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        AttachWindow();
+        if (!_animated && Content is { } content)
+        {
+            _animated = true;
+            content.Opacity = 0;
+            _ = content.FadeToAsync(1, 220, Easing.CubicOut);
+        }
+        if (BindingContext is BaseViewModel vm)
+            await vm.OnAppearingAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        DetachWindow();
+        (BindingContext as BaseViewModel)?.OnDisappearing();
+    }
+
+    // App perdendo o foco ou indo para segundo plano: o ViewModel salva pendências (o iOS suspende o app logo depois).
+    private void AttachWindow()
+    {
+        if (_window is not null || Window is not { } window) return;
+        _window = window;
+        _window.Deactivated += OnWindowDeactivated;
+    }
+
+    private void DetachWindow()
+    {
+        if (_window is null) return;
+        _window.Deactivated -= OnWindowDeactivated;
+        _window = null;
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => (BindingContext as BaseViewModel)?.OnAppDeactivated();
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (BindingContext is BaseViewModel { InterceptsBack: true } vm)
+        {
+            _ = vm.RequestBackAsync();
+            return true;
+        }
+        return base.OnBackButtonPressed();
+    }
+}
+
+/// <summary>Mapa de frequência estilo "contribuições do GitHub". Dias de descanso aparecem neutros (nunca como falha).</summary>
+public sealed class HeatmapView : GraphicsView
+{
+    public static readonly BindableProperty CellsProperty = BindableProperty.Create(
+        nameof(Cells), typeof(IReadOnlyList<HeatmapCell>), typeof(HeatmapView), null,
+        propertyChanged: (b, _, _) => ((HeatmapView)b).Refresh());
+
+    public static readonly BindableProperty FirstDayOfWeekProperty = BindableProperty.Create(
+        nameof(FirstDayOfWeek), typeof(DayOfWeek), typeof(HeatmapView), DayOfWeek.Monday,
+        propertyChanged: (b, _, _) => ((HeatmapView)b).Refresh());
+
+    public HeatmapView()
+    {
+        Drawable = new HeatmapDrawable(this);
+        HeightRequest = 7 * (CellSize + Gap) + 22;
+        BackgroundColor = Colors.Transparent;
+    }
+
+    internal const float CellSize = 13f;
+    internal const float Gap = 3.5f;
+
+    public IReadOnlyList<HeatmapCell>? Cells
+    {
+        get => (IReadOnlyList<HeatmapCell>?)GetValue(CellsProperty);
+        set => SetValue(CellsProperty, value);
+    }
+
+    public DayOfWeek FirstDayOfWeek
+    {
+        get => (DayOfWeek)GetValue(FirstDayOfWeekProperty);
+        set => SetValue(FirstDayOfWeekProperty, value);
+    }
+
+    private void Refresh() => Invalidate();
+
+    private sealed class HeatmapDrawable(HeatmapView view) : IDrawable
+    {
+        private static readonly string[] DayLetters = ["D", "S", "T", "Q", "Q", "S", "S"];
+        private static readonly string[] Months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+        public void Draw(ICanvas canvas, RectF rect)
+        {
+            var cells = view.Cells;
+            if (cells is null || cells.Count == 0) return;
+            const float labelWidth = 16f;
+            const float top = 18f;
+            var first = FrequencyCalculator.StartOfWeek(cells[0].Date, view.FirstDayOfWeek);
+            var weeks = (cells[^1].Date.DayNumber - first.DayNumber) / 7 + 1;
+            var gap = Gap;
+            var cell = Math.Clamp((rect.Width - labelWidth) / weeks - gap, 6f, CellSize);
+            if (cell < 9) gap = 2;
+            var visibleWeeks = Math.Min(weeks, (int)((rect.Width - labelWidth) / (cell + gap)));
+            var firstVisibleWeek = weeks - visibleWeeks;
+            var offsetX = labelWidth + Math.Max(0, (rect.Width - labelWidth - visibleWeeks * (cell + gap)) / 2);
+
+            canvas.FontSize = 9;
+            canvas.FontColor = Palette.TextTertiary;
+            for (var row = 0; row < 7; row += 2)
+            {
+                var dow = (int)(view.FirstDayOfWeek + row) % 7;
+                canvas.DrawString(DayLetters[dow], offsetX - labelWidth, top + row * (cell + gap), labelWidth - 4, cell, HorizontalAlignment.Left, VerticalAlignment.Center);
+            }
+
+            var lastMonth = -1;
+            foreach (var c in cells)
+            {
+                var week = (c.Date.DayNumber - first.DayNumber) / 7 - firstVisibleWeek;
+                if (week < 0) continue;
+                var row = ((int)c.Date.DayOfWeek - (int)view.FirstDayOfWeek + 7) % 7;
+                var x = offsetX + week * (cell + gap);
+                var y = top + row * (cell + gap);
+                if (row == 0 && c.Date.Month != lastMonth && c.Date.Day <= 7)
+                {
+                    lastMonth = c.Date.Month;
+                    canvas.DrawString(Months[c.Date.Month - 1], x, 0, 40, 14, HorizontalAlignment.Left, VerticalAlignment.Top);
+                }
+                var heat = Palette.ChartAccent; // mesma cor e intensidades da legenda em ProgressPage.xaml
+                canvas.FillColor = c.Level switch
+                {
+                    0 => Palette.Border,
+                    1 => heat.WithAlpha(0.32f),
+                    2 => heat.WithAlpha(0.55f),
+                    3 => heat.WithAlpha(0.78f),
+                    _ => heat
+                };
+                canvas.FillRoundedRectangle(x, y, cell, cell, 3);
+            }
+        }
+    }
+}
+
+/// <summary>Contêiner com zoom por pinça, arraste e toque duplo para restaurar (visualização ampliada das imagens).</summary>
+public sealed class PinchToZoomContainer : ContentView
+{
+    private double _currentScale = 1;
+    private double _startScale = 1;
+    private double _xOffset;
+    private double _yOffset;
+
+    public PinchToZoomContainer()
+    {
+        var pinch = new PinchGestureRecognizer();
+        pinch.PinchUpdated += OnPinchUpdated;
+        var pan = new PanGestureRecognizer();
+        pan.PanUpdated += OnPanUpdated;
+        var doubleTap = new TapGestureRecognizer { NumberOfTapsRequired = 2 };
+        doubleTap.Tapped += async (_, _) => await ToggleZoomAsync();
+        GestureRecognizers.Add(pinch);
+        GestureRecognizers.Add(pan);
+        GestureRecognizers.Add(doubleTap);
+    }
+
+    private async Task ToggleZoomAsync()
+    {
+        if (Content is null) return;
+        var target = _currentScale > 1.05 ? 1 : 2.5;
+        _currentScale = target;
+        await Task.WhenAll(Content.ScaleToAsync(target, 200, Easing.CubicOut),
+            Content.TranslateToAsync(0, 0, 200, Easing.CubicOut));
+        _xOffset = _yOffset = 0;
+    }
+
+    private void OnPinchUpdated(object? sender, PinchGestureUpdatedEventArgs e)
+    {
+        if (Content is null) return;
+        switch (e.Status)
+        {
+            case GestureStatus.Started:
+                _startScale = Content.Scale;
+                Content.AnchorX = 0;
+                Content.AnchorY = 0;
+                break;
+            case GestureStatus.Running:
+                _currentScale = Math.Clamp(_currentScale + (e.Scale - 1) * _startScale, 1, 5);
+                var renderedX = Content.X + _xOffset;
+                var deltaX = renderedX / Width;
+                var deltaWidth = Width / (Content.Width * _startScale);
+                var originX = (e.ScaleOrigin.X - deltaX) * deltaWidth;
+                var renderedY = Content.Y + _yOffset;
+                var deltaY = renderedY / Height;
+                var deltaHeight = Height / (Content.Height * _startScale);
+                var originY = (e.ScaleOrigin.Y - deltaY) * deltaHeight;
+                var targetX = _xOffset - originX * Content.Width * (_currentScale - _startScale);
+                var targetY = _yOffset - originY * Content.Height * (_currentScale - _startScale);
+                Content.TranslationX = Math.Clamp(targetX, -Content.Width * (_currentScale - 1), 0);
+                Content.TranslationY = Math.Clamp(targetY, -Content.Height * (_currentScale - 1), 0);
+                Content.Scale = _currentScale;
+                break;
+            case GestureStatus.Completed:
+                _xOffset = Content.TranslationX;
+                _yOffset = Content.TranslationY;
+                break;
+        }
+    }
+
+    private void OnPanUpdated(object? sender, PanUpdatedEventArgs e)
+    {
+        if (Content is null || _currentScale <= 1) return;
+        switch (e.StatusType)
+        {
+            case GestureStatus.Running:
+                Content.TranslationX = Math.Clamp(_xOffset + e.TotalX, -Content.Width * (_currentScale - 1), 0);
+                Content.TranslationY = Math.Clamp(_yOffset + e.TotalY, -Content.Height * (_currentScale - 1), 0);
+                break;
+            case GestureStatus.Completed:
+                _xOffset = Content.TranslationX;
+                _yOffset = Content.TranslationY;
+                break;
+        }
+    }
+}

@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.DashboardPage"
+            x:DataType="vm:DashboardViewModel"
+            Title="GymTrack">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Configurações" Command="{Binding OpenSettingsCommand}">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.CogOutline}" Size="24"
+                                 Color="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <RefreshView Command="{Binding RefreshCommand}" IsRefreshing="{Binding IsRefreshing}">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,4,16,28" Spacing="16">
+
+                <!-- Saudação -->
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="{Binding Greeting}" Style="{StaticResource H1}" />
+                    <Label Text="{Binding TodayText}" Style="{StaticResource Secondary}" />
+                </VerticalStackLayout>
+
+                <!-- Treino em andamento -->
+                <Border Style="{StaticResource HeroCard}" IsVisible="{Binding HasActiveSession}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                            <Label Text="Treino em andamento" Style="{StaticResource Overline}" />
+                            <Label Text="{Binding ActiveSessionTitle}" Style="{StaticResource H3}" />
+                            <Label Text="{Binding ActiveSessionDetails}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Retomar" Command="{Binding ResumeSessionCommand}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Boas-vindas (sem programas) -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowWelcome}">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="{x:Static h:Icons.Dumbbell}" Style="{StaticResource IconAccent}" FontSize="44" HorizontalOptions="Start" />
+                        <Label Text="Bem-vindo ao GymTrack" Style="{StaticResource H2}" />
+                        <Label Style="{StaticResource Secondary}"
+                               Text="Crie seu programa de treinamento com fichas e exercícios, registre cada série e acompanhe sua evolução. Tudo fica salvo no aparelho, sem internet." />
+                        <Button Text="Criar meu programa" Command="{Binding CreateProgramCommand}" />
+                        <Button Text="Carregar exemplo (Treino ABC)" Style="{StaticResource SecondaryButton}" Command="{Binding LoadSampleCommand}" />
+                        <Button Text="Iniciar treino livre" Style="{StaticResource GhostButton}" Command="{Binding StartFreeCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Sem programa ativo -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowNoActiveProgram}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Nenhum programa ativo" Style="{StaticResource H3}" />
+                        <Label Text="Ative um programa em Meus treinos para receber sugestões do próximo treino." Style="{StaticResource Secondary}" />
+                        <Button Text="Ver meus treinos" Command="{Binding OpenProgramsCommand}" />
+                        <Button Text="Iniciar treino livre" Style="{StaticResource GhostButton}" Command="{Binding StartFreeCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Programa ativo e próximo treino -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding HasActiveProgram}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenActiveProgramCommand}" />
+                        </Grid.GestureRecognizers>
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="Programa ativo" Style="{StaticResource Overline}" />
+                            <Label Text="{Binding ActiveProgramName}" Style="{StaticResource H3}" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding ActiveProgramDetails}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="1" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource HeroCard}" IsVisible="{Binding Suggested, Converter={StaticResource NotNull}}">
+                        <VerticalStackLayout Spacing="6">
+                            <HorizontalStackLayout Spacing="6">
+                                <Label Text="{x:Static h:Icons.Lightning}" Style="{StaticResource IconAccent}" FontSize="16" />
+                                <Label Text="Próximo treino sugerido" Style="{StaticResource Overline}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <Label Text="{Binding Suggested.Name, FallbackValue=''}" Style="{StaticResource H2}" />
+                            <Label Text="{Binding Suggested.Subtitle, FallbackValue=''}" Style="{StaticResource Secondary}" />
+                            <Label Text="{Binding Suggested.MuscleText, FallbackValue=''}" Style="{StaticResource AccentText}" FontSize="13" />
+                            <Button Text="Iniciar treino" Margin="0,8,0,0" Command="{Binding StartSuggestedCommand}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label Text="Escolher outro treino" Style="{StaticResource Overline}" Margin="4,6,0,0" IsVisible="{Binding HasOtherTemplates}" />
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Templates}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TemplateCardItem">
+                                <Border Style="{StaticResource Card}" Padding="14,10">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <Button Grid.Column="1" Text="{x:Static h:Icons.Play}" Style="{StaticResource IconButtonAccent}"
+                                                IsEnabled="{Binding CanStart}"
+                                                SemanticProperties.Description="Iniciar treino"
+                                                Command="{Binding StartTemplateCommand, Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, x:DataType=vm:DashboardViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+
+                <!-- Indicadores -->
+                <Label Text="Resumo" Style="{StaticResource SectionTitle}" IsVisible="{Binding HasPrograms}" />
+                <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding Stats}" IsVisible="{Binding HasPrograms}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:StatItem">
+                            <Border Style="{StaticResource Card}" Padding="14" FlexLayout.Basis="48.5%" Margin="0,0,0,10">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding Icon}" Style="{StaticResource IconAccent}" FontSize="20" HorizontalOptions="Start" />
+                                    <Label Text="{Binding Value}" Style="{StaticResource StatValue}" />
+                                    <Label Text="{Binding Label}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+                <Border Style="{StaticResource AccentChip}" HorizontalOptions="Start" IsVisible="{Binding HasPrograms}" Margin="0,-10,0,0">
+                    <HorizontalStackLayout Spacing="6">
+                        <Label Text="{x:Static h:Icons.Fire}" Style="{StaticResource IconAccent}" FontSize="16" />
+                        <Label Text="{Binding StreakText}" FontSize="12" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+
+                <!-- Último treino -->
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding LastSession, Converter={StaticResource NotNull}}">
+                    <Label Text="Último treino" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenLastSessionCommand}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <Border Style="{StaticResource CardAlt}" Padding="10,6" WidthRequest="56" VerticalOptions="Center">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding LastSession.Day, FallbackValue=''}" FontFamily="InterExtraBold" FontSize="20" HorizontalOptions="Center" />
+                                    <Label Text="{Binding LastSession.Month, FallbackValue=''}" Style="{StaticResource Caption}" HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="{Binding LastSession.Name, FallbackValue=''}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding LastSession.Details, FallbackValue=''}" Style="{StaticResource Caption}" />
+                                <Label Text="{Binding LastSession.MuscleText, FallbackValue=''}" Style="{StaticResource AccentText}" FontSize="12" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- Frequência -->
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding HasPrograms}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Frequência" Style="{StaticResource SectionTitle}" />
+                        <Button Grid.Column="1" Text="Histórico" Style="{StaticResource GhostButton}" Command="{Binding OpenHistoryCommand}" />
+                    </Grid>
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="6">
+                            <c:HeatmapView Cells="{Binding Heatmap}" FirstDayOfWeek="{Binding FirstDayOfWeek}" />
+                            <Label Text="Últimas 16 semanas · cada quadrado é um dia; dias de descanso fazem parte do treino." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- Recordes recentes -->
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding HasRecords}">
+                    <Label Text="Recordes pessoais recentes" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}" Padding="14,8">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Records}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RecordItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,8">
+                                        <Label Text="{x:Static h:Icons.Trophy}" Style="{StaticResource IconAccent}" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                            <Label Text="{Binding ExerciseName}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding Title}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="2" Spacing="1" HorizontalOptions="End">
+                                            <Label Text="{Binding Value}" FontFamily="InterBold" HorizontalOptions="End" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11" HorizontalOptions="End" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- Evolução de cargas -->
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding HasTrends}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Evolução de cargas" Style="{StaticResource SectionTitle}" />
+                        <Button Grid.Column="1" Text="Ver gráficos" Style="{StaticResource GhostButton}" Command="{Binding OpenProgressCommand}" />
+                    </Grid>
+                    <Border Style="{StaticResource Card}" Padding="14,8">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Trends}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TrendItem">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Padding="0,8">
+                                        <VerticalStackLayout Spacing="1">
+                                            <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                            <Label Text="Melhor carga nos últimos 30 dias" Style="{StaticResource Caption}" FontSize="11" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding Current}" FontFamily="InterBold" VerticalOptions="Center" />
+                                        <HorizontalStackLayout Grid.Column="2" Spacing="2" VerticalOptions="Center" MinimumWidthRequest="70">
+                                            <Label Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="16" TextColor="{Binding ChangeColor}" />
+                                            <Label Text="{Binding Change}" FontFamily="InterSemiBold" FontSize="13" TextColor="{Binding ChangeColor}" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <Button Text="Iniciar treino livre" Style="{StaticResource SecondaryButton}" Command="{Binding StartFreeCommand}" IsVisible="{Binding HasPrograms}" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</c:BasePage>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            x:Class="GymTrack.Mobile.Views.ProgramEditPage"
+            x:DataType="vm:ProgramEditViewModel"
+            Title="{Binding PageTitle}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,28" Spacing="8">
+            <Label Text="Nome" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Entry Text="{Binding Name}" Placeholder="Ex.: Hipertrofia — Dezembro de 2026" MaxLength="100" ReturnType="Next" />
+            </Border>
+
+            <Label Text="Objetivo" Style="{StaticResource Overline}" Margin="0,8,0,0" />
+            <Border Style="{StaticResource Field}">
+                <Picker ItemsSource="{Binding GoalNames}" SelectedIndex="{Binding GoalIndex}" Title="Objetivo" />
+            </Border>
+
+            <Label Text="Descrição" Style="{StaticResource Overline}" Margin="0,8,0,0" />
+            <Border Style="{StaticResource Field}">
+                <Editor Text="{Binding Description}" Placeholder="Ex.: ABCDE com foco em membros superiores" MaxLength="1000" MinimumHeightRequest="70" />
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,8">
+                <VerticalStackLayout Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Data de início" VerticalOptions="Center" FontFamily="InterSemiBold" />
+                        <Switch Grid.Column="1" IsToggled="{Binding HasStartDate}" />
+                    </Grid>
+                    <DatePicker Date="{Binding StartDate}" Format="dd/MM/yyyy" IsVisible="{Binding HasStartDate}" />
+                    <BoxView Style="{StaticResource Divider}" Margin="0,4" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Data de encerramento" VerticalOptions="Center" FontFamily="InterSemiBold" />
+                        <Switch Grid.Column="1" IsToggled="{Binding HasEndDate}" />
+                    </Grid>
+                    <DatePicker Date="{Binding EndDate}" Format="dd/MM/yyyy" IsVisible="{Binding HasEndDate}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Observações" Style="{StaticResource Overline}" Margin="0,8,0,0" />
+            <Border Style="{StaticResource Field}">
+                <Editor Text="{Binding Notes}" Placeholder="Periodização, cadência, técnicas avançadas..." MaxLength="2000" MinimumHeightRequest="70" />
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,10" IsVisible="{Binding IsNew}">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                    <Label Text="Definir como programa ativo" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding SetActive}" />
+                    <Label Grid.Row="1" Text="Apenas um programa fica ativo por vez; o anterior será desativado (nada é apagado)." Style="{StaticResource Caption}" />
+                </Grid>
+            </Border>
+
+            <Button Text="Salvar" Command="{Binding SaveCommand}" Margin="0,16,0,0" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

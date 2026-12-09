@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            x:Class="GymTrack.Mobile.Views.ExerciseEditPage"
+            x:DataType="vm:ExerciseEditViewModel"
+            Title="{Binding PageTitle}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,28" Spacing="8">
+            <Border Style="{StaticResource CardAlt}" IsVisible="{Binding CanEditAll, Converter={StaticResource Not}}">
+                <Label Style="{StaticResource Caption}"
+                       Text="Exercício da biblioteca padrão: você pode editar suas observações e o descanso padrão. Para alterar nome, grupos ou tipo, use &quot;Duplicar como personalizado&quot;." />
+            </Border>
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding CanEditAll}">
+                <Border Style="{StaticResource Thumb}" HeightRequest="170" StrokeShape="RoundRectangle 18">
+                    <Image Source="{Binding Image}" Aspect="AspectFill" />
+                </Border>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Label Text="{Binding ImageHint}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Escolher da galeria" Style="{StaticResource SecondaryButton}" Command="{Binding PickImageCommand}" />
+                </Grid>
+
+                <Label Text="Nome em português" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding Name}" Placeholder="Ex.: Supino com pausa" MaxLength="100" />
+                </Border>
+                <Label Text="Nome em inglês (opcional)" Style="{StaticResource Overline}" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding NameEn}" Placeholder="Ex.: Paused Bench Press" MaxLength="100" />
+                </Border>
+                <Label Text="Grupo muscular principal" Style="{StaticResource Overline}" />
+                <Border Style="{StaticResource Field}">
+                    <Picker ItemsSource="{Binding MuscleNames}" SelectedIndex="{Binding PrimaryIndex}" Title="Grupo muscular" />
+                </Border>
+                <Label Text="Grupos musculares secundários" Style="{StaticResource Overline}" />
+                <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding SecondaryChips}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+                <Label Text="Equipamento" Style="{StaticResource Overline}" />
+                <Border Style="{StaticResource Field}">
+                    <Picker ItemsSource="{Binding EquipmentNames}" SelectedIndex="{Binding EquipmentIndex}" Title="Equipamento" />
+                </Border>
+                <Label Text="Tipo de exercício (define as métricas)" Style="{StaticResource Overline}" />
+                <Border Style="{StaticResource Field}">
+                    <Picker ItemsSource="{Binding TypeNames}" SelectedIndex="{Binding TypeIndex}" Title="Tipo" />
+                </Border>
+                <Border Style="{StaticResource Card}" Padding="14,8">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                        <Label Text="Unilateral" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding IsUnilateral}" />
+                        <Label Grid.Row="1" Text="Carga e repetições registradas por lado; o volume considera os dois lados." Style="{StaticResource Caption}" />
+                    </Grid>
+                </Border>
+                <Label Text="Descrição" Style="{StaticResource Overline}" />
+                <Border Style="{StaticResource Field}">
+                    <Editor Text="{Binding Description}" Placeholder="Para que serve o exercício" MaxLength="2000" MinimumHeightRequest="60" />
+                </Border>
+                <Label Text="Instruções de execução" Style="{StaticResource Overline}" />
+                <Border Style="{StaticResource Field}">
+                    <Editor Text="{Binding Instructions}" Placeholder="Passo a passo (uma linha por etapa)" MaxLength="4000" MinimumHeightRequest="90" />
+                </Border>
+            </VerticalStackLayout>
+
+            <Label Text="Minhas observações" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Field}">
+                <Editor Text="{Binding Notes}" Placeholder="Ajustes da máquina, pegada, cuidados..." MaxLength="2000" MinimumHeightRequest="70" />
+            </Border>
+            <Label Text="Descanso padrão (segundos ou m:ss — vazio usa o padrão do app)" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Entry Text="{Binding RestText}" Placeholder="Ex.: 90 ou 2:00" Keyboard="Text" />
+            </Border>
+
+            <Button Text="Salvar" Command="{Binding SaveCommand}" Margin="0,16,0,0" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

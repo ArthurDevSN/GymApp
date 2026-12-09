@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:views="clr-namespace:GymTrack.Mobile.Views"
+       xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+       x:Class="GymTrack.Mobile.AppShell"
+       Shell.FlyoutBehavior="Disabled"
+       Title="GymTrack">
+    <TabBar>
+        <ShellContent Title="Início" Route="home" ContentTemplate="{DataTemplate views:DashboardPage}">
+            <ShellContent.Icon>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.Home}" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
+        <ShellContent Title="Meus treinos" Route="programs" ContentTemplate="{DataTemplate views:ProgramsPage}">
+            <ShellContent.Icon>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.Programs}" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
+        <ShellContent Title="Exercícios" Route="exercises" ContentTemplate="{DataTemplate views:ExercisesPage}">
+            <ShellContent.Icon>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.Dumbbell}" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
+        <ShellContent Title="Histórico" Route="history" ContentTemplate="{DataTemplate views:HistoryPage}">
+            <ShellContent.Icon>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.History}" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
+        <ShellContent Title="Evolução" Route="progress" ContentTemplate="{DataTemplate views:ProgressPage}">
+            <ShellContent.Icon>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.Chart}" Size="24" />
+            </ShellContent.Icon>
+        </ShellContent>
+    </TabBar>
+</Shell>

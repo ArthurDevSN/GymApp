@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema escuro: o app aplica o modo noturno do Android conforme o tema escolhido nas configurações. -->
+    <color name="colorPrimary">#0E0D0B</color>
+    <color name="colorPrimaryDark">#0E0D0B</color>
+    <color name="colorAccent">#E0B23E</color>
+</resources>

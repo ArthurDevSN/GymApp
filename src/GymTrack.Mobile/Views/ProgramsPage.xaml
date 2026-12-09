@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.ProgramsPage"
+            x:DataType="vm:ProgramsViewModel"
+            Title="Meus treinos">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Configurações" Command="{Binding OpenSettingsCommand}">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.CogOutline}" Size="24"
+                                 Color="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,*">
+        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="16,4,16,8">
+            <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Filters}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+        </ScrollView>
+
+        <RefreshView Grid.Row="1" Command="{Binding RefreshCommand}" IsRefreshing="{Binding IsRefreshing}">
+            <CollectionView ItemsSource="{Binding Programs}" SelectionMode="None" Margin="16,0">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Padding="12,40" Spacing="12" HorizontalOptions="Center">
+                        <Label Text="{x:Static h:Icons.ProgramsOutline}" Style="{StaticResource IconMuted}" FontSize="48" />
+                        <Label Text="{Binding EmptyText}" Style="{StaticResource Secondary}" HorizontalTextAlignment="Center" />
+                        <Button Text="Criar programa" Command="{Binding CreateCommand}" HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+                <CollectionView.Footer>
+                    <BoxView HeightRequest="96" Color="Transparent" />
+                </CollectionView.Footer>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ProgramCardItem">
+                        <Border Style="{StaticResource Card}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:ProgramsViewModel}}, x:DataType=vm:ProgramsViewModel}" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" ColumnSpacing="10">
+                                <Label Text="{Binding Name}" Style="{StaticResource H3}" />
+                                <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Start">
+                                    <Border Style="{StaticResource Chip}" Padding="8,3" IsVisible="{Binding IsSample}">
+                                        <Label Text="Exemplo" Style="{StaticResource Caption}" FontSize="11" />
+                                    </Border>
+                                    <Border Style="{StaticResource AccentChip}" Padding="8,3" IsVisible="{Binding IsActive}">
+                                        <Label Text="Ativo" FontSize="11" FontFamily="InterBold" />
+                                    </Border>
+                                    <Border Style="{StaticResource Chip}" Padding="8,3" IsVisible="{Binding IsArchived}">
+                                        <Label Text="Arquivado" Style="{StaticResource Caption}" FontSize="11" />
+                                    </Border>
+                                </HorizontalStackLayout>
+                                <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Details}" Style="{StaticResource Secondary}" />
+                                <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Stats}" Style="{StaticResource Caption}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+        <Button Grid.Row="1" Text="{x:Static h:Icons.Plus}" Style="{StaticResource Fab}" Command="{Binding CreateCommand}"
+                SemanticProperties.Description="Novo programa" />
+    </Grid>
+</c:BasePage>

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
+            x:Class="GymTrack.Mobile.Views.ProgressPage"
+            x:DataType="vm:ProgressViewModel"
+            Title="Evolução">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Configurações" Command="{Binding OpenSettingsCommand}">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.CogOutline}" Size="24"
+                                 Color="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,4,16,28" Spacing="14">
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Ranges}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+            </ScrollView>
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding ShowNoData}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{x:Static h:Icons.Chart}" Style="{StaticResource IconMuted}" FontSize="44" HorizontalOptions="Start" />
+                    <Label Text="Sem dados ainda" Style="{StaticResource H3}" />
+                    <Label Text="Finalize seus primeiros treinos para acompanhar volume, frequência, cargas e recordes ao longo do tempo." Style="{StaticResource Secondary}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding Stats}" BindableLayout.ItemTemplate="{StaticResource StatTemplate}" Margin="0,0,0,-10" />
+
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Text="Volume e frequência" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                <HorizontalStackLayout Grid.Column="1" Spacing="2" BindableLayout.ItemsSource="{Binding Modes}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+            </Grid>
+            <Border Style="{StaticResource Card}" Padding="10,14">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Volume de treino" Style="{StaticResource Overline}" Margin="6,0" />
+                    <lvc:CartesianChart HeightRequest="200" Series="{Binding VolumeSeries}" XAxes="{Binding VolumeX}" YAxes="{Binding VolumeY}" TooltipPosition="Top" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="10,14">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Frequência de treinos" Style="{StaticResource Overline}" Margin="6,0" />
+                    <lvc:CartesianChart HeightRequest="170" Series="{Binding FrequencySeries}" XAxes="{Binding FrequencyX}" YAxes="{Binding FrequencyY}" TooltipPosition="Top" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Calendário de atividades" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <c:HeatmapView Cells="{Binding Heatmap}" FirstDayOfWeek="{Binding FirstDayOfWeek}" />
+                    <HorizontalStackLayout Spacing="4">
+                        <Label Text="Menos" Style="{StaticResource Caption}" FontSize="11" VerticalOptions="Center" />
+                        <BoxView WidthRequest="12" HeightRequest="12" CornerRadius="3" Color="{AppThemeBinding Light={StaticResource LightBorder}, Dark={StaticResource DarkBorder}}" />
+                        <!-- Mesmas intensidades do HeatmapView (cor de gráfico com 32%, 55%, 78% e 100%) -->
+                        <BoxView WidthRequest="12" HeightRequest="12" CornerRadius="3" Opacity="0.32" Color="{AppThemeBinding Light={StaticResource LightChartAccent}, Dark={StaticResource Accent}}" />
+                        <BoxView WidthRequest="12" HeightRequest="12" CornerRadius="3" Opacity="0.55" Color="{AppThemeBinding Light={StaticResource LightChartAccent}, Dark={StaticResource Accent}}" />
+                        <BoxView WidthRequest="12" HeightRequest="12" CornerRadius="3" Opacity="0.78" Color="{AppThemeBinding Light={StaticResource LightChartAccent}, Dark={StaticResource Accent}}" />
+                        <BoxView WidthRequest="12" HeightRequest="12" CornerRadius="3" Color="{AppThemeBinding Light={StaticResource LightChartAccent}, Dark={StaticResource Accent}}" />
+                        <Label Text="Mais séries" Style="{StaticResource Caption}" FontSize="11" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Séries por grupo muscular" Style="{StaticResource SectionTitle}" IsVisible="{Binding HasData}" />
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasData}">
+                <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Muscles}">
+                    <BindableLayout.EmptyView>
+                        <Label Text="Nenhuma série no período selecionado." Style="{StaticResource Caption}" />
+                    </BindableLayout.EmptyView>
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MuscleShareItem">
+                            <VerticalStackLayout Spacing="4">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="14" />
+                                    <Label Grid.Column="1" Text="{Binding SetsText}" Style="{StaticResource Caption}" />
+                                </Grid>
+                                <ProgressBar Progress="{Binding Fraction}" HeightRequest="6" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Evolução por exercício" Style="{StaticResource SectionTitle}" IsVisible="{Binding HasData}" />
+            <Border Style="{StaticResource Field}" Padding="4,0" IsVisible="{Binding HasData}">
+                <SearchBar Text="{Binding SearchText}" Placeholder="Buscar exercício treinado" />
+            </Border>
+            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding ExercisesWithHistory}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:UsageItem">
+                        <Border Style="{StaticResource Card}" Padding="14,10">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenExerciseCommand, Source={RelativeSource AncestorType={x:Type vm:ProgressViewModel}}, x:DataType=vm:ProgressViewModel}" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <Label Text="{x:Static h:Icons.TrendUp}" Style="{StaticResource IconAccent}" />
+                                <VerticalStackLayout Grid.Column="1">
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

@@ -1,0 +1,18 @@
+# Build
+bin/
+obj/
+artifacts/*.apk
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+TestResults/
+*.db3
+*.db3-shm
+*.db3-wal
+gymtrack-design.db3*
+
+# Assinatura (nunca versionar)
+*.keystore
+*.jks
