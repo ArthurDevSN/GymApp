@@ -21,7 +21,7 @@
         <VerticalStackLayout Padding="16,4,16,28" Spacing="14">
             <Border Style="{StaticResource Thumb}" StrokeShape="RoundRectangle 20" HeightRequest="240">
                 <Grid>
-                    <Image Source="{Binding Image}" Aspect="AspectFill" SemanticProperties.Description="Imagem ilustrativa do exercício" />
+                    <Image Source="{Binding Image}" Aspect="AspectFill" IsAnimationPlaying="True" SemanticProperties.Description="Imagem ilustrativa do exercício" />
                     <Border Style="{StaticResource Chip}" Padding="10,6" HorizontalOptions="End" VerticalOptions="End" Margin="10" Opacity="0.92">
                         <HorizontalStackLayout Spacing="4">
                             <Label Text="{x:Static h:Icons.ZoomIn}" Style="{StaticResource Icon}" FontSize="16" />

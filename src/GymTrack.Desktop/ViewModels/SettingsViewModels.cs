@@ -208,7 +208,8 @@ public sealed partial class SettingsViewModel(
         "• SQLite — domínio público · SQLitePCLRaw — Apache 2.0\n" +
         "• LiveCharts2, SkiaSharp e HarfBuzzSharp — MIT\n\n" +
         "Imagens dos exercícios: ilustrações do Everkinetic (everkinetic.com, Greg Priday) sob CC BY-SA 4.0 e fotos/ilustrações do " +
-        "Wikimedia Commons (CC BY, CC BY-SA, CC0 ou domínio público), todas adaptadas (recorte e cores) e redistribuídas sob a mesma licença. " +
+        "Wikimedia Commons (CC BY, CC BY-SA, CC0 ou domínio público), todas adaptadas (recorte e cores; as do Everkinetic também em GIF, " +
+        "alternando os quadros de início e fim do movimento publicados pelo autor) e redistribuídas sob a mesma licença. " +
         "O autor e a licença de cada uma aparecem na tela do exercício; a lista completa está na pasta \"licencas\" que acompanha o programa. " +
         "Exercícios sem imagem livre verificada usam placeholders próprios do GymTrack. Imagens escolhidas por você pertencem a você.");
 
@@ -221,6 +222,7 @@ public sealed partial class SettingsViewModel(
 public sealed partial class ImageViewerViewModel(AppServices services) : BaseViewModel(services), IQueryAttributable
 {
     [ObservableProperty] public partial Bitmap? Image { get; set; }
+    [ObservableProperty] public partial GifAnimation? Animation { get; set; }
     [ObservableProperty] public partial string Title { get; set; } = "";
     [ObservableProperty] public partial string Caption { get; set; } = "";
     [ObservableProperty] public partial bool HasCaption { get; set; }
@@ -230,6 +232,7 @@ public sealed partial class ImageViewerViewModel(AppServices services) : BaseVie
         var path = query.TryGetValue("path", out var p) ? p as string : null;
         var group = query.TryGetValue("group", out var g) && g is int gi && gi > 0 ? gi : MuscleGroupIds.FullBody;
         Image = MediaImage.FromFile(MediaImage.FullPath(path)) ?? MediaImage.Large(null, group);
+        Animation = MediaImage.Animation(path);
         Title = query.TryGetValue("title", out var t) ? t as string ?? "" : "";
         Caption = query.TryGetValue("caption", out var c) ? c as string ?? "" : "";
         HasCaption = !string.IsNullOrWhiteSpace(Caption);

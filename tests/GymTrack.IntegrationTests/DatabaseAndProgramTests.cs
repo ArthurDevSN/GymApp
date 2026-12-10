@@ -169,10 +169,27 @@ public class ExerciseLibraryTests
             Assert.StartsWith("https://", item.SourceUrl);
             Assert.True(File.Exists(Path.Combine(media, item.File)), $"Arquivo ausente: {item.File}");
             Assert.Contains($"`{Path.GetFileName(item.File)}`", credits);
+
+            if (item.Animation is { } animation)
+            {
+                // GIF da mesma ilustração, ao lado da imagem estática, com crédito próprio e copiado para o aparelho.
+                Assert.Equal(Path.ChangeExtension(item.File, ".gif"), animation);
+                var path = Path.Combine(media, animation);
+                Assert.True(File.Exists(path), $"Arquivo ausente: {animation}");
+                Assert.Equal("GIF89a"u8.ToArray(), File.ReadAllBytes(path)[..6]);
+                Assert.Contains($"`{Path.GetFileName(animation)}`", credits);
+                Assert.Contains(animation, ExerciseLibrarySeeder.BundledMediaFiles());
+            }
+            // A animação é encontrada a partir do caminho da imagem estática (o mesmo gravado nos snapshots das sessões).
+            Assert.Equal(item.Animation, ExerciseLibrarySeeder.AnimationFor(item.File));
         }
+        Assert.Contains(manifest.Items, i => i.Animation is not null);
+        Assert.Null(ExerciseLibrarySeeder.AnimationFor(MediaPaths.PlaceholderFor(MuscleGroupIds.Chest)));
+        Assert.Null(ExerciseLibrarySeeder.AnimationFor("user/foto.jpg"));
+        Assert.Null(ExerciseLibrarySeeder.AnimationFor(null));
 
         // Nenhum arquivo empacotado fica sem registro (e, portanto, sem crédito).
-        var registered = manifest.Items.Select(i => Path.GetFileName(i.File)).ToHashSet();
+        var registered = manifest.Items.SelectMany(i => new[] { i.File, i.Animation }).OfType<string>().Select(Path.GetFileName).ToHashSet();
         Assert.All(Directory.GetFiles(Path.Combine(media, "bundled", "exercises")), f => Assert.Contains(Path.GetFileName(f), registered));
     }
 

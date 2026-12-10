@@ -29,7 +29,7 @@
                 <StackPanel Spacing="10">
                     <Button Classes="image" Height="320" Command="{Binding ZoomCommand}" ToolTip.Tip="Ampliar imagem">
                         <Panel>
-                            <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                            <c:AnimatedImage Source="{Binding Image}" Animation="{Binding Animation}" Stretch="UniformToFill" />
                             <Border Classes="pill" Padding="10,5" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" Opacity="0.94">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock Classes="icon small" Text="{x:Static h:Icons.ZoomIn}" />

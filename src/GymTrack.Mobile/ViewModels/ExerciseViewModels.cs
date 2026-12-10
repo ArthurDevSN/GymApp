@@ -213,7 +213,7 @@ public sealed partial class ExerciseDetailViewModel(
         Name = e.Name;
         NameEn = e.NameEn;
         var media = e.PrimaryMedia;
-        Image = MediaImage.From(media?.Path, e.PrimaryMuscleGroupId);
+        Image = MediaImage.Animated(media?.Path, e.PrimaryMuscleGroupId);
         IsPlaceholder = media is null || media.Source == MediaSource.Placeholder;
         ImageCaption = media?.Source switch
         {

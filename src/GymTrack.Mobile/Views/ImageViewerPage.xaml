@@ -18,7 +18,7 @@
                     SemanticProperties.Description="Fechar" />
         </Grid>
         <c:PinchToZoomContainer Grid.Row="1">
-            <Image Source="{Binding Image}" Aspect="AspectFit" />
+            <Image Source="{Binding Image}" Aspect="AspectFit" IsAnimationPlaying="True" />
         </c:PinchToZoomContainer>
         <VerticalStackLayout Grid.Row="2" Padding="16,8,16,20" Spacing="4">
             <Label Text="Use dois dedos para ampliar; toque duas vezes para alternar o zoom." TextColor="{StaticResource DarkTextSecondary}" FontSize="12" HorizontalTextAlignment="Center" />

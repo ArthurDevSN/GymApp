@@ -113,6 +113,14 @@ da última série. A duração desconta o tempo pausado.
   77 ilustrações do Everkinetic (CC BY-SA 4.0) em PNG de 16 cores e 17 fotos/ilustrações do Wikimedia Commons em JPEG.
   Todas são adaptações redistribuídas sob a licença do original; autor, licença, link e alterações de cada uma estão em
   `docs/licenses/imagens-exercicios.md` e no manifesto. Nada é carregado da internet (sem hotlink).
+- **75 dessas ilustrações também têm GIF animado** (`<nome>.gif` ao lado do PNG, campo `animation` do manifesto): os dois quadros
+  que o Everkinetic publica para o exercício (relaxamento e contração), com o mesmo recorte, alternados a cada 1 s. Gerados por
+  `tools/gifs-everkinetic.py`. O GIF aparece animado só nas telas de destaque — detalhe do exercício e ampliação (aberta também
+  pela miniatura no treino) —, via `MediaImage.Animated` (celular, `Image` com `IsAnimationPlaying`) e `MediaImage.Animation`
+  (computador, controles `AnimatedImage`/`ZoomImage`, porque o Avalonia não anima GIFs). Listas, fichas e histórico continuam
+  com o PNG, mais leve. A animação é achada pelo caminho da imagem estática (`ExerciseLibrarySeeder.AnimationFor`), então
+  snapshots de sessões (que guardam o PNG) não mudam. Sem animação: as 17 fotos do Commons, a remada unilateral (o outro quadro é
+  de outro movimento) e a prancha lateral (isometria).
 - Os **7 exercícios restantes** (barra fixa assistida, remada na máquina, elevação lateral na polia, face pull, agachamento goblet,
   elevação pélvica e rosca de punho inversa) usam o **placeholder identificado** do grupo muscular (arte própria, selo "PLACEHOLDER"),
   porque não houve imagem livre verificável que mostrasse exatamente o exercício.
@@ -122,7 +130,7 @@ da última série. A duração desconta o tempo pausado.
   e o app de computador embute a mesma pasta (`GymTrack.Desktop.csproj`).
 - A legenda mostra "licença · autor"; ao ampliar, a legenda inclui o link do original.
 - O usuário pode importar fotos da galeria (seletor do sistema, sem permissão de armazenamento; redimensionadas para 1600 px, com rotação EXIF).
-- `ExerciseMedia.MediaType` já prevê GIF e vídeo.
+- `ExerciseMedia.MediaType` já prevê GIF e vídeo (os GIFs da biblioteca não são registros próprios: acompanham a imagem pelo manifesto).
 
 ### Backup
 - `.zip` com `manifest.json` (formato, versão, versão do app/schema, SHA-256 dos dados), `data.json` (todas as tabelas,

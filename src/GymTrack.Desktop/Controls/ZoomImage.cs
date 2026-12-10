@@ -3,27 +3,33 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using GymTrack.Desktop.Helpers;
 
 namespace GymTrack.Desktop.Controls;
 
 /// <summary>
 /// Imagem com zoom pela roda do mouse (em torno do ponteiro), arrastar para mover e duplo clique para alternar
-/// entre "caber na tela" e 2×.
+/// entre "caber na tela" e 2×. Com <see cref="Animation"/>, mostra o GIF animado (a troca de quadros mantém o zoom).
 /// </summary>
 public sealed class ZoomImage : Control
 {
     public static readonly StyledProperty<Bitmap?> SourceProperty = AvaloniaProperty.Register<ZoomImage, Bitmap?>(nameof(Source));
+
+    public static readonly StyledProperty<GifAnimation?> AnimationProperty =
+        AvaloniaProperty.Register<ZoomImage, GifAnimation?>(nameof(Animation));
 
     private const double MaxZoom = 8;
     private double _zoom = 1;
     private Vector _offset;
     private Point? _dragStart;
     private Vector _dragOffset;
+    private readonly GifPlayer _player;
 
     static ZoomImage()
     {
         AffectsRender<ZoomImage>(SourceProperty);
         SourceProperty.Changed.AddClassHandler<ZoomImage>((z, _) => z.Reset());
+        AnimationProperty.Changed.AddClassHandler<ZoomImage>((z, _) => z._player.Play(z.Animation));
         FocusableProperty.OverrideDefaultValue<ZoomImage>(true);
     }
 
@@ -31,12 +37,34 @@ public sealed class ZoomImage : Control
     {
         ClipToBounds = true;
         Cursor = new Cursor(StandardCursorType.Hand);
+        _player = new GifPlayer(InvalidateVisual);
     }
 
     public Bitmap? Source
     {
         get => GetValue(SourceProperty);
         set => SetValue(SourceProperty, value);
+    }
+
+    public GifAnimation? Animation
+    {
+        get => GetValue(AnimationProperty);
+        set => SetValue(AnimationProperty, value);
+    }
+
+    /// <summary>Quadro atual do GIF ou, sem animação, a imagem estática.</summary>
+    private Bitmap? Current => _player.Frame ?? Source;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _player.SetVisible(true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _player.SetVisible(false);
     }
 
     public void Reset()
@@ -49,7 +77,7 @@ public sealed class ZoomImage : Control
     /// <summary>Retângulo da imagem ajustada à área (zoom 1).</summary>
     private Rect FitRect()
     {
-        if (Source is not { } source || Bounds.Width <= 0 || Bounds.Height <= 0) return default;
+        if (Current is not { } source || Bounds.Width <= 0 || Bounds.Height <= 0) return default;
         var size = source.Size;
         var scale = Math.Min(Bounds.Width / size.Width, Bounds.Height / size.Height);
         var w = size.Width * scale;
@@ -60,7 +88,7 @@ public sealed class ZoomImage : Control
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size)); // recebe eventos do mouse em toda a área
-        if (Source is not { } source) return;
+        if (Current is not { } source) return;
         // Tela = ponto (na escala "caber na tela") × zoom + deslocamento.
         var fit = FitRect();
         var dest = new Rect(fit.X * _zoom + _offset.X, fit.Y * _zoom + _offset.Y, fit.Width * _zoom, fit.Height * _zoom);

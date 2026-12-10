@@ -14,7 +14,7 @@
             <Button Grid.Column="1" Classes="icon" Content="{x:Static h:Icons.Close}" Foreground="White" FontSize="24"
                     Command="{Binding CloseCommand}" ToolTip.Tip="Fechar (Esc)" />
         </Grid>
-        <c:ZoomImage Grid.Row="1" Source="{Binding Image}" Margin="24,0" />
+        <c:ZoomImage Grid.Row="1" Source="{Binding Image}" Animation="{Binding Animation}" Margin="24,0" />
         <StackPanel Grid.Row="2" Margin="24,10,24,22" Spacing="4">
             <TextBlock Text="Role a roda do mouse para ampliar, arraste para mover e dê um duplo clique para alternar o zoom."
                        Foreground="#A8A096" FontSize="12" HorizontalAlignment="Center" />

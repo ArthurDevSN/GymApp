@@ -43,6 +43,10 @@ public sealed class MediaManifestItem
 {
     public string ExerciseKey { get; set; } = "";
     public string File { get; set; } = "";
+
+    /// <summary>GIF opcional da mesma ilustração (quadros de início e fim do movimento), mesma licença e autoria.</summary>
+    public string? Animation { get; set; }
+
     public string MediaType { get; set; } = "Image";
     public string? License { get; set; }
     public string? Attribution { get; set; }
@@ -61,9 +65,29 @@ public sealed class ExerciseLibrarySeeder(IClock clock)
 
     public static MediaManifestFile LoadMediaManifest() => Load("GymTrack.Infrastructure.Seed.media-manifest.json", SeedJsonContext.Default.MediaManifestFile);
 
-    /// <summary>Arquivos empacotados que o app deve copiar para a pasta de mídia (placeholders + manifesto).</summary>
+    /// <summary>Arquivos empacotados que o app deve copiar para a pasta de mídia (placeholders + manifesto, com as animações).</summary>
     public static IReadOnlyList<string> BundledMediaFiles() =>
-        MediaPaths.AllPlaceholders.Concat(LoadMediaManifest().Items.Select(i => i.File)).Distinct().ToList();
+        MediaPaths.AllPlaceholders
+            .Concat(LoadMediaManifest().Items.SelectMany(i => new[] { i.File, i.Animation }))
+            .OfType<string>()
+            .Where(f => f.Length > 0)
+            .Distinct()
+            .ToList();
+
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> Animations = new(() =>
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in LoadMediaManifest().Items.Where(i => !string.IsNullOrWhiteSpace(i.Animation)))
+            map.TryAdd(item.File, item.Animation!);
+        return map;
+    });
+
+    /// <summary>
+    /// GIF animado de uma imagem empacotada (mesma ilustração, alternando o início e o fim do movimento), ou null.
+    /// Recebe o caminho da imagem estática — inclusive o gravado no snapshot de uma sessão.
+    /// </summary>
+    public static string? AnimationFor(string? imagePath) =>
+        string.IsNullOrWhiteSpace(imagePath) ? null : Animations.Value.GetValueOrDefault(imagePath.Replace('\\', '/'));
 
     public async Task SeedAsync(GymTrackDbContext db, CancellationToken ct = default)
     {

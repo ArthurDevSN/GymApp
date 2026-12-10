@@ -10,6 +10,7 @@ using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
 using GymTrack.Desktop.Services;
+using GymTrack.Infrastructure.Seed;
 using AvaloniaApplication = Avalonia.Application;
 
 namespace GymTrack.Desktop.Helpers;
@@ -93,8 +94,42 @@ public static class MediaImage
     public static string? FullPath(string? relativePath) =>
         _storage is null || string.IsNullOrWhiteSpace(relativePath) ? null : _storage.GetFullPath(relativePath);
 
+    private sealed record CachedAnimation(string Key, GifAnimation Animation);
+
+    /// <summary>Última animação lida: a ampliação reaproveita a do detalhe do exercício.</summary>
+    private static CachedAnimation? _lastAnimation;
+
+    /// <summary>
+    /// Quadros do GIF da ilustração, para telas de destaque (detalhe do exercício e ampliação). Null se a imagem não tiver
+    /// animação: fotos, placeholders e imagens escolhidas pelo usuário continuam estáticas, assim como listas e histórico.
+    /// </summary>
+    public static GifAnimation? Animation(string? relativePath)
+    {
+        if (_storage is null || ExerciseLibrarySeeder.AnimationFor(relativePath) is not { } gif) return null;
+        try
+        {
+            var info = new FileInfo(_storage.GetFullPath(gif));
+            if (!info.Exists) return null;
+            var key = $"{info.FullName}|{info.LastWriteTimeUtc.Ticks}|{info.Length}";
+            if (_lastAnimation is { } last && last.Key == key) return last.Animation;
+            var animation = GifAnimation.Decode(info.FullName);
+            if (animation is not null) _lastAnimation = new CachedAnimation(key, animation);
+            return animation;
+        }
+        catch (Exception ex)
+        {
+            // Arquivo corrompido ou caminho inválido: a tela mostra a imagem estática.
+            CrashLog.Write(ex);
+            return null;
+        }
+    }
+
     /// <summary>Esquece as imagens em cache (ex.: após restaurar um backup ou trocar a imagem de um exercício).</summary>
-    public static void ClearCache() => Cache.Clear();
+    public static void ClearCache()
+    {
+        Cache.Clear();
+        _lastAnimation = null;
+    }
 
     private static Bitmap? Load(string? relativePath, int muscleGroupId, int width)
     {
@@ -136,6 +171,68 @@ public static class MediaImage
             // Arquivo corrompido ou em formato não suportado: o chamador usa o placeholder.
             CrashLog.Write(ex);
             return null;
+        }
+    }
+}
+
+/// <summary>
+/// Quadros já decodificados de um GIF animado, com a duração de cada um. O Avalonia mostra só o primeiro quadro de um
+/// GIF; os controles <c>AnimatedImage</c> e <c>ZoomImage</c> trocam os quadros no ritmo do arquivo.
+/// </summary>
+public sealed class GifAnimation
+{
+    /// <summary>Limite de memória para todos os quadros juntos (GIFs maiores ficam estáticos).</summary>
+    private const long MaxBytes = 96L * 1024 * 1024;
+
+    private GifAnimation(IReadOnlyList<Bitmap> frames, IReadOnlyList<TimeSpan> durations)
+    {
+        Frames = frames;
+        Durations = durations;
+    }
+
+    public IReadOnlyList<Bitmap> Frames { get; }
+    public IReadOnlyList<TimeSpan> Durations { get; }
+
+    /// <summary>Lê todos os quadros. Null se o arquivo tiver um quadro só, for grande demais ou não puder ser lido.</summary>
+    public static GifAnimation? Decode(string fullPath)
+    {
+        using var codec = SKCodec.Create(fullPath);
+        if (codec is null || codec.FrameCount < 2) return null;
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        if ((long)info.BytesSize * codec.FrameCount > MaxBytes) return null;
+
+        var frameInfo = codec.FrameInfo;
+        var decoded = new SKBitmap?[codec.FrameCount];
+        try
+        {
+            var frames = new List<Bitmap>(codec.FrameCount);
+            var durations = new List<TimeSpan>(codec.FrameCount);
+            for (var i = 0; i < codec.FrameCount; i++)
+            {
+                // Um quadro parcial é desenhado sobre o quadro de que depende.
+                var required = frameInfo[i].RequiredFrame;
+                var prior = required >= 0 && required < i ? decoded[required]?.Copy() : null;
+                var bitmap = prior ?? new SKBitmap(info);
+                if (prior is null) bitmap.Erase(SKColors.Transparent);
+                decoded[i] = bitmap;
+                var result = codec.GetPixels(info, bitmap.GetPixels(), new SKCodecOptions(i, prior is null ? -1 : required));
+                if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+                {
+                    foreach (var frame in frames) frame.Dispose();
+                    return null;
+                }
+
+                frames.Add(new Bitmap(Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul, bitmap.GetPixels(),
+                    new Avalonia.PixelSize(info.Width, info.Height), new Avalonia.Vector(96, 96), bitmap.RowBytes));
+                // Como nos navegadores, durações muito curtas (ou ausentes) valem 100 ms.
+                var milliseconds = frameInfo[i].Duration;
+                durations.Add(TimeSpan.FromMilliseconds(milliseconds < 20 ? 100 : milliseconds));
+            }
+            return new GifAnimation(frames, durations);
+        }
+        finally
+        {
+            foreach (var bitmap in decoded) bitmap?.Dispose();
         }
     }
 }

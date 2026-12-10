@@ -4,6 +4,7 @@ using GymTrack.Application.Common;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
+using GymTrack.Infrastructure.Seed;
 
 namespace GymTrack.Mobile.Helpers;
 
@@ -99,6 +100,27 @@ public static class MediaImage
             }
         }
         return ImageSource.FromFile(_storage.GetFullPath(MediaPaths.PlaceholderFor(MuscleGroupIds.FullBody)));
+    }
+
+    /// <summary>
+    /// Para telas de destaque (detalhe do exercício e ampliação): o GIF da ilustração, se houver; senão, a imagem estática.
+    /// Exiba com <c>IsAnimationPlaying="True"</c>. Listas e histórico continuam com <see cref="From"/> (miniaturas leves).
+    /// </summary>
+    public static ImageSource Animated(string? relativePath, int muscleGroupId = MuscleGroupIds.FullBody)
+    {
+        if (_storage is not null && ExerciseLibrarySeeder.AnimationFor(relativePath) is { } animation)
+        {
+            try
+            {
+                var full = _storage.GetFullPath(animation);
+                if (File.Exists(full)) return ImageSource.FromFile(full);
+            }
+            catch (InvalidOperationException)
+            {
+                // caminho inválido: usa a imagem estática
+            }
+        }
+        return From(relativePath, muscleGroupId);
     }
 
     public static string? FullPath(string? relativePath) =>

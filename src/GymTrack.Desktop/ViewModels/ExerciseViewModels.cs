@@ -181,6 +181,10 @@ public sealed partial class ExerciseDetailViewModel(
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial string? NameEn { get; set; }
     [ObservableProperty] public partial Bitmap? Image { get; set; }
+
+    /// <summary>GIF da ilustração (início e fim do movimento), quando houver; senão a tela mostra <see cref="Image"/>.</summary>
+    [ObservableProperty] public partial GifAnimation? Animation { get; set; }
+
     [ObservableProperty] public partial string ImageCaption { get; set; } = "";
     [ObservableProperty] public partial bool IsPlaceholder { get; set; }
     [ObservableProperty] public partial string GroupText { get; set; } = "";
@@ -215,6 +219,7 @@ public sealed partial class ExerciseDetailViewModel(
         NameEn = e.NameEn;
         var media = e.PrimaryMedia;
         Image = MediaImage.Large(media?.Path, e.PrimaryMuscleGroupId);
+        Animation = MediaImage.Animation(media?.Path);
         IsPlaceholder = media is null || media.Source == MediaSource.Placeholder;
         ImageCaption = media?.Source switch
         {

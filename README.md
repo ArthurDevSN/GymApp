@@ -17,8 +17,8 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
   **Versionamento automático**: alterar uma ficha já utilizada cria uma nova versão e preserva a anterior.
 - **Biblioteca com 101 exercícios** em 14 grupos musculares (nome em português e inglês, grupos secundários, equipamento,
   tipo, descrição e instruções), busca sem acentos, filtros por grupo/equipamento, favoritos, exercícios personalizados,
-  arquivamento lógico e imagens locais (ilustrações de execução com licença livre para 94 exercícios, placeholders identificados
-  nos demais e importação da galeria, com zoom).
+  arquivamento lógico e imagens locais (ilustrações de execução com licença livre para 94 exercícios — 75 delas animadas em GIF,
+  alternando o início e o fim do movimento —, placeholders identificados nos demais e importação da galeria, com zoom).
 - **Execução do treino**: registro individual de cada série (carga com decimais, repetições, duração, distância, RPE/RIR opcionais,
   tipo de série: aquecimento, preparatória, trabalho, drop set, back-off, até a falha), séries pré-preenchidas com o último treino,
   coluna "anterior" com indicação visual de melhora/piora, **sugestão de carga** (dupla progressão), detecção de **recorde pessoal em tempo real**,
@@ -197,4 +197,4 @@ Para conhecer o app com dados, use **Carregar exemplo** (programa ABC + 8 semana
 Inter (SIL OFL 1.1), Material Design Icons (Apache 2.0), SQLitePCLRaw (Apache 2.0), SQLite (domínio público),
 .NET MAUI / Avalonia / EF Core / CommunityToolkit / LiveCharts2 / SkiaSharp (MIT). Os pacotes para computador levam os textos
 das licenças e a lista de componentes na pasta `licencas/` (`src/GymTrack.Desktop/Packaging/AVISOS-DE-TERCEIROS.txt`).
-As imagens dos exercícios vêm do Everkinetic (CC BY-SA 4.0) e do Wikimedia Commons (CC BY, CC BY-SA, CC0 ou domínio público), adaptadas e redistribuídas sob a mesma licença; autor, licença e fonte de cada uma em [docs/licenses/imagens-exercicios.md](docs/licenses/imagens-exercicios.md). Sete exercícios ainda usam placeholders próprios (veja "Imagens dos exercícios" em [ARCHITECTURE.md](ARCHITECTURE.md)).
+As imagens dos exercícios vêm do Everkinetic (CC BY-SA 4.0) e do Wikimedia Commons (CC BY, CC BY-SA, CC0 ou domínio público), adaptadas e redistribuídas sob a mesma licença (os GIFs animados juntam os dois quadros que o Everkinetic publica para cada exercício e são gerados por `tools/gifs-everkinetic.py`); autor, licença e fonte de cada uma em [docs/licenses/imagens-exercicios.md](docs/licenses/imagens-exercicios.md). Sete exercícios ainda usam placeholders próprios (veja "Imagens dos exercícios" em [ARCHITECTURE.md](ARCHITECTURE.md)).

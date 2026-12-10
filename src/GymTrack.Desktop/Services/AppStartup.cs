@@ -21,7 +21,7 @@ public sealed class AppStartup(
     IServiceProvider services)
 {
     /// <summary>Revisão das imagens empacotadas: incremente ao trocar arquivos de media/bundled sem mudar a versão do app.</summary>
-    private const int BundledMediaRevision = 4; // 3: placeholders da versão para computador · 4: ilustrações dos exercícios
+    private const int BundledMediaRevision = 5; // 3: placeholders da versão para computador · 4: ilustrações dos exercícios · 5: GIFs animados
 
     private Task? _initialization;
 
