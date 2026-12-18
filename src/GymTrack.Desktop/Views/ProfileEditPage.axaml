@@ -1,0 +1,150 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.ProfileEditPage"
+             x:DataType="vm:ProfileEditViewModel">
+    <!--
+        Criar ou editar perfil. Dentro do app (editar ou novo perfil) ou na janela inteira, sem o menu lateral
+        (primeiro perfil do app e novo perfil na abertura).
+    -->
+    <ScrollViewer>
+        <StackPanel Classes="page narrow">
+            <Border Width="64" Height="64" CornerRadius="18" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left"
+                    Margin="0,24,0,0" IsVisible="{Binding IsFirstProfile}">
+                <TextBlock Classes="icon" Text="{x:Static h:Icons.Dumbbell}" FontSize="36"
+                           Foreground="{StaticResource OnAccentBrush}" HorizontalAlignment="Center" />
+            </Border>
+            <c:PageHeader Title="{Binding PageTitle}" Subtitle="{Binding Intro}" BackCommand="{Binding HeaderBackCommand}">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" ToolTip.Tip="Salvar (Ctrl+S)" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Border Classes="card" Padding="24">
+                <StackPanel Spacing="18">
+                    <!-- Foto: só do perfil em uso -->
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20" IsVisible="{Binding IsEditing}">
+                        <Border Classes="avatar" Width="96" Height="96" CornerRadius="48">
+                            <Panel>
+                                <TextBlock Classes="avatarInitials" Text="{Binding Initials}" FontSize="32" />
+                                <Image Source="{Binding Photo}" Stretch="UniformToFill" IsVisible="{Binding HasPhoto}" />
+                            </Panel>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="outline" Command="{Binding PickPhotoCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Classes="icon small" Text="{x:Static h:Icons.ImagePlus}" />
+                                        <TextBlock Text="Escolher foto" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ghost" Content="Remover foto" Command="{Binding RemovePhotoCommand}" IsVisible="{Binding HasPhoto}" />
+                            </StackPanel>
+                            <TextBlock Classes="small wrap" Text="A foto fica só neste computador e entra no backup." />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="overline" Text="NOME" />
+                        <TextBox Text="{Binding Name}" PlaceholderText="Ex.: Ana" MaxLength="{Binding NameMaxLength}" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16">
+                        <StackPanel Spacing="6">
+                            <CheckBox IsChecked="{Binding HasBirthDate}" Padding="6,0,0,0" MinHeight="0">
+                                <TextBlock Classes="overline" Text="DATA DE NASCIMENTO" />
+                            </CheckBox>
+                            <CalendarDatePicker SelectedDate="{Binding BirthDate}" IsEnabled="{Binding HasBirthDate}"
+                                                DisplayDateStart="{Binding MinBirthDate}" DisplayDateEnd="{Binding MaxBirthDate}"
+                                                HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="SEXO BIOLÓGICO" />
+                            <ComboBox ItemsSource="{Binding SexNames}" SelectedIndex="{Binding SexIndex}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="ALTURA (CM)" />
+                            <TextBox Text="{Binding HeightText}" PlaceholderText="Ex.: 172" MaxLength="5" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="OBJETIVO" />
+                            <ComboBox ItemsSource="{Binding GoalNames}" SelectedIndex="{Binding GoalIndex}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Classes="small wrap" Text="Nascimento, sexo biológico, altura e objetivo são opcionais e ficam só neste computador." />
+
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
+                        <Button Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" MinWidth="140" />
+                        <Button Classes="outline" Content="Restaurar um backup" Command="{Binding RestoreBackupCommand}"
+                                IsVisible="{Binding IsFirstProfile}" MinHeight="42" />
+                        <Button Classes="ghost" Content="Voltar à lista de perfis" Command="{Binding BackCommand}"
+                                IsVisible="{Binding CanGoBackToChooser}" MinHeight="42" />
+                    </WrapPanel>
+                    <TextBlock Classes="small wrap" IsVisible="{Binding IsFirstProfile}"
+                               Text="Trocou de computador ou já usa o GymTrack no celular? Restaure o backup, com todos os perfis." />
+                </StackPanel>
+            </Border>
+
+            <!-- PIN (D1): opcional, guardado como hash, com código de recuperação -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsEditing}">
+                <TextBlock Classes="section" Text="PIN" />
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding CanUsePin}">
+                            <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Shield}" VerticalAlignment="Top" />
+                            <TextBlock Grid.Column="1" Classes="body secondary wrap" Text="{Binding PinStatus}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Classes="small wrap" Text="O perfil de exemplo não usa PIN." IsVisible="{Binding !CanUsePin}" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowPinButtons}">
+                            <Button Classes="outline" Content="Definir PIN" Command="{Binding StartSetPinCommand}" IsVisible="{Binding CanSetPin}" />
+                            <Button Classes="outline" Content="Trocar PIN" Command="{Binding StartChangePinCommand}" IsVisible="{Binding HasPin}" />
+                            <Button Classes="ghost" Content="Remover PIN" Command="{Binding StartRemovePinCommand}" IsVisible="{Binding HasPin}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="10" IsVisible="{Binding IsPinFormVisible}" MaxWidth="420" HorizontalAlignment="Left">
+                            <TextBlock Classes="body semibold" Text="{Binding PinFormTitle}" />
+                            <TextBox Text="{Binding CurrentPin}" PlaceholderText="PIN atual" PasswordChar="●" MaxLength="{Binding PinMaxLength}"
+                                     IsVisible="{Binding PinFormAsksCurrent}" Width="280" HorizontalAlignment="Left" />
+                            <TextBox Text="{Binding NewPin}" PlaceholderText="Novo PIN" PasswordChar="●" MaxLength="{Binding PinMaxLength}"
+                                     IsVisible="{Binding PinFormAsksNew}" Width="280" HorizontalAlignment="Left" />
+                            <TextBox Text="{Binding ConfirmPin}" PlaceholderText="Repita o novo PIN" PasswordChar="●" MaxLength="{Binding PinMaxLength}"
+                                     IsVisible="{Binding PinFormAsksNew}" Width="280" HorizontalAlignment="Left" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="primary" Content="{Binding PinFormAction}" Command="{Binding SavePinCommand}" />
+                                <Button Content="Cancelar" Command="{Binding CancelPinCommand}" MinHeight="42" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Exclusão (D4): definitiva, sem cópia oculta, com backup oferecido antes, nome digitado e PIN -->
+                <TextBlock Classes="section" Text="Excluir perfil" />
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="14">
+                        <TextBlock Classes="small wrap" IsVisible="{Binding !CanDelete}"
+                                   Text="O último perfil não pode ser excluído. Para excluir este, crie outro perfil antes." />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding ShowDeleteButton}">
+                            <TextBlock Classes="small wrap" VerticalAlignment="Center"
+                                       Text="Apaga para sempre os treinos, o histórico, os recordes, as fotos e as preferências deste perfil." />
+                            <Button Grid.Column="1" Classes="danger" Content="Excluir perfil…" Command="{Binding StartDeleteCommand}" />
+                        </Grid>
+
+                        <StackPanel Spacing="10" IsVisible="{Binding IsDeleteFormVisible}">
+                            <TextBlock Classes="body secondary wrap" Text="{Binding DeleteSummary}" LineHeight="21" />
+                            <TextBox Text="{Binding DeleteName}" PlaceholderText="{Binding DeleteNameHint}" MaxLength="{Binding NameMaxLength}"
+                                     Width="360" HorizontalAlignment="Left" />
+                            <TextBox Text="{Binding DeletePin}" PlaceholderText="PIN do perfil" PasswordChar="●" MaxLength="{Binding PinMaxLength}"
+                                     IsVisible="{Binding HasPin}" Width="280" HorizontalAlignment="Left" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="danger" Content="Excluir para sempre" Command="{Binding ConfirmDeleteCommand}" />
+                                <Button Content="Cancelar" Command="{Binding CancelDeleteCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

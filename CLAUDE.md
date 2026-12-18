@@ -45,6 +45,7 @@ Regras práticas:
 - Todo método de serviço que acessa o banco começa com `await using var uow = await uowFactory.CreateAsync();`
   (continua no pool de threads — o SQLite executa o "async" do EF Core de forma síncrona). Não use `uowFactory.Create()` direto
   em código chamado pela interface. Operações longas fora de UoW: `await Background.Switch();`.
+  A unidade de trabalho é a do perfil ativo; para outro perfil (criação, exemplo, recálculos), `CreateForProfileAsync(id)`.
 - Por isso, serviços **não** podem tocar em UI nem disparar eventos que a UI trate sem `MainThread`.
 - Operações que alteram várias entidades usam `uow.InTransactionAsync(...)`.
 - Formatação de números/datas/unidades via `Labels` (cultura pt-BR). Quantidades com singular/plural: `Labels.Count(n, "série", "séries")`.
@@ -57,6 +58,10 @@ Regras práticas:
 3. Exercícios/fichas referenciados são arquivados, não apagados. Exclusão definitiva exige confirmação explícita.
 4. Recordes (`PersonalRecords`) são derivados: após corrigir/excluir sessões ou restaurar backup, recalcule (`PersonalRecordService`).
 5. Mudança de schema = nova migração EF Core (veja DATABASE.md), nunca alteração manual do banco. Preserve dados existentes.
+6. Dados pessoais são do perfil: toda tabela pessoal nova implementa `IProfileOwned` (`ProfileId` obrigatório, filtro global,
+   carimbo e falha fechada no `GymTrackDbContext`) e entra no backup e na exclusão de perfil. Bibliotecas são compartilhadas;
+   itens personalizados delas têm `OwnerProfileId`. `IgnoreQueryFilters()` só no código de manutenção (backup, exclusão de perfil)
+   e em verificações de referência entre perfis antes de apagar algo compartilhado (exercício, arquivo de mídia).
 
 ## XAML e MAUI
 
@@ -89,7 +94,7 @@ Regras práticas:
   para ícone dourado em botão use `gold`.
 - Telas: `UserControl` em `Views/` com o mesmo nome da página do celular, `x:DataType` em tudo, cabeçalho `c:PageHeader`
   e registro em `Composition.Pages()`. Navegação por `INavigationService` com as rotas do Shell (veja ARCHITECTURE.md);
-  o treino abre sempre em `//home/SessionPage`.
+  o treino abre sempre em `//home/SessionPage`. Sem perfil ativo, a janela mostra só a tela de abertura (`ProfileFlow.Gate`).
 - Rode `dotnet test tests/GymTrack.Desktop.Tests` depois de mexer em tela, estilo, ViewModel ou navegação do Desktop:
   o teste percorre todas as telas nos dois temas e falha com erro de binding.
 

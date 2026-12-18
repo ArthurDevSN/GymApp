@@ -37,10 +37,11 @@ internal sealed class ExerciseRepository(GymTrackDbContext db) : IExerciseReposi
     public async Task<IReadOnlyList<Exercise>> SearchAsync(ExerciseFilter filter, CancellationToken ct = default)
     {
         IQueryable<Exercise> query = db.Exercises.AsNoTracking().Include(e => e.Media).Include(e => e.SecondaryMuscles).AsSplitQuery();
-        if (!filter.IncludeArchived) query = query.Where(e => !e.IsArchived);
+        // Arquivado e favorito vêm da camada pessoal (o filtro do banco limita a subconsulta ao perfil).
+        if (!filter.IncludeArchived) query = query.Where(e => !e.ProfileStates.Any(s => s.IsArchived));
         if (filter.MuscleGroupId is { } group) query = query.Where(e => e.PrimaryMuscleGroupId == group);
         if (filter.Equipment is { } equipment) query = query.Where(e => e.Equipment == equipment);
-        if (filter.FavoritesOnly) query = query.Where(e => e.IsFavorite);
+        if (filter.FavoritesOnly) query = query.Where(e => e.ProfileStates.Any(s => s.IsFavorite));
         if (filter.CustomOnly is { } custom) query = query.Where(e => e.IsCustom == custom);
 
         var list = await query.ToListAsync(ct);
@@ -73,12 +74,17 @@ internal sealed class ExerciseRepository(GymTrackDbContext db) : IExerciseReposi
     public async Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default)
     {
         var normalized = TextSearch.Normalize(name);
-        var names = await db.Exercises.Where(e => !e.IsArchived && e.Id != (exceptId ?? Guid.Empty)).Select(e => e.Name).ToListAsync(ct);
+        var names = await db.Exercises
+            .Where(e => !e.ProfileStates.Any(s => s.IsArchived) && e.Id != (exceptId ?? Guid.Empty))
+            .Select(e => e.Name)
+            .ToListAsync(ct);
         return names.Any(n => TextSearch.Normalize(n) == normalized);
     }
 
+    // Decisão sobre uma linha compartilhada: considera as fichas e sessões de todos os perfis (só devolve sim/não).
     public async Task<bool> IsReferencedAsync(Guid id, CancellationToken ct = default) =>
-        await db.TemplateExercises.AnyAsync(t => t.ExerciseId == id, ct) || await db.SessionExercises.AnyAsync(s => s.ExerciseId == id, ct);
+        await db.TemplateExercises.IgnoreQueryFilters().AnyAsync(t => t.ExerciseId == id, ct)
+        || await db.SessionExercises.IgnoreQueryFilters().AnyAsync(s => s.ExerciseId == id, ct);
 
     public async Task<IReadOnlyList<MuscleGroup>> GetMuscleGroupsAsync(CancellationToken ct = default) =>
         await db.MuscleGroups.AsNoTracking().OrderBy(g => g.SortOrder).ToListAsync(ct);
@@ -88,6 +94,8 @@ internal sealed class ExerciseRepository(GymTrackDbContext db) : IExerciseReposi
     public void Remove(Exercise exercise) => db.Exercises.Remove(exercise);
 
     public void AddMedia(ExerciseMedia media) => db.ExerciseMedia.Add(media);
+
+    public void AddState(ProfileExerciseState state) => db.ProfileExerciseStates.Add(state);
 }
 
 internal sealed class ProgramRepository(GymTrackDbContext db) : IProgramRepository
@@ -381,12 +389,100 @@ internal sealed class PersonalRecordRepository(GymTrackDbContext db) : IPersonal
 
 internal sealed class SettingsRepository(GymTrackDbContext db) : ISettingsRepository
 {
-    public async Task<UserSettings> GetAsync(CancellationToken ct = default)
+    public async Task<ProfileSettings> GetAsync(CancellationToken ct = default)
     {
-        var settings = await db.Settings.FirstOrDefaultAsync(s => s.Id == UserSettings.SingletonId, ct);
+        if (db.ProfileId is not { } profileId)
+            throw new InvalidOperationException("Nenhum perfil ativo: as preferências pertencem a um perfil.");
+        var settings = await db.ProfileSettings.FirstOrDefaultAsync(ct);
         if (settings is not null) return settings;
-        settings = new UserSettings { UpdatedAt = DateTime.UtcNow };
+        settings = new ProfileSettings { ProfileId = profileId, UpdatedAt = DateTime.UtcNow };
+        db.ProfileSettings.Add(settings);
+        return settings;
+    }
+
+    public async Task<DeviceSettings> GetDeviceAsync(CancellationToken ct = default)
+    {
+        var settings = await db.Settings.FirstOrDefaultAsync(s => s.Id == DeviceSettings.SingletonId, ct);
+        if (settings is not null) return settings;
+        settings = new DeviceSettings { UpdatedAt = DateTime.UtcNow };
         db.Settings.Add(settings);
         return settings;
     }
+}
+
+internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileRepository
+{
+    private static readonly StringComparer NameComparer = StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), ignoreCase: true);
+
+    public async Task<IReadOnlyList<Profile>> ListAsync(CancellationToken ct = default)
+    {
+        var list = await db.Profiles.AsNoTracking().ToListAsync(ct);
+        // Perfis reais primeiro (pela ordem de criação), o de exemplo por último.
+        return list.OrderBy(p => p.IsSample).ThenBy(p => p.CreatedAt).ThenBy(p => p.Name, NameComparer).ToList();
+    }
+
+    public Task<Profile?> GetAsync(Guid id, CancellationToken ct = default) =>
+        db.Profiles.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public async Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default)
+    {
+        var normalized = TextSearch.Normalize(name);
+        var names = await db.Profiles.Where(p => p.Id != (exceptId ?? Guid.Empty)).Select(p => p.Name).ToListAsync(ct);
+        return names.Any(n => TextSearch.Normalize(n) == normalized);
+    }
+
+    // Exceção explícita ao filtro: contagem de outro perfil para a confirmação de exclusão (só números).
+    public async Task<ProfileDataCounts> CountDataAsync(Guid profileId, CancellationToken ct = default) => new(
+        await db.Programs.IgnoreQueryFilters().CountAsync(p => p.ProfileId == profileId, ct),
+        await db.Sessions.IgnoreQueryFilters().CountAsync(s => s.ProfileId == profileId && s.Status == SessionStatus.Completed, ct),
+        await db.Exercises.IgnoreQueryFilters().CountAsync(e => e.OwnerProfileId == profileId, ct));
+
+    public void Add(Profile profile) => db.Profiles.Add(profile);
+
+    public void AddSettings(ProfileSettings settings) => db.ProfileSettings.Add(settings);
+
+    // Exclusão definitiva (D4): exceção explícita ao filtro, com o perfil sempre no critério. A ordem respeita
+    // as chaves estrangeiras (Restrict entre exercícios e sessões/fichas); chame dentro de uma transação.
+    public async Task<IReadOnlyList<string>> DeleteWithAllDataAsync(Guid profileId, CancellationToken ct = default)
+    {
+        var photo = await db.Profiles.Where(p => p.Id == profileId).Select(p => p.PhotoPath).FirstOrDefaultAsync(ct);
+        var mediaPaths = await db.ExerciseMedia.IgnoreQueryFilters()
+            .Where(m => m.OwnerProfileId == profileId).Select(m => m.Path).ToListAsync(ct);
+        var snapshotPaths = await db.SessionExercises.IgnoreQueryFilters()
+            .Where(e => e.ProfileId == profileId && e.ImagePath != null).Select(e => e.ImagePath!).Distinct().ToListAsync(ct);
+
+        await db.PersonalRecords.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.SessionSets.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.SessionExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.Sessions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.TemplateExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.TemplateVersions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.Templates.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.Programs.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.ProfileExerciseStates.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.ProfileSettings.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        // Outro perfil não enxerga estas mídias, mas a referência é anulada por segurança antes de apagá-las.
+        await db.ProfileExerciseStates.IgnoreQueryFilters()
+            .Where(x => x.PreferredMediaId != null && db.ExerciseMedia.IgnoreQueryFilters()
+                .Any(m => m.Id == x.PreferredMediaId && m.OwnerProfileId == profileId))
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.PreferredMediaId, (Guid?)null), ct);
+        await db.ExerciseMedia.IgnoreQueryFilters()
+            .Where(m => m.OwnerProfileId == profileId || db.Exercises.IgnoreQueryFilters().Any(e => e.Id == m.ExerciseId && e.OwnerProfileId == profileId))
+            .ExecuteDeleteAsync(ct);
+        await db.ExerciseSecondaryMuscles
+            .Where(x => db.Exercises.IgnoreQueryFilters().Any(e => e.Id == x.ExerciseId && e.OwnerProfileId == profileId))
+            .ExecuteDeleteAsync(ct);
+        await db.Exercises.IgnoreQueryFilters().Where(e => e.OwnerProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.Settings.Where(s => s.ActiveProfileId == profileId)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.ActiveProfileId, (Guid?)null), ct);
+        await db.Profiles.Where(p => p.Id == profileId).ExecuteDeleteAsync(ct);
+
+        return mediaPaths.Concat(snapshotPaths).Append(photo).OfType<string>().Distinct().ToList();
+    }
+
+    // Decisão sobre arquivo compartilhado: procura o caminho em todos os perfis (só devolve sim/não).
+    public async Task<bool> IsMediaReferencedAsync(string relativePath, CancellationToken ct = default) =>
+        await db.Profiles.AnyAsync(p => p.PhotoPath == relativePath, ct)
+        || await db.ExerciseMedia.IgnoreQueryFilters().AnyAsync(m => m.Path == relativePath, ct)
+        || await db.SessionExercises.IgnoreQueryFilters().AnyAsync(e => e.ImagePath == relativePath, ct);
 }

@@ -39,10 +39,37 @@ public sealed class TestApp : IAsyncDisposable
     public FakeClock Clock { get; }
     public ServiceProvider Services { get; }
 
-    public static async Task<TestApp> CreateAsync(string? root = null, FakeClock? clock = null, bool ownsRoot = true)
+    public const string DefaultProfileName = "Perfil de teste";
+
+    /// <param name="enterProfile">
+    /// Como o app ao abrir: entra no último perfil usado; em banco sem perfil, cria o "Perfil de teste" e entra nele.
+    /// </param>
+    public static async Task<TestApp> CreateAsync(string? root = null, FakeClock? clock = null, bool ownsRoot = true,
+        bool enterProfile = true)
     {
-        root ??= Path.Combine(Path.GetTempPath(), "gymtrack-tests", Guid.NewGuid().ToString("N"));
+        root ??= NewRoot();
         clock ??= new FakeClock();
+        var provider = BuildServices(root, clock);
+        try
+        {
+            await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
+        }
+        catch
+        {
+            await provider.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            throw;
+        }
+        var app = new TestApp(root, clock, provider, ownsRoot);
+        if (enterProfile) await app.EnterProfileAsync();
+        return app;
+    }
+
+    public static string NewRoot() => Path.Combine(Path.GetTempPath(), "gymtrack-tests", Guid.NewGuid().ToString("N"));
+
+    /// <summary>Container de DI do app sobre a pasta indicada, sem inicializar o banco.</summary>
+    public static ServiceProvider BuildServices(string root, IClock clock)
+    {
         var options = new StorageOptions
         {
             DatabasePath = Path.Combine(root, "data", "gymtrack.db3"),
@@ -53,24 +80,62 @@ public sealed class TestApp : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddGymTrackInfrastructure(options);
         services.AddGymTrackApplication();
-        services.AddSingleton<IClock>(clock);
-        var provider = services.BuildServiceProvider();
-        await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
-        return new TestApp(root, clock, provider, ownsRoot);
+        services.AddSingleton(clock);
+        return services.BuildServiceProvider();
+    }
+
+    public Guid ProfileId => Get<ProfileSession>().ProfileId ?? throw new InvalidOperationException("Nenhum perfil ativo.");
+
+    /// <summary>Entra no último perfil usado (sem PIN) ou, se não houver perfil, cria o perfil padrão dos testes.</summary>
+    public async Task<Guid> EnterProfileAsync()
+    {
+        var start = await Get<ProfileSession>().GetStartAsync();
+        var id = start.Profile?.Id ?? await CreateProfileAsync(DefaultProfileName);
+        await SwitchToAsync(id);
+        return id;
+    }
+
+    public Task<Guid> CreateProfileAsync(string name) =>
+        Get<ProfileService>().CreateAsync(new ProfileInput(name, null, BiologicalSex.NotInformed, null, BodyGoal.NotInformed));
+
+    public async Task SwitchToAsync(Guid profileId, string? pin = null)
+    {
+        var result = await Get<ProfileSession>().ActivateAsync(profileId, pin);
+        if (!result.Success) throw new InvalidOperationException("Não foi possível entrar no perfil.");
     }
 
     /// <summary>Simula fechar e reabrir o aplicativo (novo container de DI sobre o mesmo banco).</summary>
-    public async Task<TestApp> RestartAsync()
+    public async Task<TestApp> RestartAsync(bool enterProfile = true)
     {
         _ownsRoot = false;
         await Services.DisposeAsync();
         SqliteConnection.ClearAllPools();
-        return await CreateAsync(Root, Clock, ownsRoot: true);
+        return await CreateAsync(Root, Clock, ownsRoot: true, enterProfile);
     }
 
     public T Get<T>() where T : notnull => Services.GetRequiredService<T>();
 
+    /// <summary>Contexto sem perfil: só a biblioteca compartilhada e os dados do dispositivo ficam visíveis.</summary>
     public GymTrackDbContext CreateDb() => Get<IDbContextFactory<GymTrackDbContext>>().CreateDbContext();
+
+    /// <summary>Contexto do perfil ativo (o mesmo filtro que os serviços usam).</summary>
+    public GymTrackDbContext CreateProfileDb()
+    {
+        var db = CreateDb();
+        db.ForProfile(ProfileId);
+        return db;
+    }
+
+    /// <summary>
+    /// Contexto de manutenção, que grava em todos os perfis (como backup e exclusão de perfil). Os filtros continuam
+    /// ligados: para ler todos os perfis, use <c>IgnoreQueryFilters()</c>, como a infraestrutura faz.
+    /// </summary>
+    public GymTrackDbContext CreateAllProfilesDb()
+    {
+        var db = CreateDb();
+        db.ForAllProfiles();
+        return db;
+    }
 
     public async Task<Guid> ExerciseIdAsync(string seedKey)
     {

@@ -8,8 +8,9 @@ namespace GymTrack.Domain.Entities;
 /// Sessão de treino efetivamente realizada. Guarda um snapshot independente da ficha
 /// (nomes, ordem, séries planejadas, imagem), de modo que alterações futuras não afetam o histórico.
 /// </summary>
-public sealed class WorkoutSession : Entity
+public sealed class WorkoutSession : Entity, IProfileOwned
 {
+    public Guid ProfileId { get; set; }
     public Guid? ProgramId { get; set; }
     public Guid? TemplateId { get; set; }
     public Guid? TemplateVersionId { get; set; }
@@ -108,8 +109,9 @@ public sealed class WorkoutSession : Entity
     }
 }
 
-public sealed class WorkoutSessionExercise : Entity
+public sealed class WorkoutSessionExercise : Entity, IProfileOwned
 {
+    public Guid ProfileId { get; set; }
     public Guid SessionId { get; set; }
     public Guid ExerciseId { get; set; }
     public Guid? TemplateExerciseId { get; set; }
@@ -142,8 +144,9 @@ public sealed class WorkoutSessionExercise : Entity
     public decimal Volume => Sets.Sum(s => VolumeCalculator.SetVolume(ExerciseType, IsUnilateral, s));
 }
 
-public sealed class WorkoutSessionSet : Entity
+public sealed class WorkoutSessionSet : Entity, IProfileOwned
 {
+    public Guid ProfileId { get; set; }
     public Guid SessionExerciseId { get; set; }
     public int SetNumber { get; set; }
     public SetType SetType { get; set; } = SetType.Working;

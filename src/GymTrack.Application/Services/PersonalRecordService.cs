@@ -35,6 +35,23 @@ public sealed class PersonalRecordService(IUnitOfWorkFactory uowFactory)
         }, ct);
     }
 
+    /// <summary>Recalcula os recordes de cada perfil (depois de restaurar um backup com todos os perfis).</summary>
+    public async Task RebuildAllProfilesAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<Profile> profiles;
+        await using (var uow = await uowFactory.CreateAsync())
+            profiles = await uow.Profiles.ListAsync(ct);
+        foreach (var profile in profiles)
+        {
+            await using var uow = await uowFactory.CreateForProfileAsync(profile.Id);
+            await uow.InTransactionAsync(async c =>
+            {
+                await RebuildAllAsync(uow, c);
+                return true;
+            }, ct);
+        }
+    }
+
     internal static async Task RebuildAllAsync(IUnitOfWork uow, CancellationToken ct)
     {
         var setRecords = await uow.Sessions.GetSetRecordsAsync(new SetRecordFilter(), ct);

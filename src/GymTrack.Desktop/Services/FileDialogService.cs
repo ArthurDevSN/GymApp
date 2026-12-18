@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace GymTrack.Desktop.Services;
 
-/// <summary>Janelas do sistema para abrir e salvar arquivos (backup, CSV e imagens dos exercícios).</summary>
+/// <summary>Janelas do sistema para abrir e salvar arquivos (backup, CSV, imagens dos exercícios e fotos dos perfis).</summary>
 public sealed class FileDialogService
 {
     private const int MaxImageSide = 1600;
@@ -87,12 +87,14 @@ public sealed class FileDialogService
         return local;
     }
 
-    /// <summary>Escolhe uma imagem do computador, já girada conforme a câmera e reduzida a no máximo 1600 px.</summary>
-    public async Task<(Stream Content, string Extension)?> PickImageAsync()
+    /// <summary>Escolhe uma imagem do computador, já girada conforme a câmera e reduzida (1600 px no maior lado, por padrão).</summary>
+    /// <param name="title">Título da janela (imagem do exercício, foto do perfil...).</param>
+    /// <param name="maxSide">Maior lado da imagem, em pixels.</param>
+    public async Task<(Stream Content, string Extension)?> PickImageAsync(string title = "Escolha a imagem do exercício", int maxSide = MaxImageSide)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Escolha a imagem do exercício",
+            Title = title,
             AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType("Imagens") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp"] }]
         });
@@ -102,10 +104,10 @@ public sealed class FileDialogService
         await using (var source = await files[0].OpenReadAsync())
             await source.CopyToAsync(original);
         var extension = Path.GetExtension(files[0].Name).ToLowerInvariant();
-        return await Task.Run(() => Normalize(original, extension));
+        return await Task.Run(() => Normalize(original, extension, maxSide));
     }
 
-    private static (Stream Content, string Extension) Normalize(MemoryStream original, string extension)
+    private static (Stream Content, string Extension) Normalize(MemoryStream original, string extension, int maxSide)
     {
         original.Position = 0;
         using var codec = SKCodec.Create(original)
@@ -113,7 +115,7 @@ public sealed class FileDialogService
         using var decoded = SKBitmap.Decode(codec)
                             ?? throw new InvalidOperationException("Não foi possível ler essa imagem. Escolha um arquivo JPG, PNG ou WebP.");
         using var oriented = Orient(decoded, codec.EncodedOrigin);
-        var scale = Math.Min(1.0, (double)MaxImageSide / Math.Max(oriented.Width, oriented.Height));
+        var scale = Math.Min(1.0, (double)maxSide / Math.Max(oriented.Width, oriented.Height));
         var keepAlpha = extension == ".png";
         if (scale >= 1.0 && codec.EncodedOrigin == SKEncodedOrigin.TopLeft && extension is ".jpg" or ".jpeg" or ".png")
         {

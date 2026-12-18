@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.StartPage"
+             x:DataType="vm:StartViewModel">
+    <!-- Abertura do app (janela inteira, sem o menu lateral): abre o banco e decide o perfil. -->
+    <ScrollViewer>
+        <StackPanel Classes="page narrow" MaxWidth="620" Margin="36,80,36,40">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
+                <Border Width="64" Height="64" CornerRadius="18" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                    <TextBlock Classes="icon" Text="{x:Static h:Icons.Dumbbell}" FontSize="36"
+                               Foreground="{StaticResource OnAccentBrush}" HorizontalAlignment="Center" />
+                </Border>
+                <c:PageHeader Grid.Column="1" Title="GymTrack" Subtitle="Seu diário de treinos, só neste computador" />
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !HasError}">
+                <ProgressBar IsIndeterminate="True" Width="220" VerticalAlignment="Center" />
+                <TextBlock Classes="caption" Text="Abrindo seus dados…" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <Border Classes="card" Padding="24" IsVisible="{Binding HasError}">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <TextBlock Classes="icon" Text="{x:Static h:Icons.Alert}" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" />
+                        <TextBlock Grid.Column="1" Classes="h3 wrap" Text="{Binding ErrorTitle}" />
+                    </Grid>
+                    <TextBlock Classes="body secondary wrap" Text="{Binding ErrorMessage}" LineHeight="21" />
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
+                        <Button Classes="primary" Content="Restaurar a cópia e tentar de novo" Command="{Binding RestoreCopyCommand}"
+                                IsVisible="{Binding CanRestoreCopy}" />
+                        <Button Classes="outline" Content="Tentar de novo" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" MinHeight="42" />
+                        <Button Classes="ghost" Content="Abrir a pasta de dados" Command="{Binding OpenDataFolderCommand}" MinHeight="42" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

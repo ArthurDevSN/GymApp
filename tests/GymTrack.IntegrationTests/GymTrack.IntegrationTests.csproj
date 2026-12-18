@@ -16,6 +16,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Banco e backup gerados pela versão anterior aos perfis (veja Fixtures/README.md); o gerador não compila aqui. -->
+    <Compile Remove="Fixtures\**" />
+    <None Include="Fixtures\v1.zip" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\GymTrack.Infrastructure\GymTrack.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

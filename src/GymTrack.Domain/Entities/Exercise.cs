@@ -71,21 +71,52 @@ public sealed class Exercise : Entity
     public bool IsUnilateral { get; set; }
     public string? Description { get; set; }
     public string? Instructions { get; set; }
-    public string? Notes { get; set; }
-    public int? DefaultRestSeconds { get; set; }
     public bool IsCustom { get; set; }
-    public bool IsFavorite { get; set; }
 
-    /// <summary>Exclusão lógica: exercícios referenciados pelo histórico nunca são apagados fisicamente.</summary>
-    public bool IsArchived { get; set; }
+    /// <summary>Dono de um exercício personalizado (nulo = biblioteca compartilhada por todos os perfis).</summary>
+    public Guid? OwnerProfileId { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public List<ExerciseMedia> Media { get; set; } = [];
 
+    /// <summary>
+    /// Camada pessoal carregada com o exercício. Numa consulta do perfil ativo há no máximo uma
+    /// (o filtro do banco traz só a do perfil); sem ela, valem os padrões.
+    /// </summary>
+    public List<ProfileExerciseState> ProfileStates { get; set; } = [];
+
+    public ProfileExerciseState? PersonalState => ProfileStates.Count > 0 ? ProfileStates[0] : null;
+
+    public bool IsFavorite => PersonalState?.IsFavorite ?? false;
+    public string? Notes => PersonalState?.Notes;
+    public int? DefaultRestSeconds => PersonalState?.DefaultRestSeconds;
+
+    /// <summary>Exclusão lógica para o perfil: exercícios referenciados pelo histórico nunca são apagados fisicamente.</summary>
+    public bool IsArchived => PersonalState?.IsArchived ?? false;
+
+    /// <summary>Imagem mostrada ao perfil: a escolhida por ele ou, sem escolha, a principal do exercício.</summary>
     public ExerciseMedia? PrimaryMedia =>
-        Media.Where(m => m.IsPrimary).OrderByDescending(m => m.CreatedAt).FirstOrDefault()
+        (PersonalState?.PreferredMediaId is { } preferred ? Media.FirstOrDefault(m => m.Id == preferred) : null)
+        ?? Media.Where(m => m.IsPrimary).OrderByDescending(m => m.CreatedAt).FirstOrDefault()
         ?? Media.OrderByDescending(m => m.CreatedAt).FirstOrDefault();
+
+    /// <summary>
+    /// Camada pessoal existente ou uma nova (ainda sem perfil: o banco preenche o perfil ativo ao salvar).
+    /// <paramref name="created"/> indica que a camada é nova e precisa ser incluída na unidade de trabalho.
+    /// </summary>
+    public ProfileExerciseState GetOrCreatePersonalState(DateTime now, out bool created)
+    {
+        if (PersonalState is { } state)
+        {
+            created = false;
+            return state;
+        }
+        state = new ProfileExerciseState { ExerciseId = Id, UpdatedAt = now };
+        ProfileStates.Add(state);
+        created = true;
+        return state;
+    }
 
     public IEnumerable<int> SecondaryMuscleGroupIds => SecondaryMuscles.Select(s => s.MuscleGroupId);
 }
@@ -106,7 +137,12 @@ public sealed class ExerciseMedia : Entity
     /// <summary>Caminho relativo à pasta de mídia do app (ex.: "bundled/placeholder-chest.png" ou "user/abc.jpg").</summary>
     public string Path { get; set; } = "";
 
+    /// <summary>Imagem padrão do exercício (da biblioteca ou do personalizado), igual para todos os perfis.</summary>
     public bool IsPrimary { get; set; }
+
+    /// <summary>Perfil dono da mídia: imagens importadas e mídias de exercícios personalizados (nulo = biblioteca).</summary>
+    public Guid? OwnerProfileId { get; set; }
+
     public string? License { get; set; }
     public string? Attribution { get; set; }
     public string? SourceUrl { get; set; }

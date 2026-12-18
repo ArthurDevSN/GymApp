@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    Criar ou editar perfil. Com o Shell (editar ou novo perfil) ou sozinha na janela (primeiro perfil do app e novo
+    perfil na abertura), quando a tela mostra o próprio título e respeita a área segura.
+-->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.ProfileEditPage"
+            x:DataType="vm:ProfileEditViewModel"
+            SafeAreaEdges="Container"
+            Title="{Binding PageTitle}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
+            <VerticalStackLayout Spacing="10" Margin="0,28,0,4" IsVisible="{Binding IsGate}">
+                <Border WidthRequest="64" HeightRequest="64" StrokeShape="RoundRectangle 18" StrokeThickness="0"
+                        BackgroundColor="{StaticResource Accent}" HorizontalOptions="Start" IsVisible="{Binding IsFirstProfile}">
+                    <Label Text="{x:Static h:Icons.Dumbbell}" Style="{StaticResource Icon}" FontSize="36" TextColor="{StaticResource OnAccent}" />
+                </Border>
+                <Label Text="{Binding PageTitle}" Style="{StaticResource H1}" />
+            </VerticalStackLayout>
+            <Label Text="{Binding Intro}" Style="{StaticResource Secondary}" IsVisible="{Binding Intro, Converter={StaticResource HasText}}" />
+
+            <!-- Foto: só do perfil em uso -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,4" IsVisible="{Binding IsEditing}">
+                <Border Style="{StaticResource Avatar}" WidthRequest="84" HeightRequest="84" StrokeShape="RoundRectangle 42">
+                    <Grid>
+                        <Label Text="{Binding Initials}" Style="{StaticResource AvatarInitials}" FontSize="28" />
+                        <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                    </Grid>
+                </Border>
+                <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                    <Button Text="Escolher foto" Style="{StaticResource SecondaryButton}" Command="{Binding PickPhotoCommand}" />
+                    <Button Text="Remover foto" Style="{StaticResource GhostButton}" Command="{Binding RemovePhotoCommand}"
+                            IsVisible="{Binding HasPhoto}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <Label Text="Nome" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Field}">
+                <Entry Text="{Binding Name}" Placeholder="Ex.: Ana" MaxLength="{Binding NameMaxLength}" />
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="14,8" Margin="0,8,0,0">
+                <VerticalStackLayout Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Informar data de nascimento" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding HasBirthDate}" />
+                    </Grid>
+                    <DatePicker Date="{Binding BirthDate}" Format="dd/MM/yyyy" MinimumDate="{Binding MinBirthDate}"
+                                MaximumDate="{Binding MaxBirthDate}" IsVisible="{Binding HasBirthDate}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="Sexo biológico" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Field}">
+                <Picker ItemsSource="{Binding SexNames}" SelectedIndex="{Binding SexIndex}" Title="Sexo biológico" />
+            </Border>
+            <Label Text="Altura (cm)" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Entry Text="{Binding HeightText}" Placeholder="Ex.: 172" Keyboard="Numeric" MaxLength="5" />
+            </Border>
+            <Label Text="Objetivo" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Picker ItemsSource="{Binding GoalNames}" SelectedIndex="{Binding GoalIndex}" Title="Objetivo" />
+            </Border>
+            <Label Text="Nascimento, sexo biológico, altura e objetivo são opcionais e ficam só neste aparelho." Style="{StaticResource Caption}" />
+
+            <Button Text="{Binding SaveText}" Command="{Binding SaveCommand}" Margin="0,14,0,0" />
+            <Button Text="Restaurar um backup" Style="{StaticResource GhostButton}" Command="{Binding RestoreBackupCommand}"
+                    IsVisible="{Binding IsFirstProfile}" />
+            <Label Text="Trocou de aparelho? Restaure o backup do aparelho antigo, com todos os perfis."
+                   Style="{StaticResource Caption}" HorizontalTextAlignment="Center" IsVisible="{Binding IsFirstProfile}" />
+            <Button Text="Voltar" Style="{StaticResource GhostButton}" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBackToChooser}" />
+
+            <!-- PIN (D1): opcional, guardado como hash, com código de recuperação -->
+            <VerticalStackLayout Spacing="8" Margin="0,18,0,0" IsVisible="{Binding IsEditing}">
+                <Label Text="PIN" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding CanUsePin}">
+                            <Label Text="{x:Static h:Icons.Shield}" Style="{StaticResource IconAccent}" VerticalOptions="Start" />
+                            <Label Grid.Column="1" Text="{Binding PinStatus}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                        </Grid>
+                        <Label Text="O perfil de exemplo não usa PIN." Style="{StaticResource Caption}"
+                               IsVisible="{Binding CanUsePin, Converter={StaticResource Not}}" />
+
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowPinButtons}">
+                            <Button Text="Definir PIN" Style="{StaticResource SecondaryButton}" Command="{Binding StartSetPinCommand}" IsVisible="{Binding CanSetPin}" />
+                            <Button Text="Trocar PIN" Style="{StaticResource SecondaryButton}" Command="{Binding StartChangePinCommand}" IsVisible="{Binding HasPin}" />
+                            <Button Text="Remover PIN" Style="{StaticResource GhostButton}" Command="{Binding StartRemovePinCommand}" IsVisible="{Binding HasPin}" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding IsPinFormVisible}">
+                            <Label Text="{Binding PinFormTitle}" FontFamily="InterSemiBold" />
+                            <Border Style="{StaticResource Field}" IsVisible="{Binding PinFormAsksCurrent}">
+                                <Entry Text="{Binding CurrentPin}" Placeholder="PIN atual" IsPassword="True" Keyboard="Numeric" MaxLength="{Binding PinMaxLength}" />
+                            </Border>
+                            <Border Style="{StaticResource Field}" IsVisible="{Binding PinFormAsksNew}">
+                                <Entry Text="{Binding NewPin}" Placeholder="Novo PIN" IsPassword="True" Keyboard="Numeric" MaxLength="{Binding PinMaxLength}" />
+                            </Border>
+                            <Border Style="{StaticResource Field}" IsVisible="{Binding PinFormAsksNew}">
+                                <Entry Text="{Binding ConfirmPin}" Placeholder="Repita o novo PIN" IsPassword="True" Keyboard="Numeric" MaxLength="{Binding PinMaxLength}" />
+                            </Border>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <Button Text="Cancelar" Style="{StaticResource SecondaryButton}" Command="{Binding CancelPinCommand}" />
+                                <Button Grid.Column="1" Text="{Binding PinFormAction}" Command="{Binding SavePinCommand}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Exclusão (D4): definitiva, sem cópia oculta, com backup oferecido antes, nome digitado e PIN -->
+                <Label Text="Excluir perfil" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="O último perfil não pode ser excluído. Para excluir este, crie outro perfil antes."
+                               Style="{StaticResource Caption}" IsVisible="{Binding CanDelete, Converter={StaticResource Not}}" />
+                        <Label Text="Apaga para sempre os treinos, o histórico, os recordes, as fotos e as preferências deste perfil."
+                               Style="{StaticResource Caption}" IsVisible="{Binding ShowDeleteButton}" />
+                        <Button Text="Excluir perfil…" Style="{StaticResource DangerButton}" Command="{Binding StartDeleteCommand}"
+                                IsVisible="{Binding ShowDeleteButton}" />
+
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDeleteFormVisible}">
+                            <Label Text="{Binding DeleteSummary}" Style="{StaticResource Secondary}" />
+                            <Border Style="{StaticResource Field}">
+                                <Entry Text="{Binding DeleteName}" Placeholder="{Binding DeleteNameHint}" MaxLength="{Binding NameMaxLength}" />
+                            </Border>
+                            <Border Style="{StaticResource Field}" IsVisible="{Binding HasPin}">
+                                <Entry Text="{Binding DeletePin}" Placeholder="PIN do perfil" IsPassword="True" Keyboard="Numeric" MaxLength="{Binding PinMaxLength}" />
+                            </Border>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <Button Text="Cancelar" Style="{StaticResource SecondaryButton}" Command="{Binding CancelDeleteCommand}" />
+                                <Button Grid.Column="1" Text="Excluir para sempre" Style="{StaticResource DangerButton}" Command="{Binding ConfirmDeleteCommand}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

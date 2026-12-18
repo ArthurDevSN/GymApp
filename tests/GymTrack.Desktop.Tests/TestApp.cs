@@ -4,8 +4,10 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.Threading;
+using GymTrack.Application.Services;
 using GymTrack.Desktop.Services;
 using GymTrack.Desktop.Tests;
+using GymTrack.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
 [assembly: AvaloniaTestApplication(typeof(TestAppBuilder))]
@@ -72,6 +74,9 @@ public sealed class BindingErrorSink : ILogSink
 /// <summary>Acesso à janela principal e utilidades para esperar telas carregarem e capturar imagens.</summary>
 public static class Ui
 {
+    /// <summary>Perfil criado pela tela de abertura na primeira vez que um teste abre a janela (banco novo).</summary>
+    public const string MainProfileName = "Ana Teste";
+
     private static MainWindow? _window;
     private static IServiceProvider? _windowServices;
     private static string? _lastHash;
@@ -79,6 +84,81 @@ public static class Ui
     public static T Get<T>() where T : notnull => App.Services.GetRequiredService<T>();
 
     public static NavigationService Navigation => Get<NavigationService>();
+
+    public static ProfileFlow Flow => Get<ProfileFlow>();
+
+    public static ProfileSession Session => Get<ProfileSession>();
+
+    /// <summary>Tela visível: a de abertura (sem perfil ativo) ou a atual da navegação.</summary>
+    public static PageEntry? Current => Flow.Gate ?? Navigation.Current;
+
+    /// <summary>
+    /// Abre a janela e entra no perfil principal dos testes. No banco novo, a tela de abertura pede o primeiro perfil e
+    /// ele é criado por ela, como faria a pessoa; se um teste anterior deixou outro perfil ativo, volta ao principal.
+    /// </summary>
+    public static async Task<Guid> OpenAsync()
+    {
+        _ = Window;
+        await WaitForStartAsync();
+        if (Flow.Gate?.ViewModel is ProfileEditViewModel { IsGate: true } first)
+        {
+            Capture("00-abertura-primeiro-perfil");
+            first.Name = MainProfileName;
+            await first.SaveCommand.ExecuteAsync(null);
+            await WaitAsync(() => Flow.Gate is null && Session.ProfileId is not null);
+        }
+        var main = (await Get<ProfileService>().ListAsync()).First(p => p.Name == MainProfileName);
+        await EnterAsync(main.Id);
+        return main.Id;
+    }
+
+    /// <summary>Entra no perfil de exemplo (criado na primeira vez), com os programas e o histórico de demonstração.</summary>
+    public static async Task<Guid> EnterSampleProfileAsync()
+    {
+        await OpenAsync();
+        var sample = (await Get<ProfileService>().ListAsync()).FirstOrDefault(p => p.IsSample)?.Id
+                     ?? await Get<SampleDataService>().LoadAsync();
+        await EnterAsync(sample);
+        return sample;
+    }
+
+    public const string PinProfileName = "Bia Teste";
+    public const string PinProfilePin = "2468";
+
+    /// <summary>Perfil protegido por PIN (criado na primeira vez). Volta ao perfil principal.</summary>
+    public static async Task<GymTrack.Application.Models.ProfileSummary> PinProfileAsync()
+    {
+        var main = await OpenAsync();
+        var profiles = Get<ProfileService>();
+        var existing = (await profiles.ListAsync()).FirstOrDefault(p => p.Name == PinProfileName);
+        if (existing is { HasPin: true }) return existing;
+        var id = existing?.Id ?? await profiles.CreateAsync(new GymTrack.Application.Models.ProfileInput(
+            PinProfileName, null, GymTrack.Domain.Enums.BiologicalSex.NotInformed, null, GymTrack.Domain.Enums.BodyGoal.NotInformed));
+        await EnterAsync(id); // o PIN só é definido no perfil em uso
+        await profiles.SetPinAsync(id, PinProfilePin);
+        await EnterAsync(main);
+        return (await profiles.ListAsync()).First(p => p.Id == id);
+    }
+
+    /// <summary>Entra no perfil (sem PIN) pelos serviços e espera o Início dele.</summary>
+    public static async Task EnterAsync(Guid profileId)
+    {
+        if (Session.ProfileId != profileId || Flow.Gate is not null)
+        {
+            await Session.ActivateAsync(profileId);
+            await Flow.EnterAsync();
+        }
+        await SettleAsync();
+    }
+
+    /// <summary>A tela inicial abre o banco e mostra a próxima tela de abertura ou o Início do perfil.</summary>
+    private static Task WaitForStartAsync() => WaitAsync(() => Flow.Gate switch
+    {
+        null => Session.ProfileId is not null,
+        { ViewModel: StartViewModel { HasError: true } start } => throw new InvalidOperationException(start.ErrorMessage),
+        { ViewModel: StartViewModel } => false,
+        { ViewModel: var viewModel } => viewModel.IsLoaded && !viewModel.IsBusy
+    }, 30000);
 
     /// <summary>Janela principal da sessão atual (o executor pode criar uma sessão do Avalonia por classe de teste).</summary>
     public static MainWindow Window
@@ -115,10 +195,10 @@ public static class Ui
         }
     }
 
-    /// <summary>Espera a tela atual terminar de carregar (e animações curtas acabarem).</summary>
+    /// <summary>Espera a tela atual (ou a de abertura) terminar de carregar (e animações curtas acabarem).</summary>
     public static async Task SettleAsync(int extraMs = 120)
     {
-        await WaitAsync(() => Navigation.Current is { } c && c.ViewModel.IsLoaded && !c.ViewModel.IsBusy);
+        await WaitAsync(() => Current is { } c && c.ViewModel.IsLoaded && !c.ViewModel.IsBusy);
         var watch = Stopwatch.StartNew();
         while (watch.ElapsedMilliseconds < extraMs)
         {

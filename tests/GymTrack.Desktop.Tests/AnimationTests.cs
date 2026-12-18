@@ -20,7 +20,7 @@ public sealed class AnimationTests
     [AvaloniaFact]
     public async Task Library_gif_plays_on_exercise_detail_and_zoom()
     {
-        _ = Ui.Window;
+        await Ui.OpenAsync();
         var nav = Ui.Navigation;
         await nav.ResetAsync();
         await Ui.SettleAsync();
@@ -62,7 +62,7 @@ public sealed class AnimationTests
     [AvaloniaFact]
     public async Task Partial_gif_frames_are_drawn_over_the_previous_frame()
     {
-        _ = Ui.Window;
+        await Ui.OpenAsync();
         await Ui.Navigation.ResetAsync();
         await Ui.SettleAsync();
 

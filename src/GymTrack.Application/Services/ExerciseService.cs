@@ -41,8 +41,9 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
             throw new ValidationException(["Já existe um exercício com este nome."]);
 
         var now = clock.UtcNow;
-        var exercise = new Exercise { IsCustom = true, CreatedAt = now };
-        Apply(exercise, input, fullEdit: true, now);
+        var exercise = new Exercise { IsCustom = true, OwnerProfileId = uow.ProfileId, CreatedAt = now };
+        ApplyDefinition(exercise, input, now);
+        ApplyPersonal(uow, exercise, input, now);
         exercise.Media.Add(new ExerciseMedia
         {
             ExerciseId = exercise.Id,
@@ -57,8 +58,8 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
     }
 
     /// <summary>
-    /// Personalizados: todos os campos. Biblioteca padrão: apenas observações e descanso padrão
-    /// (os demais dados são mantidos pela biblioteca e podem ser atualizados com o app).
+    /// Personalizados: todos os campos. Biblioteca padrão: apenas observações e descanso padrão, na camada
+    /// pessoal do perfil (os demais dados são mantidos pela biblioteca e podem ser atualizados com o app).
     /// </summary>
     public async Task UpdateAsync(Guid id, ExerciseInput input, CancellationToken ct = default)
     {
@@ -79,7 +80,9 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
         }
 
         var previousGroup = exercise.PrimaryMuscleGroupId;
-        Apply(exercise, input, exercise.IsCustom, clock.UtcNow);
+        var now = clock.UtcNow;
+        if (exercise.IsCustom) ApplyDefinition(exercise, input, now);
+        ApplyPersonal(uow, exercise, input, now);
 
         // Mantém o placeholder coerente com o grupo muscular.
         if (previousGroup != exercise.PrimaryMuscleGroupId)
@@ -93,13 +96,16 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
     {
         await using var uow = await uowFactory.CreateAsync();
         var exercise = await uow.Exercises.GetAsync(id, ct) ?? throw new NotFoundException("Exercício não encontrado.");
-        exercise.IsFavorite = !exercise.IsFavorite;
-        exercise.UpdatedAt = clock.UtcNow;
+        var state = PersonalState(uow, exercise, clock.UtcNow);
+        state.IsFavorite = !state.IsFavorite;
         await uow.SaveChangesAsync(ct);
-        return exercise.IsFavorite;
+        return state.IsFavorite;
     }
 
-    /// <summary>Exclui definitivamente se for personalizado e nunca utilizado; caso contrário, arquiva (exclusão lógica).</summary>
+    /// <summary>
+    /// Exclui definitivamente se for personalizado e nunca utilizado; caso contrário, arquiva (exclusão lógica).
+    /// Um exercício da biblioteca só é ocultado para o perfil ativo: os outros perfis continuam vendo.
+    /// </summary>
     /// <returns>true se excluído definitivamente, false se arquivado.</returns>
     public async Task<bool> DeleteOrArchiveAsync(Guid id, CancellationToken ct = default)
     {
@@ -111,8 +117,7 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
             await uow.SaveChangesAsync(ct);
             return true;
         }
-        exercise.IsArchived = true;
-        exercise.UpdatedAt = clock.UtcNow;
+        PersonalState(uow, exercise, clock.UtcNow).IsArchived = true;
         await uow.SaveChangesAsync(ct);
         return false;
     }
@@ -121,8 +126,7 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
     {
         await using var uow = await uowFactory.CreateAsync();
         var exercise = await uow.Exercises.GetAsync(id, ct) ?? throw new NotFoundException("Exercício não encontrado.");
-        exercise.IsArchived = false;
-        exercise.UpdatedAt = clock.UtcNow;
+        PersonalState(uow, exercise, clock.UtcNow).IsArchived = false;
         await uow.SaveChangesAsync(ct);
     }
 
@@ -146,12 +150,17 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
             IsUnilateral = source.IsUnilateral,
             Description = source.Description,
             Instructions = source.Instructions,
-            Notes = source.Notes,
-            DefaultRestSeconds = source.DefaultRestSeconds,
             IsCustom = true,
+            OwnerProfileId = uow.ProfileId,
             CreatedAt = now,
             UpdatedAt = now
         };
+        if (source.Notes is not null || source.DefaultRestSeconds is not null)
+        {
+            var state = PersonalState(uow, copy, now);
+            state.Notes = source.Notes;
+            state.DefaultRestSeconds = source.DefaultRestSeconds;
+        }
         copy.SecondaryMuscles = source.SecondaryMuscles
             .Select(s => new ExerciseSecondaryMuscle { ExerciseId = copy.Id, MuscleGroupId = s.MuscleGroupId }).ToList();
         if (source.PrimaryMedia is { } media)
@@ -173,8 +182,8 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
     }
 
     /// <summary>
-    /// Define uma imagem importada da galeria. O arquivo anterior não é apagado, pois pode estar
-    /// referenciado por snapshots de sessões antigas.
+    /// Define uma imagem importada da galeria, só para o perfil ativo (os outros perfis continuam vendo a imagem
+    /// padrão). O arquivo anterior não é apagado, pois pode estar referenciado por snapshots de sessões antigas.
     /// </summary>
     public async Task SetImageAsync(Guid id, Stream content, string extension, CancellationToken ct = default)
     {
@@ -182,44 +191,54 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
         var exercise = await uow.Exercises.GetAsync(id, ct) ?? throw new NotFoundException("Exercício não encontrado.");
         var relativePath = await mediaStorage.SaveUserImageAsync(content, extension, ct);
         var now = clock.UtcNow;
-        foreach (var media in exercise.Media) media.IsPrimary = false;
         var newMedia = new ExerciseMedia
         {
             ExerciseId = exercise.Id,
             MediaType = MediaType.Image,
             Source = MediaSource.UserImported,
             Path = relativePath,
-            IsPrimary = true,
+            OwnerProfileId = uow.ProfileId,
             CreatedAt = now
         };
         uow.Exercises.AddMedia(newMedia);
-        exercise.UpdatedAt = now;
+        PersonalState(uow, exercise, now).PreferredMediaId = newMedia.Id;
         await uow.SaveChangesAsync(ct);
     }
 
-    /// <summary>Volta a usar a imagem da biblioteca/placeholder.</summary>
+    /// <summary>Volta a usar a imagem padrão (da biblioteca ou o placeholder) no perfil ativo.</summary>
     public async Task ResetImageAsync(Guid id, CancellationToken ct = default)
     {
         await using var uow = await uowFactory.CreateAsync();
         var exercise = await uow.Exercises.GetAsync(id, ct) ?? throw new NotFoundException("Exercício não encontrado.");
         var now = clock.UtcNow;
-        foreach (var media in exercise.Media) media.IsPrimary = false;
-        // Prefere a imagem da biblioteca ao placeholder (exercícios antigos guardam os dois registros).
-        var fallback = exercise.Media.Where(m => m.Source != MediaSource.UserImported)
-            .OrderBy(m => m.Source == MediaSource.Bundled ? 0 : 1).ThenByDescending(m => m.CreatedAt).FirstOrDefault();
-        if (fallback is null)
+        if (exercise.PersonalState is { PreferredMediaId: not null } state)
         {
-            fallback = new ExerciseMedia
-            {
-                ExerciseId = exercise.Id,
-                Source = MediaSource.Placeholder,
-                Path = MediaPaths.PlaceholderFor(exercise.PrimaryMuscleGroupId),
-                CreatedAt = now
-            };
-            uow.Exercises.AddMedia(fallback);
+            state.PreferredMediaId = null;
+            state.UpdatedAt = now;
         }
-        fallback.IsPrimary = true;
-        exercise.UpdatedAt = now;
+
+        // Personalizado cuja imagem padrão também é importada (ex.: cópia de um exercício com foto): a imagem
+        // padrão dele passa a ser a da biblioteca ou o placeholder. A biblioteca já tem a sua, mantida pelo seeder.
+        if (exercise.IsCustom && exercise.PrimaryMedia is null or { Source: MediaSource.UserImported })
+        {
+            foreach (var media in exercise.Media) media.IsPrimary = false;
+            var fallback = exercise.Media.Where(m => m.Source != MediaSource.UserImported)
+                .OrderBy(m => m.Source == MediaSource.Bundled ? 0 : 1).ThenByDescending(m => m.CreatedAt).FirstOrDefault();
+            if (fallback is null)
+            {
+                fallback = new ExerciseMedia
+                {
+                    ExerciseId = exercise.Id,
+                    Source = MediaSource.Placeholder,
+                    Path = MediaPaths.PlaceholderFor(exercise.PrimaryMuscleGroupId),
+                    OwnerProfileId = uow.ProfileId,
+                    CreatedAt = now
+                };
+                uow.Exercises.AddMedia(fallback);
+            }
+            fallback.IsPrimary = true;
+            exercise.UpdatedAt = now;
+        }
         await uow.SaveChangesAsync(ct);
     }
 
@@ -236,26 +255,41 @@ public sealed class ExerciseService(IUnitOfWorkFactory uowFactory, IClock clock,
             .Range(input.DefaultRestSeconds, "Descanso padrão", 0, 1800)
             .ThrowIfInvalid();
 
-    private static void Apply(Exercise exercise, ExerciseInput input, bool fullEdit, DateTime now)
+    /// <summary>Dados do exercício personalizado (a biblioteca só é alterada pelo seeder).</summary>
+    private static void ApplyDefinition(Exercise exercise, ExerciseInput input, DateTime now)
     {
-        if (fullEdit)
-        {
-            exercise.Name = input.Name.Trim();
-            exercise.NameEn = input.NameEn.NullIfBlank();
-            exercise.PrimaryMuscleGroupId = input.PrimaryMuscleGroupId;
-            exercise.Equipment = input.Equipment;
-            exercise.Type = input.Type;
-            exercise.IsUnilateral = input.IsUnilateral;
-            exercise.Description = input.Description.NullIfBlank();
-            exercise.Instructions = input.Instructions.NullIfBlank();
+        exercise.Name = input.Name.Trim();
+        exercise.NameEn = input.NameEn.NullIfBlank();
+        exercise.PrimaryMuscleGroupId = input.PrimaryMuscleGroupId;
+        exercise.Equipment = input.Equipment;
+        exercise.Type = input.Type;
+        exercise.IsUnilateral = input.IsUnilateral;
+        exercise.Description = input.Description.NullIfBlank();
+        exercise.Instructions = input.Instructions.NullIfBlank();
 
-            var secondary = input.SecondaryMuscleGroupIds.Distinct().Where(g => g != input.PrimaryMuscleGroupId).ToHashSet();
-            exercise.SecondaryMuscles.RemoveAll(s => !secondary.Contains(s.MuscleGroupId));
-            foreach (var g in secondary.Where(g => exercise.SecondaryMuscles.All(s => s.MuscleGroupId != g)))
-                exercise.SecondaryMuscles.Add(new ExerciseSecondaryMuscle { ExerciseId = exercise.Id, MuscleGroupId = g });
-        }
-        exercise.Notes = input.Notes.NullIfBlank();
-        exercise.DefaultRestSeconds = input.DefaultRestSeconds;
+        var secondary = input.SecondaryMuscleGroupIds.Distinct().Where(g => g != input.PrimaryMuscleGroupId).ToHashSet();
+        exercise.SecondaryMuscles.RemoveAll(s => !secondary.Contains(s.MuscleGroupId));
+        foreach (var g in secondary.Where(g => exercise.SecondaryMuscles.All(s => s.MuscleGroupId != g)))
+            exercise.SecondaryMuscles.Add(new ExerciseSecondaryMuscle { ExerciseId = exercise.Id, MuscleGroupId = g });
         exercise.UpdatedAt = now;
+    }
+
+    /// <summary>Observações e descanso padrão ficam na camada pessoal do perfil.</summary>
+    private static void ApplyPersonal(IUnitOfWork uow, Exercise exercise, ExerciseInput input, DateTime now)
+    {
+        var notes = input.Notes.NullIfBlank();
+        if (exercise.PersonalState is null && notes is null && input.DefaultRestSeconds is null) return;
+        var state = PersonalState(uow, exercise, now);
+        state.Notes = notes;
+        state.DefaultRestSeconds = input.DefaultRestSeconds;
+    }
+
+    /// <summary>Camada pessoal do exercício no perfil ativo (criada na primeira alteração).</summary>
+    private static ProfileExerciseState PersonalState(IUnitOfWork uow, Exercise exercise, DateTime now)
+    {
+        var state = exercise.GetOrCreatePersonalState(now, out var created);
+        if (created) uow.Exercises.AddState(state);
+        state.UpdatedAt = now;
+        return state;
     }
 }

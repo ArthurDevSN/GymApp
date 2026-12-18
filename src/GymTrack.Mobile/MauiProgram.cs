@@ -67,6 +67,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<ShareService>();
         builder.Services.AddSingleton<ImagePickerService>();
         builder.Services.AddSingleton<NotificationPermissionService>();
+        builder.Services.AddSingleton<ProfileFlow>();
+        builder.Services.AddSingleton<BackupFlow>();
 #if ANDROID
         builder.Services.AddSingleton<IRestTimerPlatform, Platforms.Android.AndroidRestTimerPlatform>();
         builder.Services.AddSingleton<IFileExporter, Platforms.Android.AndroidFileExporter>();
@@ -78,8 +80,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<IFileExporter, UnsupportedFileExporter>();
 #endif
 
-        // Shell, páginas e ViewModels
-        builder.Services.AddSingleton<AppShell>();
+        // Shell (um novo a cada entrada num perfil), páginas e ViewModels
+        builder.Services.AddTransient<AppShell>();
+        AddPage<StartPage, StartViewModel>(builder.Services);
+        AddPage<ProfilesPage, ProfilesViewModel>(builder.Services);
+        AddPage<ProfileEditPage, ProfileEditViewModel>(builder.Services);
+        AddPage<ProfileUnlockPage, ProfileUnlockViewModel>(builder.Services);
         AddPage<DashboardPage, DashboardViewModel>(builder.Services);
         AddPage<ProgramsPage, ProgramsViewModel>(builder.Services);
         AddPage<ProgramDetailPage, ProgramDetailViewModel>(builder.Services);

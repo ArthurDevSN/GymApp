@@ -30,6 +30,13 @@ public sealed record ProgramInput(
 
 public sealed record TemplateInput(string Name, string? Notes, WeekDays ScheduledDays);
 
+public sealed record ProfileInput(
+    string Name,
+    DateOnly? BirthDate,
+    BiologicalSex BiologicalSex,
+    decimal? HeightCm,
+    BodyGoal Goal);
+
 public sealed record SetUpdate(
     Guid SetId,
     int? Reps,
@@ -53,7 +60,50 @@ public sealed record BackupInfo(
     int Sessions,
     int Sets,
     int Exercises,
-    int MediaFiles);
+    int MediaFiles,
+    IReadOnlyList<string> ProfileNames);
+
+// ---------- Perfis ----------
+
+public sealed record ProfileSummary(
+    Guid Id,
+    string Name,
+    string Initials,
+    string? PhotoPath,
+    bool IsActive,
+    bool IsSample,
+    bool HasPin,
+    DateTime? LastUsedAt);
+
+/// <summary>Dados de um perfil que a exclusão apagaria (mostrados na confirmação).</summary>
+public sealed record ProfileDataCounts(int Programs, int Sessions, int CustomExercises);
+
+/// <summary>PIN definido: o código de recuperação aparece uma única vez e não fica guardado.</summary>
+public sealed record PinSetupResult(string RecoveryCode);
+
+/// <summary>Primeira tela ao abrir o app.</summary>
+public enum ProfileStartStep
+{
+    /// <summary>Instalação nova: nenhum perfil ainda.</summary>
+    CreateFirstProfile = 0,
+
+    /// <summary>"Perguntar o perfil ao abrir" com mais de um perfil.</summary>
+    ChooseProfile = 1,
+
+    /// <summary>O último perfil usado tem PIN.</summary>
+    Unlock = 2,
+
+    /// <summary>Entra direto no último perfil usado.</summary>
+    Ready = 3
+}
+
+public sealed record ProfileStart(ProfileStartStep Step, ProfileSummary? Profile);
+
+/// <summary>Resultado de uma tentativa de PIN (ou de código de recuperação).</summary>
+public sealed record PinAttemptResult(bool Success, TimeSpan? RetryAfter = null)
+{
+    public static readonly PinAttemptResult Ok = new(true);
+}
 
 public sealed record PerformedSetDto(
     int SetNumber,

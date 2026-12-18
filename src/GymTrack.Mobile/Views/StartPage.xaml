@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Abertura do app: abre o banco e decide o perfil. Sem o Shell (nenhuma barra), por isso respeita a área segura. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.StartPage"
+            x:DataType="vm:StartViewModel"
+            SafeAreaEdges="Container"
+            Title="GymTrack">
+    <ScrollView>
+        <Grid RowDefinitions="*,Auto,*" Padding="24" MinimumHeightRequest="560">
+            <VerticalStackLayout Grid.Row="1" Spacing="18" MaximumWidthRequest="440">
+                <Border WidthRequest="84" HeightRequest="84" StrokeShape="RoundRectangle 24" StrokeThickness="0"
+                        BackgroundColor="{StaticResource Accent}" HorizontalOptions="Center">
+                    <Label Text="{x:Static h:Icons.Dumbbell}" Style="{StaticResource Icon}" FontSize="46" TextColor="{StaticResource OnAccent}" />
+                </Border>
+                <Label Text="GymTrack" Style="{StaticResource H1}" HorizontalOptions="Center" />
+                <ActivityIndicator IsRunning="{Binding HasError, Converter={StaticResource Not}}"
+                                   IsVisible="{Binding HasError, Converter={StaticResource Not}}" HorizontalOptions="Center" />
+
+                <Border Style="{StaticResource Card}" IsVisible="{Binding HasError}">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Label Text="{x:Static h:Icons.Alert}" Style="{StaticResource Icon}"
+                                   TextColor="{AppThemeBinding Light={StaticResource LightDanger}, Dark={StaticResource Danger}}" />
+                            <Label Grid.Column="1" Text="{Binding ErrorTitle}" Style="{StaticResource H3}" VerticalOptions="Center" />
+                        </Grid>
+                        <Label Text="{Binding ErrorMessage}" Style="{StaticResource Secondary}" />
+                        <Button Text="Restaurar a cópia e tentar de novo" Command="{Binding RestoreCopyCommand}" IsVisible="{Binding CanRestoreCopy}" />
+                        <Button Text="Tentar de novo" Style="{StaticResource SecondaryButton}" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </Grid>
+    </ScrollView>
+</c:BasePage>

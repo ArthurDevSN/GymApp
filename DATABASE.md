@@ -10,8 +10,9 @@ Pasta de dados: Android — `FileSystem.AppDataDirectory`; iOS — `Library/GymT
 | Item | Caminho relativo à pasta de dados |
 |---|---|
 | Banco | `gymtrack.db3` (+ `-wal`/`-shm` do modo WAL) |
-| Imagens | `media/bundled/` (empacotadas, recopiadas a cada versão) e `media/user/` (importadas pelo usuário) |
+| Imagens | `media/bundled/` (empacotadas, recopiadas a cada versão) e `media/user/` (importadas pelo usuário e fotos de perfil) |
 | Backups internos | `backups/` (segurança antes de restaurar) e `backups/pre-migration/` (antes de migrar; mantém os 3 últimos) |
+| Atualização que falhou | `gymtrack.db3.atualizacao-falhou` (marca; enquanto existir, o banco não é aberto) e `gymtrack.db3.<data>.falhou` (banco que falhou, guardado ao restaurar a cópia; mantém os 2 últimos) |
 
 A pasta é privada do app e fica fora dos backups automáticos do sistema (Android: `allowBackup=false`; iOS: pasta marcada
 para não ir ao iCloud): nada sai do aparelho sem uma exportação feita pelo usuário. Exportações salvas no aparelho vão para
@@ -20,6 +21,10 @@ para não ir ao iCloud): nada sai do aparelho sem uma exportação feita pelo us
 ## Convenções
 
 - **Chaves**: `Guid` v7 (ordenado por tempo) em todas as entidades, exceto `MuscleGroups` (int fixo, semeado) e `UserSettings` (linha única, `Id = 1`).
+- **Perfis**: toda tabela pessoal tem `ProfileId` (FK `RESTRICT` para `Profiles`), inclusive as filhas; o `DbContext` aplica filtro
+  global pelo perfil ativo, preenche o `ProfileId` das inclusões e recusa gravar em linha de outro perfil ou sem perfil ativo
+  (veja "Perfis locais" em ARCHITECTURE.md). Exercícios personalizados e imagens importadas têm `OwnerProfileId`; a biblioteca
+  padrão fica com `OwnerProfileId = NULL` e é compartilhada.
 - **`decimal` → `REAL`** (conversão global): o SQLite não ordena nem agrega `decimal` gravado como texto.
 - **`DateTime` sempre em UTC** (`UtcDateTimeConverter`); datas de calendário usam `DateOnly` (`SessionDate`, `StartDate`, `EndDate`).
 - **Enums como inteiros** com valores explícitos (seguro para mudanças de ordem). Ver `src/GymTrack.Domain/Enums/Enums.cs`.
@@ -30,6 +35,12 @@ para não ir ao iCloud): nada sai do aparelho sem uma exportação feita pelo us
 
 ```mermaid
 erDiagram
+    Profiles ||--|| ProfileSettings : ""
+    Profiles ||--o{ ProfileExerciseStates : ""
+    Exercises ||--o{ ProfileExerciseStates : ""
+    Profiles ||--o{ TrainingPrograms : "ProfileId"
+    Profiles ||--o{ WorkoutSessions : "ProfileId"
+    Profiles |o--o{ Exercises : "personalizados (OwnerProfileId)"
     MuscleGroups ||--o{ Exercises : "grupo principal"
     Exercises ||--o{ ExerciseSecondaryMuscles : ""
     MuscleGroups ||--o{ ExerciseSecondaryMuscles : ""
@@ -50,12 +61,28 @@ erDiagram
 
 ## Tabelas
 
+### Perfis
+
+**`Profiles`** — perfis locais.
+`Id`, `Name` (40), `PhotoPath` (400, em `media/user/`), `BirthDate`, `BiologicalSex` (0 não informado, 1 feminino, 2 masculino),
+`HeightCm` (`CK_Profiles_Height`: 50–260), `Goal` (0 não informado, 1 perder gordura, 2 manter, 3 ganhar massa, 4 desempenho),
+`PinHash`, `RecoveryCodeHash` (200; PBKDF2-SHA256 com sal, nunca o PIN), `IsSample`, `CreatedAt`, `UpdatedAt`, `LastUsedAt`.
+
+**`ProfileSettings`** — preferências de cada perfil (uma linha por perfil, `ProfileId` único): tema, unidade (kg/lb), descanso padrão,
+comportamento do cronômetro, som, vibração, notificações, feedback tátil, tela ligada, RPE/RIR, incremento de carga, primeiro dia da semana.
+Um perfil novo copia as preferências do perfil em uso.
+
+**`ProfileExerciseStates`** — camada pessoal do catálogo compartilhado: `ProfileId`, `ExerciseId` (FK, cascade; único por perfil),
+`IsFavorite`, `Notes` (2000), `DefaultRestSeconds` (`CK_ProfileExerciseStates_DefaultRest`: 0–1800 s), `IsArchived`,
+`PreferredMediaId` (FK para `ExerciseMedia`, `SET NULL`: a imagem escolhida pelo perfil), `UpdatedAt`. Sem linha = estado padrão.
+
 ### Planejamento
 
 **`TrainingPrograms`** — programa de treinamento.
 `Id`, `Name` (100), `Description` (1000), `Goal`, `StartDate`, `EndDate`, `Notes` (2000), `Status` (1 ativo, 2 inativo, 3 arquivado),
-`IsSample`, `CreatedAt`, `UpdatedAt`, `ArchivedAt`.
-- `UX_TrainingPrograms_SingleActive`: índice único **filtrado** em `Status` onde `Status = 1` → o próprio banco impede dois programas ativos.
+`IsSample`, `ProfileId`, `CreatedAt`, `UpdatedAt`, `ArchivedAt`.
+- `UX_TrainingPrograms_SingleActive`: índice único **filtrado** em (`ProfileId`, `Status`) onde `Status = 1` → o próprio banco impede
+  dois programas ativos no mesmo perfil.
 - `CK_TrainingPrograms_Dates`: `EndDate >= StartDate` quando ambas existem.
 - Ativar um programa é uma transação: desativa o atual e ativa o novo.
 
@@ -81,15 +108,19 @@ A versão atual é a de maior número.
 
 **`Exercises`** — `Id`, `Name` (100), `NameEn`, `SeedKey` (80, chave estável da biblioteca padrão; `NULL` em personalizados),
 `PrimaryMuscleGroupId` (FK, restrict), `Equipment`, `Type` (carga×reps, peso corporal, peso corporal + carga, assistido, duração, cardio),
-`IsUnilateral`, `Description` (2000), `Instructions` (4000), `Notes` (2000), `DefaultRestSeconds`, `IsCustom`, `IsFavorite`, `IsArchived`, `CreatedAt`, `UpdatedAt`.
-- Índices: `SeedKey` único filtrado (`IS NOT NULL`), `Name`, (`PrimaryMuscleGroupId`, `IsArchived`).
+`IsUnilateral`, `Description` (2000), `Instructions` (4000), `DefaultRestSeconds`, `IsCustom`, `OwnerProfileId` (dono do personalizado;
+`NULL` na biblioteca), `CreatedAt`, `UpdatedAt`.
+- Colunas **mantidas sem uso** desde os perfis: `IsFavorite`, `Notes`, `DefaultRestSeconds` e `IsArchived` (copiadas para
+  `ProfileExerciseStates` pela migração; ficam no banco até uma migração de limpeza aprovada à parte).
+- Índices: `SeedKey` único filtrado (`IS NOT NULL`), `Name`, (`PrimaryMuscleGroupId`, `IsArchived`), `OwnerProfileId`.
 - `CK_Exercises_DefaultRest`: 0–1800 s.
-- Exercícios usados em fichas ou sessões são **arquivados**, nunca apagados.
+- Exercícios usados em fichas ou sessões são **arquivados** (no perfil), nunca apagados.
 
 **`ExerciseSecondaryMuscles`** — chave composta (`ExerciseId`, `MuscleGroupId`).
 
 **`ExerciseMedia`** — `Id`, `ExerciseId` (FK, cascade), `MediaType` (imagem, GIF, vídeo), `Source` (placeholder, empacotada, importada),
-`Path` (400, relativo à pasta de mídia), `IsPrimary`, `License`, `Attribution`, `SourceUrl`, `CreatedAt`.
+`Path` (400, relativo à pasta de mídia), `IsPrimary` (imagem padrão, compartilhada), `OwnerProfileId` (dono da imagem importada),
+`License`, `Attribution`, `SourceUrl`, `CreatedAt`. A imagem que cada perfil escolhe fica em `ProfileExerciseStates.PreferredMediaId`.
 
 ### Execução e histórico
 
@@ -99,7 +130,7 @@ snapshot: `ProgramName`, `Name`, `TemplateVersionNumber`;
 tempo: `SessionDate` (data local), `StartedAt`, `EndedAt`, `PausedAt`, `PausedSeconds`, `DurationSeconds`;
 `Status` (1 em andamento, 2 pausada, 3 concluída), `Notes`, totais `TotalVolumeKg`/`TotalSets`/`TotalReps`, `IsSample`, `CreatedAt`, `UpdatedAt`.
 - `CK_WorkoutSessions_Totals` (totais ≥ 0) e `CK_WorkoutSessions_Status`.
-- Índices: (`Status`, `StartedAt`), `SessionDate`, `TemplateLineageId`, `IsSample`.
+- Índices: (`ProfileId`, `Status`, `StartedAt`), (`ProfileId`, `SessionDate`), `TemplateLineageId`, `IsSample`.
 
 **`WorkoutSessionExercises`** — snapshot do exercício e do planejamento no momento do treino.
 `Id`, `SessionId` (FK, cascade), `ExerciseId` (FK, restrict), `TemplateExerciseId`, `SortOrder`,
@@ -116,11 +147,18 @@ tempo: `SessionDate` (data local), `StartedAt`, `EndedAt`, `PausedAt`, `PausedSe
 **`PersonalRecords`** — marcas atuais por exercício e tipo (dado **derivado**, recalculado a partir das séries).
 `Id`, `ExerciseId` (FK, cascade), `RecordType` (maior carga, mais repetições na carga, maior volume na sessão, maior 1RM estimado,
 mais repetições, maior duração, maior distância), `Value`, `WeightKg`, `Reps`, `PreviousValue`, `SessionId` (FK, cascade), `SetId`, `SessionDate`, `AchievedAt`.
-- Índices: (`ExerciseId`, `RecordType`), `SessionDate`.
+- Índices: (`ProfileId`, `ExerciseId`, `RecordType`), (`ProfileId`, `SessionDate`), `ExerciseId`.
 
-**`UserSettings`** — linha única: tema, unidade (kg/lb), descanso padrão, comportamento do cronômetro, som, vibração, notificações,
-feedback tátil, tela ligada, RPE/RIR, incremento de carga, primeiro dia da semana, `LibraryVersion`, `LastBackupAt`, `UpdatedAt`.
+As 8 tabelas de planejamento e histórico (`TrainingPrograms`, `WorkoutTemplates`, `WorkoutTemplateVersions`, `WorkoutTemplateExercises`,
+`WorkoutSessions`, `WorkoutSessionExercises`, `WorkoutSessionSets`, `PersonalRecords`) têm `ProfileId`.
 As cargas são sempre gravadas em **kg**; a conversão para lb acontece apenas na exibição/entrada.
+
+### Aparelho
+
+**`UserSettings`** — linha única do aparelho (`DeviceSettings` no código): `LibraryVersion`, `LastBackupAt`, `ActiveProfileId`
+(último perfil usado), `AskProfileOnStart`, `ShowProfilesIntro` (aviso único "Agora o GymTrack tem perfis"), `UpdatedAt`.
+As colunas de preferências de antes dos perfis (tema, unidade, descanso etc.) foram copiadas para `ProfileSettings` pela migração
+e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
 
 ## Integridade do histórico
 
@@ -135,8 +173,23 @@ As cargas são sempre gravadas em **kg**; a conversão para lb acontece apenas n
 ## Migrações e atualizações
 
 - Na inicialização (`DatabaseInitializer`): ativa WAL, verifica migrações pendentes e, se já existe banco, faz uma cópia consistente
-  com `VACUUM INTO` em `backups/pre-migration/` **antes** de aplicar `MigrateAsync`. Depois atualiza a biblioteca de exercícios.
-- Migração atual: `20261205124209_InitialCreate`.
+  com `VACUUM INTO` em `backups/pre-migration/` **antes** de aplicar `MigrateAsync`. Depois de migrar, confere as chaves estrangeiras
+  (`foreign_key_check`), a integridade (`integrity_check`) e se cada tabela que já existia tem as mesmas linhas (a única linha que
+  uma migração pode acrescentar é a do aparelho em `UserSettings`, se faltava). Depois atualiza a biblioteca de exercícios.
+- **Atualização que falha** (erro na migração ou na conferência): o app grava a marca `gymtrack.db3.atualizacao-falhou` e não abre
+  o banco — nem nas aberturas seguintes, para não copiar de novo um banco atualizado pela metade por cima da cópia boa. A tela
+  inicial explica o problema e oferece restaurar a cópia de antes da atualização (o banco que falhou é guardado ao lado, como
+  `.falhou`, para análise); a próxima abertura tenta atualizar de novo.
+- Migrações: `20261205124209_InitialCreate` e `20261218191126_AddProfiles`.
+- **`AddProfiles`** (perfis locais): cria `Profiles`, `ProfileSettings` e `ProfileExerciseStates`, acrescenta `ProfileId` às 8 tabelas
+  do treino e `OwnerProfileId` a exercícios e imagens, e refaz os índices por perfil. Num banco já usado, tudo o que existe vai para
+  um **"Perfil principal"**: preferências copiadas de `UserSettings`, camada pessoal do catálogo copiada de `Exercises` (a imagem
+  importada escolhida vira a preferida do perfil e a da biblioteca volta a ser a padrão), donos nos personalizados e nas imagens
+  importadas, e o aparelho passa a abrir direto nesse perfil com o aviso único de perfis. Instalação nova não cria perfil: o app pede
+  o primeiro. **Nada é apagado** (as colunas antigas ficam no banco). Coberta por um banco real da versão 1 (`tests/.../Fixtures/v1.zip`),
+  pela comparação com a conversão de um backup do formato 1 e por cinco anos de histórico (~26,5 mil séries: cerca de 0,5 s no ambiente
+  de testes, somando a cópia de segurança, a migração e a conferência).
+  O `Down` existe só para desenvolvimento: devolve às colunas antigas os dados do perfil ativo, e os demais perfis ficam misturados.
 - Criar uma nova migração (sem perda de dados):
 
   ```bash
@@ -160,9 +213,12 @@ Arquivo `.zip`:
 
 | Entrada | Conteúdo |
 |---|---|
-| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 1, versão do app e do schema, data, SHA-256 de `data.json` |
-| `data.json` | todas as tabelas (programas, fichas, versões, exercícios personalizados e estado da biblioteca, sessões, séries, recordes, configurações) |
-| `media/user/*` | imagens importadas pelo usuário |
+| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 2, versão do app e do schema, data, perfis, SHA-256 de `data.json` |
+| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, estado do aparelho) |
+| `media/user/*` | imagens importadas e fotos de perfil |
 
-A restauração valida formato, versão, hash e consistência referencial antes de alterar qualquer coisa, salva uma cópia de segurança
-dos dados atuais e substitui tudo em uma única transação (falha = nada muda). A exportação CSV do histórico usa `;` e decimais com vírgula (Excel pt-BR).
+A restauração valida formato, versão, hash e consistência referencial (inclusive que nenhuma linha aponte para dados de outro perfil)
+antes de alterar qualquer coisa, salva uma cópia de segurança dos dados atuais e substitui os dados de todos os perfis em uma única
+transação (falha = nada muda); depois recalcula os recordes de cada perfil. Backups do **formato 1** (antes dos perfis) são convertidos
+com as mesmas regras da migração `AddProfiles` (tudo vai para o "Perfil principal"). A exportação CSV traz o histórico do perfil em uso,
+com `;` e decimais com vírgula (Excel pt-BR).

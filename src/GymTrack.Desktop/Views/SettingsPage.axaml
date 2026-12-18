@@ -19,6 +19,25 @@
         <StackPanel Classes="page narrow">
             <c:PageHeader Title="Configurações" Subtitle="Preferências do app, alertas do descanso e seus dados" />
 
+            <!-- Perfil em uso: trocar, editar ou adicionar -->
+            <Button Classes="item" Command="{Binding OpenProfilesCommand}"
+                    IsVisible="{Binding Profile, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Border Classes="avatar" Width="48" Height="48" CornerRadius="24">
+                        <Panel>
+                            <TextBlock Classes="avatarInitials" Text="{Binding Profile.Initials}" />
+                            <Image Source="{Binding Profile.Photo}" Stretch="UniformToFill" IsVisible="{Binding Profile.HasPhoto}" />
+                        </Panel>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="h3 trim" Text="{Binding Profile.Name}" />
+                        <TextBlock Classes="small trim" Text="Trocar de perfil, editar ou adicionar outro" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+            <TextBlock Classes="small wrap" Text="Tema, unidades, cronômetro e alertas valem só para o perfil em uso." />
+
             <!-- Aparência -->
             <TextBlock Classes="section" Text="Aparência" />
             <Border Classes="card" Padding="20,6">
@@ -128,7 +147,7 @@
                         <StackPanel Grid.Column="1" Spacing="2">
                             <TextBlock Classes="body semibold wrap" Text="{Binding LastBackupText}" />
                             <TextBlock Classes="small wrap"
-                                       Text="O backup (.zip) guarda tudo: programas, fichas, versões, treinos, recordes, configurações e imagens. Para levar seus dados do celular para o computador (ou o contrário), exporte em um e restaure no outro." />
+                                       Text="O backup (.zip) inclui todos os perfis, com programas, versões das fichas, treinos, recordes, configurações, fotos e imagens personalizadas. O CSV traz o histórico do perfil em uso. Para levar seus dados do celular para o computador (ou o contrário), exporte em um e restaure no outro." />
                         </StackPanel>
                     </Grid>
                     <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
@@ -168,7 +187,7 @@
             <Border Classes="card" Padding="20,16">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                     <TextBlock Classes="small wrap" VerticalAlignment="Center"
-                               Text="Um programa ABC com 8 semanas de treinos fictícios para conhecer o app. Fica marcado como exemplo e pode ser removido sem afetar seus dados." />
+                               Text="Um perfil de exemplo, separado do seu, com um programa ABC e 8 semanas de treinos fictícios para conhecer gráficos e histórico. Para vê-lo, troque de perfil; ele pode ser removido por inteiro sem afetar seus dados." />
                     <Panel Grid.Column="1" VerticalAlignment="Center">
                         <Button Classes="outline" Content="Carregar exemplo" Command="{Binding LoadSampleCommand}" IsVisible="{Binding ShowLoadSample}" />
                         <Button Classes="danger" Content="Remover exemplo" Command="{Binding RemoveSampleCommand}" IsVisible="{Binding HasSampleData}" />

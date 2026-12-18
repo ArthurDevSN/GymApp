@@ -100,6 +100,24 @@ public enum WeightUnit
     Lb = 2
 }
 
+public enum BiologicalSex
+{
+    NotInformed = 0,
+    Female = 1,
+    Male = 2
+}
+
+/// <summary>Objetivo corporal do perfil (diferente do objetivo de um programa de treino).</summary>
+public enum BodyGoal
+{
+    NotInformed = 0,
+    LoseFat = 1,
+    Maintain = 2,
+    GainMuscle = 3,
+    Performance = 4,
+    Health = 5
+}
+
 public enum ThemePreference
 {
     System = 0,

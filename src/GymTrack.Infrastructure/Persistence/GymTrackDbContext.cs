@@ -2,12 +2,69 @@ using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace GymTrack.Infrastructure.Persistence;
 
+/// <summary>Como uma instância do contexto trata os dados pessoais (veja <see cref="GymTrackDbContext"/>).</summary>
+public enum DataScope
+{
+    /// <summary>Sem perfil (seeder, inicialização): dados pessoais invisíveis e gravações pessoais recusadas.</summary>
+    NoProfile = 0,
+
+    /// <summary>Um perfil: só os dados dele são lidos; inclusões recebem o perfil; gravar em outro perfil é recusado.</summary>
+    Profile = 1,
+
+    /// <summary>
+    /// Manutenção (backup, restauração, exclusão de perfil): gravações sem restrição de perfil. As leituras
+    /// continuam filtradas; o código de manutenção usa IgnoreQueryFilters() de forma explícita.
+    /// </summary>
+    AllProfiles = 2
+}
+
+/// <summary>
+/// Banco do app. Toda tabela pessoal (<see cref="IProfileOwned"/>) tem filtro global pelo perfil do contexto;
+/// exercícios e mídias da biblioteca são compartilhados e os personalizados/importados têm dono.
+/// </summary>
 public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> options) : DbContext(options)
 {
+    /// <summary>Perfil usado pelos filtros globais (<see cref="Guid.Empty"/> = nenhum: nada pessoal aparece).</summary>
+    private Guid _profileFilter = Guid.Empty;
+
+    public DataScope Scope { get; private set; } = DataScope.NoProfile;
+
+    /// <summary>Perfil desta instância (escopo <see cref="DataScope.Profile"/>).</summary>
+    public Guid? ProfileId { get; private set; }
+
+    /// <summary>Liga esta instância a um perfil (uma única vez, antes de qualquer consulta).</summary>
+    public GymTrackDbContext ForProfile(Guid profileId)
+    {
+        if (profileId == Guid.Empty) throw new ArgumentException("Perfil inválido.", nameof(profileId));
+        EnsureUnbound();
+        Scope = DataScope.Profile;
+        ProfileId = profileId;
+        _profileFilter = profileId;
+        return this;
+    }
+
+    /// <summary>Escopo de manutenção: só para backup, restauração e exclusão de perfil (Infrastructure).</summary>
+    public GymTrackDbContext ForAllProfiles()
+    {
+        EnsureUnbound();
+        Scope = DataScope.AllProfiles;
+        return this;
+    }
+
+    private void EnsureUnbound()
+    {
+        if (Scope != DataScope.NoProfile)
+            throw new InvalidOperationException("O escopo de perfil do contexto já foi definido.");
+    }
+
+    public DbSet<Profile> Profiles => Set<Profile>();
+    public DbSet<ProfileSettings> ProfileSettings => Set<ProfileSettings>();
+    public DbSet<ProfileExerciseState> ProfileExerciseStates => Set<ProfileExerciseState>();
     public DbSet<MuscleGroup> MuscleGroups => Set<MuscleGroup>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
     public DbSet<ExerciseSecondaryMuscle> ExerciseSecondaryMuscles => Set<ExerciseSecondaryMuscle>();
@@ -20,7 +77,7 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
     public DbSet<WorkoutSessionExercise> SessionExercises => Set<WorkoutSessionExercise>();
     public DbSet<WorkoutSessionSet> SessionSets => Set<WorkoutSessionSet>();
     public DbSet<PersonalRecord> PersonalRecords => Set<PersonalRecord>();
-    public DbSet<UserSettings> Settings => Set<UserSettings>();
+    public DbSet<DeviceSettings> Settings => Set<DeviceSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -50,16 +107,32 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Property(x => x.SeedKey).HasMaxLength(80);
             e.Property(x => x.Description).HasMaxLength(2000);
             e.Property(x => x.Instructions).HasMaxLength(4000);
-            e.Property(x => x.Notes).HasMaxLength(2000);
             e.HasOne(x => x.PrimaryMuscleGroup).WithMany().HasForeignKey(x => x.PrimaryMuscleGroupId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.SecondaryMuscles).WithOne().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Media).WithOne().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.ProfileStates).WithOne().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Cascade);
+            // A camada pessoal acompanha o exercício em toda consulta (o filtro traz só a do perfil).
+            e.Navigation(x => x.ProfileStates).AutoInclude();
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.OwnerProfileId).OnDelete(DeleteBehavior.Restrict);
             e.Ignore(x => x.PrimaryMedia);
             e.Ignore(x => x.SecondaryMuscleGroupIds);
+            e.Ignore(x => x.PersonalState);
+            e.Ignore(x => x.IsFavorite);
+            e.Ignore(x => x.Notes);
+            e.Ignore(x => x.DefaultRestSeconds);
+            e.Ignore(x => x.IsArchived);
+            // Colunas da camada pessoal de antes dos perfis: copiadas para ProfileExerciseStates pela migração
+            // AddProfiles e mantidas no banco até uma migração de limpeza aprovada. Não são lidas pelo app.
+            e.Property<bool>(Legacy.ExerciseIsFavorite).HasColumnName("IsFavorite");
+            e.Property<string?>(Legacy.ExerciseNotes).HasColumnName("Notes").HasMaxLength(2000);
+            e.Property<int?>(Legacy.ExerciseDefaultRestSeconds).HasColumnName("DefaultRestSeconds");
+            e.Property<bool>(Legacy.ExerciseIsArchived).HasColumnName("IsArchived");
             e.HasIndex(x => x.SeedKey).IsUnique().HasFilter("\"SeedKey\" IS NOT NULL");
             e.HasIndex(x => x.Name);
-            e.HasIndex(x => new { x.PrimaryMuscleGroupId, x.IsArchived });
+            e.HasIndex(nameof(Exercise.PrimaryMuscleGroupId), Legacy.ExerciseIsArchived);
             e.ToTable(t => t.HasCheckConstraint("CK_Exercises_DefaultRest", "\"DefaultRestSeconds\" IS NULL OR \"DefaultRestSeconds\" BETWEEN 0 AND 1800"));
+            // Biblioteca para todos; personalizados só para o dono.
+            e.HasQueryFilter(x => x.OwnerProfileId == null || x.OwnerProfileId == _profileFilter);
         });
 
         m.Entity<ExerciseSecondaryMuscle>(e =>
@@ -77,6 +150,9 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Property(x => x.Attribution).HasMaxLength(400);
             e.Property(x => x.SourceUrl).HasMaxLength(500);
             e.HasIndex(x => x.ExerciseId);
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.OwnerProfileId).OnDelete(DeleteBehavior.Restrict);
+            // Mídias da biblioteca para todos; imagens importadas e mídias de personalizados só para o dono.
+            e.HasQueryFilter(x => x.OwnerProfileId == null || x.OwnerProfileId == _profileFilter);
         });
 
         m.Entity<TrainingProgram>(e =>
@@ -88,8 +164,9 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Ignore(x => x.IsActive);
             e.Ignore(x => x.IsArchived);
             e.HasMany(x => x.Templates).WithOne(x => x.Program).HasForeignKey(x => x.ProgramId).OnDelete(DeleteBehavior.Cascade);
-            // Apenas um programa ativo por vez (garantido também pelo banco).
-            e.HasIndex(x => x.Status).IsUnique().HasFilter($"\"Status\" = {(int)ProgramStatus.Active}").HasDatabaseName("UX_TrainingPrograms_SingleActive");
+            OwnedByProfile(e);
+            // Apenas um programa ativo por vez em cada perfil (garantido também pelo banco).
+            e.HasIndex(x => new { x.ProfileId, x.Status }).IsUnique().HasFilter($"\"Status\" = {(int)ProgramStatus.Active}").HasDatabaseName("UX_TrainingPrograms_SingleActive");
             e.HasIndex(x => x.IsSample);
             e.ToTable(t => t.HasCheckConstraint("CK_TrainingPrograms_Dates", "\"StartDate\" IS NULL OR \"EndDate\" IS NULL OR \"EndDate\" >= \"StartDate\""));
         });
@@ -101,6 +178,7 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Property(x => x.Notes).HasMaxLength(2000);
             e.Ignore(x => x.CurrentVersion);
             e.HasMany(x => x.Versions).WithOne(x => x.Template).HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            OwnedByProfile(e);
             e.HasIndex(x => new { x.ProgramId, x.SortOrder });
             e.HasIndex(x => x.LineageId);
         });
@@ -111,6 +189,7 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Property(x => x.ChangeNote).HasMaxLength(300);
             e.Ignore(x => x.OrderedExercises);
             e.HasMany(x => x.Exercises).WithOne().HasForeignKey(x => x.TemplateVersionId).OnDelete(DeleteBehavior.Cascade);
+            OwnedByProfile(e);
             e.HasIndex(x => new { x.TemplateId, x.VersionNumber }).IsUnique();
         });
 
@@ -125,6 +204,7 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Property(x => x.Notes).HasMaxLength(500);
             e.Ignore(x => x.TargetReps);
             e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+            OwnedByProfile(e);
             e.HasIndex(x => new { x.TemplateVersionId, x.SortOrder });
         });
 
@@ -145,8 +225,9 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.HasOne<WorkoutTemplate>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<WorkoutTemplateVersion>().WithMany().HasForeignKey(x => x.TemplateVersionId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Exercises).WithOne().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
-            e.HasIndex(x => new { x.Status, x.StartedAt });
-            e.HasIndex(x => x.SessionDate);
+            OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
+            e.HasIndex(x => new { x.ProfileId, x.Status, x.StartedAt });
+            e.HasIndex(x => new { x.ProfileId, x.SessionDate });
             e.HasIndex(x => x.TemplateLineageId);
             e.HasIndex(x => x.IsSample);
         });
@@ -163,6 +244,7 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Ignore(x => x.Volume);
             e.HasOne<Exercise>().WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Sets).WithOne().HasForeignKey(x => x.SessionExerciseId).OnDelete(DeleteBehavior.Cascade);
+            OwnedByProfile(e);
             e.HasIndex(x => new { x.SessionId, x.SortOrder });
             e.HasIndex(x => x.ExerciseId);
         });
@@ -175,6 +257,7 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
                     "(\"DurationSeconds\" IS NULL OR \"DurationSeconds\" >= 0) AND (\"DistanceMeters\" IS NULL OR \"DistanceMeters\" >= 0) AND " +
                     "(\"Rpe\" IS NULL OR \"Rpe\" BETWEEN 1 AND 10) AND (\"Rir\" IS NULL OR \"Rir\" BETWEEN 0 AND 10)"));
             e.Property(x => x.Notes).HasMaxLength(500);
+            OwnedByProfile(e);
             e.HasIndex(x => new { x.SessionExerciseId, x.SetNumber });
         });
 
@@ -184,16 +267,178 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Ignore(x => x.IsImprovement);
             e.HasOne<Exercise>().WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<WorkoutSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
-            e.HasIndex(x => new { x.ExerciseId, x.RecordType });
-            e.HasIndex(x => x.SessionDate);
+            OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
+            e.HasIndex(x => new { x.ProfileId, x.ExerciseId, x.RecordType });
+            e.HasIndex(x => new { x.ProfileId, x.SessionDate });
         });
 
-        m.Entity<UserSettings>(e =>
+        m.Entity<Profile>(e =>
+        {
+            e.ToTable("Profiles", t => t.HasCheckConstraint("CK_Profiles_Height", "\"HeightCm\" IS NULL OR \"HeightCm\" BETWEEN 50 AND 260"));
+            e.Property(x => x.Name).HasMaxLength(Profile.NameMaxLength).IsRequired();
+            e.Property(x => x.PhotoPath).HasMaxLength(400);
+            e.Property(x => x.PinHash).HasMaxLength(200);
+            e.Property(x => x.RecoveryCodeHash).HasMaxLength(200);
+            e.Ignore(x => x.HasPin);
+            e.Ignore(x => x.Initials);
+        });
+
+        m.Entity<ProfileSettings>(e =>
+        {
+            e.ToTable("ProfileSettings");
+            OwnedByProfile(e, indexed: false);
+            e.HasIndex(x => x.ProfileId).IsUnique();
+        });
+
+        m.Entity<ProfileExerciseState>(e =>
+        {
+            e.ToTable("ProfileExerciseStates", t => t.HasCheckConstraint("CK_ProfileExerciseStates_DefaultRest", "\"DefaultRestSeconds\" IS NULL OR \"DefaultRestSeconds\" BETWEEN 0 AND 1800"));
+            e.Property(x => x.Notes).HasMaxLength(2000);
+            e.Ignore(x => x.IsEmpty);
+            OwnedByProfile(e, indexed: false);
+            e.HasOne<ExerciseMedia>().WithMany().HasForeignKey(x => x.PreferredMediaId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => new { x.ProfileId, x.ExerciseId }).IsUnique();
+        });
+
+        m.Entity<DeviceSettings>(e =>
         {
             e.ToTable("UserSettings");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
+            // Preferências pessoais de antes dos perfis: copiadas para ProfileSettings pela migração AddProfiles
+            // e mantidas no banco até uma migração de limpeza aprovada. Não são lidas pelo app.
+            e.Property<ThemePreference>(Legacy.Theme).HasColumnName("Theme");
+            e.Property<WeightUnit>(Legacy.WeightUnit).HasColumnName("WeightUnit");
+            e.Property<int>(Legacy.DefaultRestSeconds).HasColumnName("DefaultRestSeconds");
+            e.Property<bool>(Legacy.AutoStartRestTimer).HasColumnName("AutoStartRestTimer");
+            e.Property<bool>(Legacy.SoundEnabled).HasColumnName("SoundEnabled");
+            e.Property<bool>(Legacy.VibrationEnabled).HasColumnName("VibrationEnabled");
+            e.Property<bool>(Legacy.NotificationsEnabled).HasColumnName("NotificationsEnabled");
+            e.Property<bool>(Legacy.HapticsEnabled).HasColumnName("HapticsEnabled");
+            e.Property<bool>(Legacy.KeepScreenOn).HasColumnName("KeepScreenOn");
+            e.Property<bool>(Legacy.ShowRpe).HasColumnName("ShowRpe");
+            e.Property<bool>(Legacy.ShowRir).HasColumnName("ShowRir");
+            e.Property<decimal>(Legacy.WeightIncrementKg).HasColumnName("WeightIncrementKg");
+            e.Property<DayOfWeek>(Legacy.FirstDayOfWeek).HasColumnName("FirstDayOfWeek");
         });
+    }
+
+    /// <summary>Dono obrigatório, chave estrangeira para o perfil e filtro global pelo perfil do contexto.</summary>
+    private void OwnedByProfile<T>(EntityTypeBuilder<T> e, bool indexed = true) where T : class, IProfileOwned
+    {
+        e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Restrict);
+        if (indexed) e.HasIndex(x => x.ProfileId);
+        e.HasQueryFilter(x => x.ProfileId == _profileFilter);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ApplyProfileRules();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ApplyProfileRules();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Carimbo e falha fechada: inclusões pessoais recebem o perfil do contexto; alterações em dados de outro
+    /// perfil (ou sem perfil) são recusadas; a biblioteca compartilhada só é alterada sem perfil (seeder).
+    /// </summary>
+    private void ApplyProfileRules()
+    {
+        if (Scope == DataScope.AllProfiles) return;
+        var entries = ChangeTracker.Entries().ToList(); // Entries() já detecta as alterações
+        var exercises = new Dictionary<Guid, Exercise>();
+        foreach (var entry in entries)
+            if (entry.Entity is Exercise tracked) exercises.TryAdd(tracked.Id, tracked);
+
+        foreach (var entry in entries)
+        {
+            if (entry.State is EntityState.Unchanged or EntityState.Detached) continue;
+            switch (entry.Entity)
+            {
+                case IProfileOwned owned:
+                    if (entry.State == EntityState.Added && owned.ProfileId == Guid.Empty)
+                        owned.ProfileId = ProfileId ?? throw NoActiveProfile();
+                    RequireCurrentProfile(entry, nameof(IProfileOwned.ProfileId), owned.ProfileId);
+                    break;
+
+                case Exercise exercise:
+                    if (entry.State == EntityState.Added && exercise.IsCustom && exercise.OwnerProfileId is null)
+                        exercise.OwnerProfileId = ProfileId ?? throw NoActiveProfile();
+                    RequireOwner(entry, nameof(Exercise.OwnerProfileId), exercise.OwnerProfileId);
+                    break;
+
+                case ExerciseMedia media:
+                    if (entry.State == EntityState.Added && media.OwnerProfileId is null
+                        && (media.Source == MediaSource.UserImported || exercises.GetValueOrDefault(media.ExerciseId)?.IsCustom == true))
+                        media.OwnerProfileId = ProfileId ?? throw NoActiveProfile();
+                    RequireOwner(entry, nameof(Domain.Entities.ExerciseMedia.OwnerProfileId), media.OwnerProfileId);
+                    break;
+
+                case ExerciseSecondaryMuscle muscle:
+                    // Músculos secundários: só os de um personalizado do próprio perfil (a biblioteca é do seeder).
+                    if (Scope == DataScope.Profile && exercises.GetValueOrDefault(muscle.ExerciseId)?.OwnerProfileId != ProfileId)
+                        throw Refused();
+                    break;
+
+                case MuscleGroup when Scope == DataScope.Profile:
+                    throw Refused();
+            }
+        }
+    }
+
+    private void RequireCurrentProfile(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, string property, Guid value)
+    {
+        if (ProfileId is null) throw NoActiveProfile();
+        if (value != ProfileId || OriginalDiffers(entry, property, value)) throw Refused();
+    }
+
+    /// <summary>Linha com dono: só o dono grava. Linha da biblioteca (sem dono): só o contexto sem perfil grava.</summary>
+    private void RequireOwner(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, string property, Guid? owner)
+    {
+        if (OriginalDiffers(entry, property, owner)) throw Refused();
+        if (owner is null)
+        {
+            if (Scope == DataScope.Profile) throw Refused();
+            return;
+        }
+        if (ProfileId is null) throw NoActiveProfile();
+        if (owner != ProfileId) throw Refused();
+    }
+
+    private static bool OriginalDiffers(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, string property, object? value) =>
+        entry.State != EntityState.Added && !Equals(entry.Property(property).OriginalValue, value);
+
+    private static InvalidOperationException NoActiveProfile() =>
+        new("Nenhum perfil ativo: não é possível gravar dados pessoais.");
+
+    private static InvalidOperationException Refused() =>
+        new("Gravação recusada: os dados pertencem a outro perfil ou à biblioteca compartilhada.");
+
+    /// <summary>Nomes das propriedades de sombra que mapeiam as colunas antigas (antes dos perfis).</summary>
+    internal static class Legacy
+    {
+        public const string ExerciseIsFavorite = "LegacyIsFavorite";
+        public const string ExerciseNotes = "LegacyNotes";
+        public const string ExerciseDefaultRestSeconds = "LegacyDefaultRestSeconds";
+        public const string ExerciseIsArchived = "LegacyIsArchived";
+        public const string Theme = "LegacyTheme";
+        public const string WeightUnit = "LegacyWeightUnit";
+        public const string DefaultRestSeconds = "LegacyDefaultRestSeconds";
+        public const string AutoStartRestTimer = "LegacyAutoStartRestTimer";
+        public const string SoundEnabled = "LegacySoundEnabled";
+        public const string VibrationEnabled = "LegacyVibrationEnabled";
+        public const string NotificationsEnabled = "LegacyNotificationsEnabled";
+        public const string HapticsEnabled = "LegacyHapticsEnabled";
+        public const string KeepScreenOn = "LegacyKeepScreenOn";
+        public const string ShowRpe = "LegacyShowRpe";
+        public const string ShowRir = "LegacyShowRir";
+        public const string WeightIncrementKg = "LegacyWeightIncrementKg";
+        public const string FirstDayOfWeek = "LegacyFirstDayOfWeek";
     }
 }
 

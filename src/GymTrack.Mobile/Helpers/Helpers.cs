@@ -123,6 +123,21 @@ public static class MediaImage
         return From(relativePath, muscleGroupId);
     }
 
+    /// <summary>Foto do usuário sem placeholder (ex.: foto do perfil): nulo se não houver arquivo.</summary>
+    public static ImageSource? Optional(string? relativePath)
+    {
+        if (_storage is null || string.IsNullOrWhiteSpace(relativePath)) return null;
+        try
+        {
+            var full = _storage.GetFullPath(relativePath);
+            return File.Exists(full) ? ImageSource.FromFile(full) : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public static string? FullPath(string? relativePath) =>
         _storage is null || string.IsNullOrWhiteSpace(relativePath) ? null : _storage.GetFullPath(relativePath);
 }

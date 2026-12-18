@@ -1,24 +1,20 @@
 using System.Reflection;
 using GymTrack.Application.Abstractions;
-using GymTrack.Application.Services;
 using GymTrack.Desktop.Helpers;
 using GymTrack.Infrastructure.Media;
 using GymTrack.Infrastructure.Persistence;
 using GymTrack.Infrastructure.Seed;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace GymTrack.Desktop.Services;
 
 /// <summary>
-/// Inicialização única do app: migrações do banco (com cópia de segurança), biblioteca de exercícios,
-/// cópia das mídias empacotadas, tema e restauração do cronômetro.
+/// Inicialização única do app: migrações do banco (com cópia de segurança), biblioteca de exercícios e
+/// cópia das mídias empacotadas. O tema e o cronômetro são do perfil: aplicados ao entrar nele (<see cref="ProfileFlow"/>).
 /// </summary>
 public sealed class AppStartup(
     DatabaseInitializer database,
     StorageOptions storage,
-    IMediaStorage mediaStorage,
-    SettingsService settings,
-    IServiceProvider services)
+    IMediaStorage mediaStorage)
 {
     /// <summary>Revisão das imagens empacotadas: incremente ao trocar arquivos de media/bundled sem mudar a versão do app.</summary>
     private const int BundledMediaRevision = 5; // 3: placeholders da versão para computador · 4: ilustrações dos exercícios · 5: GIFs animados
@@ -46,10 +42,6 @@ public sealed class AppStartup(
             await database.InitializeAsync();
             await InstallBundledMediaAsync();
         });
-
-        var current = await settings.GetAsync();
-        ThemeHelper.Apply(current.Theme);
-        services.GetRequiredService<RestTimerService>().Restore();
     }
 
     /// <summary>Copia placeholders e imagens empacotadas (recursos do executável) para a pasta local de mídia.</summary>

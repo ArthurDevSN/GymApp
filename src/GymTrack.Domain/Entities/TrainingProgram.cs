@@ -4,8 +4,9 @@ using GymTrack.Domain.Enums;
 namespace GymTrack.Domain.Entities;
 
 /// <summary>Programa de treinamento (ex.: "Hipertrofia — Dezembro de 2026").</summary>
-public sealed class TrainingProgram : Entity
+public sealed class TrainingProgram : Entity, IProfileOwned
 {
+    public Guid ProfileId { get; set; }
     public string Name { get; set; } = "";
     public string? Description { get; set; }
     public TrainingGoal Goal { get; set; } = TrainingGoal.Hypertrophy;
@@ -59,8 +60,9 @@ public sealed class TrainingProgram : Entity
 }
 
 /// <summary>Ficha de treino (ex.: "Treino A — Peito e tríceps"). A estrutura fica nas versões.</summary>
-public sealed class WorkoutTemplate : Entity
+public sealed class WorkoutTemplate : Entity, IProfileOwned
 {
+    public Guid ProfileId { get; set; }
     public Guid ProgramId { get; set; }
     public TrainingProgram? Program { get; set; }
     public string Name { get; set; } = "";
@@ -82,8 +84,9 @@ public sealed class WorkoutTemplate : Entity
 }
 
 /// <summary>Versão imutável (após utilizada) da estrutura de uma ficha.</summary>
-public sealed class WorkoutTemplateVersion : Entity
+public sealed class WorkoutTemplateVersion : Entity, IProfileOwned
 {
+    public Guid ProfileId { get; set; }
     public Guid TemplateId { get; set; }
     public WorkoutTemplate? Template { get; set; }
     public int VersionNumber { get; set; }
@@ -110,8 +113,9 @@ public sealed class WorkoutTemplateVersion : Entity
 }
 
 /// <summary>Exercício planejado dentro de uma versão de ficha.</summary>
-public sealed class WorkoutTemplateExercise : Entity
+public sealed class WorkoutTemplateExercise : Entity, IProfileOwned
 {
+    public Guid ProfileId { get; set; }
     public Guid TemplateVersionId { get; set; }
     public Guid ExerciseId { get; set; }
     public Exercise? Exercise { get; set; }

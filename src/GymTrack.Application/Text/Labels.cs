@@ -21,6 +21,23 @@ public static class Labels
         _ => "Outro"
     };
 
+    public static string Sex(BiologicalSex sex) => sex switch
+    {
+        BiologicalSex.Female => "Feminino",
+        BiologicalSex.Male => "Masculino",
+        _ => "Não informado"
+    };
+
+    public static string BodyGoalName(BodyGoal goal) => goal switch
+    {
+        BodyGoal.LoseFat => "Perder gordura",
+        BodyGoal.Maintain => "Manter o peso",
+        BodyGoal.GainMuscle => "Ganhar massa muscular",
+        BodyGoal.Performance => "Melhorar o desempenho",
+        BodyGoal.Health => "Saúde e bem-estar",
+        _ => "Não informado"
+    };
+
     public static string Equipment(EquipmentType equipment) => equipment switch
     {
         EquipmentType.Barbell => "Barra",

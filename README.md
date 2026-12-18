@@ -7,6 +7,11 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 
 ## Funcionalidades
 
+- **Perfis locais**: várias pessoas no mesmo aparelho ou computador, cada uma com os próprios programas, treinos, histórico,
+  recordes, favoritos, observações, exercícios personalizados e preferências (a biblioteca de exercícios é compartilhada).
+  Nome, foto, nascimento, sexo biológico, altura e objetivo opcionais; **PIN opcional** com código de recuperação;
+  troca rápida (pelo avatar no Início ou pelo menu lateral no computador) e "Perguntar o perfil ao abrir" para aparelhos
+  compartilhados. O PIN protege as telas do perfil, não o arquivo do banco.
 - **Início (dashboard)**: treino em andamento, programa ativo, próximo treino sugerido (dias agendados ou rodízio A→B→C),
   escolha manual de qualquer ficha, treinos na semana/mês, tempo e volume do mês, último treino, recordes recentes,
   heatmap de frequência (16 semanas), sequência de semanas e resumo da evolução de cargas.
@@ -32,11 +37,12 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 - **Evolução**: por exercício — carga máxima, 1RM estimado, repetições, volume por sessão/semana/mês, frequência,
   recordes; visão geral — volume, frequência, heatmap anual, séries por grupo muscular e sequências.
   Intervalos de 7 e 30 dias, 90 dias, 6 meses, 1 ano e todo o histórico. Métricas incompatíveis com o tipo de exercício não são exibidas.
-- **Backup**: exportação completa (.zip com dados, versões, configurações e imagens), salvamento no aparelho
+- **Backup**: exportação completa com **todos os perfis** (.zip com dados, versões, configurações, fotos e imagens), salvamento no aparelho
   (Android: `Downloads/GymTrack`; iOS: app Arquivos › No meu iPhone › GymTrack) ou compartilhamento (nuvem, e-mail...),
-  restauração validada e **atômica** (com backup de segurança automático antes), exportação CSV.
-- **Configurações**: tema dourado em modo escuro (padrão), claro ou seguindo o sistema, kg ou lb, descanso padrão, incremento de carga, início da semana,
-  RPE/RIR, tela ligada, cronômetro, som, vibração, notificações, feedback tátil, dados de exemplo removíveis.
+  restauração validada e **atômica** (com backup de segurança automático antes; aceita também backups de antes dos perfis),
+  exportação CSV do histórico do perfil em uso.
+- **Configurações** (de cada perfil): tema dourado em modo escuro (padrão), claro ou seguindo o sistema, kg ou lb, descanso padrão, incremento de carga, início da semana,
+  RPE/RIR, tela ligada, cronômetro, som, vibração, notificações, feedback tátil; dados de exemplo num perfil de exemplo próprio, removível por inteiro.
 - **Privacidade**: sem cadastro, login, internet, telemetria ou publicidade — o APK nem solicita permissão de internet;
   no iOS a única permissão com aviso é a galeria de fotos (exercícios personalizados), além das notificações do cronômetro.
 
@@ -52,8 +58,8 @@ GymTrack.sln
 │   └── GymTrack.Desktop           App para computador (Avalonia): Windows, macOS e Linux
 ├── tests/
 │   ├── GymTrack.UnitTests         Regras de domínio, validação, formatação, comparação
-│   ├── GymTrack.IntegrationTests  SQLite real: migrações, versionamento, histórico, recuperação, recordes, backup
-│   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, navegação, fechamento
+│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, versionamento, histórico, recuperação, recordes, backup
+│   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, perfis, navegação, fechamento
 ├── tools/                         Scripts de build do APK e dos pacotes para computador (PowerShell e bash)
 └── docs/licenses/                 Licenças das fontes, ícones e bibliotecas
 ```
@@ -174,7 +180,10 @@ pwsh tools/publish-desktop.ps1                # Windows: só o pacote win-x64
 - **Dados**: Windows `%LOCALAPPDATA%\GymTrack`, macOS `~/Library/Application Support/GymTrack`,
   Linux `~/.local/share/GymTrack` (a variável `GYMTRACK_DATA_DIR` troca a pasta). Configurações › **Abrir pasta**.
 - **Celular ↔ computador**: Configurações › **Exportar backup** em um e **Restaurar backup** no outro
-  (o arquivo traz tudo, inclusive imagens). Não há sincronização automática: o app continua 100% offline.
+  (o arquivo traz todos os perfis, inclusive fotos e imagens; a restauração substitui os perfis que havia no destino).
+  Na primeira abertura, a tela de criar o perfil também oferece **Restaurar um backup**.
+  Não há sincronização automática: o app continua 100% offline.
+- **Perfis**: o perfil em uso fica no alto do menu lateral; clique nele para trocar de perfil, editar o seu ou gerenciar os perfis.
 - **Atalhos**: Ctrl+1…5 (seções), Ctrl+, (configurações), Ctrl+S (salvar), Ctrl+F (buscar), Esc ou Alt+← (voltar);
   no macOS, ⌘ no lugar de Ctrl. O botão "voltar" do mouse também volta.
 - **Aviso de fim do descanso**: som gerado pelo próprio app e, com a janela em segundo plano, notificação do sistema
@@ -184,13 +193,17 @@ pwsh tools/publish-desktop.ps1                # Windows: só o pacote win-x64
 
 ## Primeiros passos no app
 
+Na primeira abertura, crie o seu perfil (só o nome é obrigatório) ou restaure um backup. Quem atualiza de uma versão anterior
+entra direto no **Perfil principal**, com todos os dados de antes; dê a ele seu nome, uma foto e, se quiser, um PIN.
+
 1. **Meus treinos › +** — crie o programa (ex.: "Hipertrofia — Dezembro de 2026") e marque como ativo.
 2. **+ Nova ficha** — "Treino A — Peito e tríceps"; adicione exercícios e configure séries, repetições, carga e descanso.
 3. **Início › Iniciar treino** — registre cada série tocando no ✓; o descanso começa automaticamente.
 4. **Finalizar** — veja o resumo, comparações e recordes. Consulte tudo depois em **Histórico** e **Evolução**.
 5. **Configurações › Exportar backup completo** — guarde uma cópia fora do aparelho periodicamente.
 
-Para conhecer o app com dados, use **Carregar exemplo** (programa ABC + 8 semanas fictícias, removível a qualquer momento).
+Para conhecer o app com dados, use **Carregar exemplo**: é criado um **perfil de exemplo** separado do seu (programa ABC +
+8 semanas fictícias), que pode ser removido por inteiro em Configurações › Dados de exemplo.
 
 ## Licenças de terceiros
 

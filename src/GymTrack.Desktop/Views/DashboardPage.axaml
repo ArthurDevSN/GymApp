@@ -34,6 +34,24 @@
                 </Grid>
             </Border>
 
+            <!-- Aviso de perfis: uma vez, para quem já usava o app antes dos perfis -->
+            <Border Classes="hero" IsVisible="{Binding ShowProfilesIntro}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                    <Border Classes="iconBadge" Width="48" Height="48" VerticalAlignment="Top">
+                        <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Account}" FontSize="26" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Classes="h3" Text="Agora o GymTrack tem perfis" />
+                        <TextBlock Classes="body secondary wrap"
+                                   Text="Seus treinos, histórico e recordes continuam aqui, no seu perfil. Dê a ele seu nome e uma foto e, se quiser, um PIN. Quem usa o mesmo computador pode criar o próprio perfil, com dados separados." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="ghost" Content="Agora não" Command="{Binding DismissProfilesIntroCommand}" MinHeight="42" />
+                        <Button Classes="primary" Content="Completar perfil" Command="{Binding CompleteProfileCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <!-- Boas-vindas (ainda sem programas) -->
             <Border Classes="card" Padding="32" IsVisible="{Binding ShowWelcome}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="32">

@@ -1,9 +1,13 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GymTrack.Application.Common;
+using GymTrack.Application.Services;
 using GymTrack.Desktop.Helpers;
 using GymTrack.Desktop.Services;
+using GymTrack.Domain.Common;
 
 namespace GymTrack.Desktop.ViewModels;
 
@@ -17,14 +21,24 @@ public sealed partial class NavItem(AppSection section, string label, string ico
     [ObservableProperty] public partial bool IsSelected { get; set; }
 }
 
-/// <summary>Janela principal: menu lateral, tela atual, diálogos e cronômetro de descanso sempre visível.</summary>
+/// <summary>
+/// Janela principal: menu lateral (com o perfil em uso no alto), tela atual, diálogos e cronômetro de descanso sempre
+/// visível. Sem perfil ativo, a tela de abertura (criar, escolher ou desbloquear o perfil) ocupa a janela inteira.
+/// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject
 {
-    public MainWindowViewModel(NavigationService navigation, DialogService dialogs, RestTimerService restTimer)
+    private readonly ProfileSession _session;
+    private readonly ProfileService _profiles;
+
+    public MainWindowViewModel(NavigationService navigation, DialogService dialogs, RestTimerService restTimer,
+        ProfileFlow flow, ProfileSession session, ProfileService profiles)
     {
         Navigation = navigation;
         Dialogs = dialogs;
         RestTimer = restTimer;
+        Flow = flow;
+        _session = session;
+        _profiles = profiles;
         MainItems =
         [
             new NavItem(AppSection.Home, "Início", Icons.Home, Shortcut("1")),
@@ -39,7 +53,99 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(RestTimerService.IsActive)) OnPropertyChanged(nameof(ShowSidebarTimer));
         };
+        Flow.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(ProfileFlow.Gate)) return;
+            OnPropertyChanged(nameof(HasGate));
+            OnPropertyChanged(nameof(ToastMargin));
+        };
+        // Troca, saída ou edição do perfil (pode vir de uma thread de segundo plano).
+        _session.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(UpdateProfile);
         UpdateSelection();
+        UpdateProfile();
+    }
+
+    public ProfileFlow Flow { get; }
+
+    /// <summary>Sem perfil ativo: a tela de abertura ocupa a janela e o menu lateral some.</summary>
+    public bool HasGate => Flow.Gate is not null;
+
+    /// <summary>Avisos centralizados na área da tela (à direita do menu lateral, quando ele aparece).</summary>
+    public Thickness ToastMargin => HasGate ? new Thickness(0, 0, 0, 28) : new Thickness(232, 0, 0, 28);
+
+    /// <summary>Perfil em uso, no alto do menu lateral.</summary>
+    [ObservableProperty] public partial ProfileBadge? Profile { get; private set; }
+
+    /// <summary>Outros perfis do menu de troca (carregados ao abrir o menu).</summary>
+    public ObservableCollection<ProfileItem> OtherProfiles { get; } = [];
+
+    [ObservableProperty] public partial bool HasOtherProfiles { get; private set; }
+
+    /// <summary>Janela aberta: tela inicial (abre o banco) e, em seguida, o perfil.</summary>
+    public Task OpenAsync() => Flow.OpenAsync();
+
+    /// <summary>Menu do perfil: lista os outros perfis para trocar com um clique.</summary>
+    public async Task LoadProfileMenuAsync()
+    {
+        try
+        {
+            var list = await _profiles.ListAsync();
+            OtherProfiles.Clear();
+            foreach (var profile in list.Where(p => !p.IsActive).OrderBy(p => p.IsSample)
+                         .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
+                OtherProfiles.Add(new ProfileItem(profile, SwitchProfileCommand));
+            HasOtherProfiles = OtherProfiles.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex);
+        }
+    }
+
+    [RelayCommand]
+    private Task SwitchProfile(ProfileItem? item) => item is null ? Task.CompletedTask : RunAsync(() => Flow.SwitchToAsync(item.Id));
+
+    [RelayCommand]
+    private Task OpenProfiles() => RunAsync(() => Navigation.GoToAsync("//settings/ProfilesPage"));
+
+    [RelayCommand]
+    private Task EditProfile() => _session.ProfileId is { } id
+        ? RunAsync(() => Navigation.GoToAsync("//settings/ProfileEditPage", new Dictionary<string, object> { ["id"] = id }))
+        : Task.CompletedTask;
+
+    /// <summary>Perfil do menu lateral; a lista de troca já fica pronta para quando o menu abrir.</summary>
+    private void UpdateProfile()
+    {
+        Profile = _session.Active is { } active ? ProfileBadge.From(active) : null;
+        if (Profile is not null)
+        {
+            _ = LoadProfileMenuAsync();
+            return;
+        }
+        OtherProfiles.Clear();
+        HasOtherProfiles = false;
+    }
+
+    /// <summary>Erros de regra viram avisos (como nas telas); os inesperados também vão para o registro de erros.</summary>
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (DomainException ex)
+        {
+            await Dialogs.AlertAsync("Atenção", ex.Message);
+        }
+        catch (NotFoundException ex)
+        {
+            await Dialogs.AlertAsync("Não encontrado", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex);
+            await Dialogs.AlertAsync("Algo deu errado", ex.Message);
+        }
     }
 
     /// <summary>O mini cronômetro do menu some na tela do treino, que já mostra o cronômetro completo.</summary>

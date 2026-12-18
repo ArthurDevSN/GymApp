@@ -5,6 +5,7 @@ using GymTrack.Application.Abstractions;
 using GymTrack.Application.Common;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
+using GymTrack.Domain.Common;
 using GymTrack.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,8 +15,9 @@ public class BackupTests
 {
     private static async Task<(int Programs, int Sessions, int Sets, int Custom)> CountsAsync(TestApp app)
     {
-        await using var db = app.CreateDb();
-        return (await db.Programs.CountAsync(), await db.Sessions.CountAsync(), await db.SessionSets.CountAsync(), await db.Exercises.CountAsync(e => e.IsCustom));
+        await using var db = app.CreateAllProfilesDb(); // o backup cobre todos os perfis
+        return (await db.Programs.IgnoreQueryFilters().CountAsync(), await db.Sessions.IgnoreQueryFilters().CountAsync(),
+            await db.SessionSets.IgnoreQueryFilters().CountAsync(), await db.Exercises.IgnoreQueryFilters().CountAsync(e => e.IsCustom));
     }
 
     [Fact]
@@ -149,7 +151,7 @@ public class BackupTests
         await Assert.ThrowsAnyAsync<Exception>(() => app.Get<IBackupService>().RestoreAsync(broken));
 
         Assert.Equal(before, await CountsAsync(app));
-        await using var db = app.CreateDb();
+        await using var db = app.CreateProfileDb();
         Assert.True(await db.Programs.AnyAsync(p => p.Name == "Criado depois"));
     }
 }
@@ -157,19 +159,29 @@ public class BackupTests
 public class SampleDataAndExportTests
 {
     [Fact]
-    public async Task Sample_data_can_be_loaded_and_removed_without_touching_real_data()
+    public async Task Sample_data_lives_in_its_own_profile_and_is_removed_whole()
     {
         await using var app = await TestApp.CreateAsync();
+        var realProfile = app.ProfileId;
         var (realProgram, realTemplate) = await app.CreateProgramAsync("Meu programa", true, "A", "supino-reto-barra");
         var realSession = await app.RunSessionAsync(realTemplate, 40);
         var samples = app.Get<SampleDataService>();
 
-        await samples.LoadAsync();
+        var sampleProfile = await samples.LoadAsync();
         Assert.True(await samples.HasSampleDataAsync());
-        var sessions = await app.Get<HistoryService>().GetSessionsAsync(new SessionFilter());
-        Assert.True(sessions.Count(s => s.IsSample) >= 20);
-        Assert.Equal(realProgram, (await app.Get<ProgramService>().GetActiveAsync())!.Id); // não substitui o programa ativo
+        Assert.Equal(realProfile, app.ProfileId); // carregar não troca de perfil
+        var mine = await app.Get<HistoryService>().GetSessionsAsync(new SessionFilter());
+        Assert.Equal(realSession.SessionId, Assert.Single(mine).Id); // o exemplo não se mistura aos dados reais
+        var sample = Assert.Single(await app.Get<ProfileService>().ListAsync(), p => p.IsSample);
+        Assert.Equal(sampleProfile, sample.Id);
+        Assert.Equal(SampleDataService.SampleProfileName, sample.Name);
+        await Assert.ThrowsAsync<DomainException>(() => samples.LoadAsync()); // um perfil de exemplo por vez
 
+        await app.SwitchToAsync(sampleProfile);
+        var sessions = await app.Get<HistoryService>().GetSessionsAsync(new SessionFilter());
+        Assert.True(sessions.Count >= 20);
+        Assert.All(sessions, s => Assert.True(s.IsSample));
+        Assert.NotNull(await app.Get<ProgramService>().GetActiveAsync()); // o exemplo tem o próprio programa ativo
         var overview = await app.Get<ProgressService>().GetOverviewAsync(ProgressRange.Days90);
         Assert.True(overview.TotalSessions > 20);
         var bench = await app.ExerciseIdAsync("supino-reto-barra");
@@ -177,11 +189,32 @@ public class SampleDataAndExportTests
         Assert.True(progress.Sessions.Count > 5);
         Assert.True(progress.Sessions.Max(s => s.BestWeight) > progress.Sessions.Min(s => s.BestWeight)); // progressão de carga no exemplo
 
+        await app.SwitchToAsync(realProfile);
+        Assert.Equal(realProgram, (await app.Get<ProgramService>().GetActiveAsync())!.Id); // não substitui o programa ativo
+
         await samples.RemoveAsync();
         Assert.False(await samples.HasSampleDataAsync());
+        Assert.DoesNotContain(await app.Get<ProfileService>().ListAsync(), p => p.IsSample);
         var remaining = await app.Get<HistoryService>().GetSessionsAsync(new SessionFilter());
         Assert.Equal(realSession.SessionId, Assert.Single(remaining).Id);
         Assert.NotNull(await app.Get<ProgramService>().GetAsync(realProgram));
+        await using var db = app.CreateAllProfilesDb();
+        Assert.False(await db.Sessions.AnyAsync(s => s.IsSample));
+        Assert.Equal(1, await db.Profiles.CountAsync());
+    }
+
+    [Fact]
+    public async Task Removing_sample_data_from_inside_the_sample_profile_returns_to_a_real_profile()
+    {
+        await using var app = await TestApp.CreateAsync();
+        var realProfile = app.ProfileId;
+        var samples = app.Get<SampleDataService>();
+        await app.SwitchToAsync(await samples.LoadAsync(includeHistory: false));
+
+        await samples.RemoveAsync();
+
+        Assert.Equal(realProfile, app.ProfileId);
+        Assert.Equal(realProfile, Assert.Single(await app.Get<ProfileService>().ListAsync()).Id);
     }
 
     [Fact]

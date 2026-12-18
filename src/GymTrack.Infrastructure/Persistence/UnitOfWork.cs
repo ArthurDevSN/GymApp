@@ -11,6 +11,7 @@ internal sealed class UnitOfWork : IUnitOfWork
     public UnitOfWork(GymTrackDbContext db)
     {
         _db = db;
+        Profiles = new ProfileRepository(db);
         Exercises = new ExerciseRepository(db);
         Programs = new ProgramRepository(db);
         Templates = new TemplateRepository(db);
@@ -19,6 +20,8 @@ internal sealed class UnitOfWork : IUnitOfWork
         Settings = new SettingsRepository(db);
     }
 
+    public Guid? ProfileId => _db.ProfileId;
+    public IProfileRepository Profiles { get; }
     public IExerciseRepository Exercises { get; }
     public IProgramRepository Programs { get; }
     public ITemplateRepository Templates { get; }
@@ -51,7 +54,18 @@ internal sealed class UnitOfWork : IUnitOfWork
     public ValueTask DisposeAsync() => _db.DisposeAsync();
 }
 
-internal sealed class UnitOfWorkFactory(IDbContextFactory<GymTrackDbContext> factory) : IUnitOfWorkFactory
+/// <summary>
+/// Abre cada unidade de trabalho já ligada ao perfil ativo naquele momento. Sem perfil ativo, o contexto
+/// fica sem perfil: consultas pessoais voltam vazias e gravações pessoais falham (falha fechada).
+/// </summary>
+internal sealed class UnitOfWorkFactory(IDbContextFactory<GymTrackDbContext> factory, ICurrentProfile currentProfile) : IUnitOfWorkFactory
 {
-    public IUnitOfWork Create() => new UnitOfWork(factory.CreateDbContext());
+    public IUnitOfWork Create()
+    {
+        var db = factory.CreateDbContext();
+        if (currentProfile.ProfileId is { } profileId) db.ForProfile(profileId);
+        return new UnitOfWork(db);
+    }
+
+    public IUnitOfWork CreateForProfile(Guid profileId) => new UnitOfWork(factory.CreateDbContext().ForProfile(profileId));
 }

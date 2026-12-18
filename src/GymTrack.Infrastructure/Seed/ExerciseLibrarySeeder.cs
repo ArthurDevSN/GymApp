@@ -58,7 +58,11 @@ public sealed class MediaManifestItem
 [JsonSerializable(typeof(MediaManifestFile))]
 internal sealed partial class SeedJsonContext : JsonSerializerContext;
 
-/// <summary>Cria/atualiza a biblioteca padrão de exercícios (idempotente, versionada por <see cref="UserSettings.LibraryVersion"/>).</summary>
+/// <summary>
+/// Cria/atualiza a biblioteca padrão de exercícios (idempotente, versionada por <see cref="DeviceSettings.LibraryVersion"/>).
+/// Roda num contexto sem perfil: enxerga e altera só as linhas compartilhadas (exercícios e mídias da biblioteca),
+/// nunca a camada pessoal, os personalizados ou as imagens importadas pelos perfis.
+/// </summary>
 public sealed class ExerciseLibrarySeeder(IClock clock)
 {
     public static ExerciseLibraryFile LoadLibrary() => Load("GymTrack.Infrastructure.Seed.exercise-library.json", SeedJsonContext.Default.ExerciseLibraryFile);
@@ -92,10 +96,10 @@ public sealed class ExerciseLibrarySeeder(IClock clock)
     public async Task SeedAsync(GymTrackDbContext db, CancellationToken ct = default)
     {
         var now = clock.UtcNow;
-        var settings = await db.Settings.FirstOrDefaultAsync(s => s.Id == UserSettings.SingletonId, ct);
+        var settings = await db.Settings.FirstOrDefaultAsync(s => s.Id == DeviceSettings.SingletonId, ct);
         if (settings is null)
         {
-            settings = new UserSettings { UpdatedAt = now };
+            settings = new DeviceSettings { UpdatedAt = now };
             db.Settings.Add(settings);
         }
 
@@ -150,9 +154,12 @@ public sealed class ExerciseLibrarySeeder(IClock clock)
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// Imagem padrão da biblioteca. As imagens importadas pelos perfis têm dono e não aparecem aqui (filtro do banco):
+    /// a escolha de cada perfil fica em <see cref="ProfileExerciseState.PreferredMediaId"/>.
+    /// </summary>
     private static void SyncMedia(GymTrackDbContext db, Exercise exercise, MediaManifestItem? bundled, DateTime now)
     {
-        var userPrimary = exercise.Media.Any(m => m.IsPrimary && m.Source == MediaSource.UserImported);
         ExerciseMedia target;
         if (bundled is not null)
         {
@@ -171,11 +178,8 @@ public sealed class ExerciseLibrarySeeder(IClock clock)
             target.Path = path;
         }
 
-        if (!userPrimary)
-        {
-            foreach (var m in exercise.Media) m.IsPrimary = false;
-            target.IsPrimary = true;
-        }
+        foreach (var m in exercise.Media.Where(m => m.OwnerProfileId is null)) m.IsPrimary = false;
+        target.IsPrimary = true;
     }
 
     private static ExerciseMedia AddMedia(GymTrackDbContext db, Exercise exercise, MediaSource source, string path, DateTime now)

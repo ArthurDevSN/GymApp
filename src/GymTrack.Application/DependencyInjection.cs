@@ -1,3 +1,4 @@
+using GymTrack.Application.Abstractions;
 using GymTrack.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,7 +9,11 @@ public static class DependencyInjection
     /// <summary>Serviços de aplicação (sem estado — cada operação abre sua própria unidade de trabalho).</summary>
     public static IServiceCollection AddGymTrackApplication(this IServiceCollection services)
     {
+        services.AddSingleton<CurrentProfile>();
+        services.AddSingleton<ICurrentProfile>(sp => sp.GetRequiredService<CurrentProfile>());
         services.AddSingleton<SettingsService>();
+        services.AddSingleton<ProfileSession>();
+        services.AddSingleton<ProfileService>();
         services.AddSingleton<PersonalRecordService>();
         services.AddSingleton<ExerciseService>();
         services.AddSingleton<ProgramService>();

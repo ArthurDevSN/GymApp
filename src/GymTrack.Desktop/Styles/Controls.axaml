@@ -163,6 +163,18 @@
         <Setter Property="ClipToBounds" Value="True" />
         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
     </Style>
+    <!-- Avatar do perfil: círculo dourado suave com as iniciais; a foto, quando houver, cobre o círculo (o Border recorta). -->
+    <Style Selector="Border.avatar">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="TextBlock.avatarInitials">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
 
     <!-- ===== Botões ===== -->
     <Style Selector="Button">

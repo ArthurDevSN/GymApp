@@ -91,6 +91,21 @@ public static class MediaImage
     public static Bitmap? FromFile(string? fullPath) =>
         string.IsNullOrWhiteSpace(fullPath) || !File.Exists(fullPath) ? null : Decode(fullPath, 2400);
 
+    /// <summary>Foto do usuário sem placeholder (ex.: foto do perfil): nula se não houver arquivo.</summary>
+    public static Bitmap? Optional(string? relativePath, int width = 240)
+    {
+        if (_storage is null || string.IsNullOrWhiteSpace(relativePath)) return null;
+        try
+        {
+            var full = _storage.GetFullPath(relativePath);
+            return File.Exists(full) ? Decode(full, width) : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public static string? FullPath(string? relativePath) =>
         _storage is null || string.IsNullOrWhiteSpace(relativePath) ? null : _storage.GetFullPath(relativePath);
 

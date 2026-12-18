@@ -58,6 +58,45 @@ Requisito central do produto. Implementado em três camadas de proteção:
 
 A "mesma ficha" entre programas duplicados é identificada por `LineageId`, permitindo comparar sessões de programas diferentes.
 
+### Perfis locais
+Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próprios dados, sem login nem internet.
+
+- **O que é de cada perfil**: programas, fichas e versões, treinos, séries, recordes, preferências (`ProfileSettings`),
+  exercícios personalizados e imagens importadas. A camada pessoal do catálogo (favorito, observações, descanso próprio,
+  arquivado e imagem preferida de cada exercício) fica em `ProfileExerciseStates`. **Compartilhados**: a biblioteca de
+  exercícios, os grupos musculares e o estado do aparelho (`DeviceSettings`: perfil ativo, "Perguntar o perfil ao abrir",
+  último backup, versão da biblioteca).
+- **Isolamento no banco** (`GymTrackDbContext`): toda tabela pessoal implementa `IProfileOwned` e tem `ProfileId` (inclusive as
+  filhas, como séries e exercícios da ficha), com **filtro global** pelo perfil do contexto. Ao gravar, as inclusões recebem o
+  perfil do contexto (carimbo) e qualquer alteração em linha de outro perfil, da biblioteca ou sem perfil ativo é recusada
+  (**falha fechada**). A biblioteca só é alterada pelo seeder (contexto sem perfil); backup, restauração e exclusão de perfil
+  usam um escopo de manutenção explícito (`ForAllProfiles`) com `IgnoreQueryFilters()`.
+- **Sessão do perfil** (`ProfileSession`, `ICurrentProfile`): decide a abertura (`GetStartAsync`), entra no perfil, pede o PIN e
+  sai dele. Cada unidade de trabalho nasce ligada ao perfil ativo (ou a um perfil explícito com `CreateForProfileAsync`) e não
+  muda de perfil no meio do caso de uso. Ao trocar, o treino em andamento do perfil anterior é **pausado** (continua salvo e é
+  retomado ao voltar) e o cronômetro de descanso, que tem dono, é encerrado.
+- **PIN opcional** (`PinHasher`): 4 a 8 números, guardados só como hash PBKDF2-SHA256 com sal (120 mil iterações), com um
+  **código de recuperação** (XXXX-XXXX-XXXX, mostrado uma vez, também só como hash) que entra no perfil e remove o PIN.
+  Depois de 5 erros, a espera dobra a cada erro (30 s até 5 min). O PIN protege as telas do perfil, **não o arquivo do banco**:
+  quem copia o banco lê os dados sem o PIN.
+- **Abertura do app**: instalação nova pede o primeiro perfil (só o nome é obrigatório); banco migrado abre direto no
+  "Perfil principal" com um aviso único no Início ("Agora o GymTrack tem perfis"); com vários perfis, abre o último usado
+  ou a lista, se "Perguntar o perfil ao abrir" estiver ligado. O PIN é pedido ao abrir e ao trocar de perfil.
+- **Troca de perfil na interface** (`ProfileFlow`, um em cada app): grava o que está pendente, confirma se uma ficha aberta tem
+  alterações não salvas e se há treino em andamento (que será pausado), pede o PIN e abre o Início do outro perfil com o tema
+  e o cronômetro dele. No celular, as telas de abertura (`StartPage`, criar, escolher, PIN) ficam fora do Shell e um novo
+  `AppShell` é montado ao entrar no perfil; no computador, a tela de abertura ocupa a janela sem o menu lateral e, ao entrar,
+  as pilhas de navegação são fechadas e o Início é aberto. O perfil em uso aparece no Início (celular) e no alto do menu
+  lateral, com um menu de troca (computador).
+- **Exclusão** (`ProfileService.DeleteAsync`): definitiva e sem cópia oculta. A tela oferece fazer um backup antes, mostra o que
+  será apagado e pede o nome digitado e o PIN, se houver. O último perfil não pode ser excluído. Apaga todas as linhas e
+  arquivos do perfil (fotos e imagens importadas) e mantém os dos outros.
+- **Dados de exemplo** (`SampleDataService`): ficam num **perfil de exemplo próprio**, criado sem trocar de perfil (a tela
+  oferece entrar nele) e removido por inteiro; o perfil de exemplo não usa PIN.
+- **Atualização do banco que falha**: se a migração falhar ou não passar na verificação (chaves estrangeiras, integridade e a
+  mesma quantidade de linhas em cada tabela que já existia), o app não abre o banco — nem nas aberturas seguintes — e a tela
+  inicial oferece restaurar a cópia feita antes da atualização (veja DATABASE.md).
+
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
 (maior carga, maior 1RM estimado — Epley até 12 repetições —, maior volume na sessão, mais repetições por carga,
@@ -133,11 +172,16 @@ da última série. A duração desconta o tempo pausado.
 - `ExerciseMedia.MediaType` já prevê GIF e vídeo (os GIFs da biblioteca não são registros próprios: acompanham a imagem pelo manifesto).
 
 ### Backup
-- `.zip` com `manifest.json` (formato, versão, versão do app/schema, SHA-256 dos dados), `data.json` (todas as tabelas,
-  serializadas com *source generation* — sem navegações) e `media/user/*`.
-- Restauração: valida formato, versão (rejeita backups de versões mais novas), integridade (hash) e consistência referencial
-  **antes** de tocar no banco; cria backup de segurança dos dados atuais; substitui tudo em **uma transação**;
-  extrai mídias em pasta temporária (proteção contra *zip slip*) e troca a pasta só após o commit; depois atualiza a biblioteca e recalcula recordes.
+- `.zip` com **todos os perfis** (formato 2): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
+  `data.json` (todas as tabelas, serializadas com *source generation* — sem navegações) e `media/user/*` (imagens importadas e
+  fotos de perfil). PINs e códigos de recuperação viajam como hash.
+- Restauração: valida formato, versão (rejeita backups de versões mais novas), integridade (hash) e consistência referencial —
+  inclusive que nenhuma linha aponte para dados de outro perfil — **antes** de tocar no banco; cria backup de segurança dos dados
+  atuais; substitui os dados de todos os perfis em **uma transação**; extrai mídias em pasta temporária (proteção contra *zip slip*)
+  e troca a pasta só após o commit; depois atualiza a biblioteca e recalcula os recordes de cada perfil. A tela de confirmação
+  lista os perfis atuais e os do backup; depois de restaurar, a abertura do app recomeça (perfil, PIN, tema e cronômetro).
+- Backups do formato 1 (antes dos perfis) continuam aceitos: são convertidos com as mesmas regras da migração `AddProfiles`
+  (tudo vai para o "Perfil principal"). A criptografia opcional do backup com senha está prevista para antes da etapa 4.
 - Salvamento em `Downloads/GymTrack` via MediaStore (sobrevive à desinstalação) ou compartilhamento pelo Android.
 
 ### Build Release
@@ -193,6 +237,10 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   então concluir ou descartar com `//home` fecha o fluxo inteiro. Telas com alterações não salvas são consultadas
   (`ConfirmLeaveAsync`) antes de saírem da pilha e antes de fechar a janela.
 - **Diálogos** (`DialogService`): sobreposição dentro da janela (alerta, confirmação, escolha e pergunta), com fila e Esc.
+- **Perfis** (`Services/ProfileFlow.cs`): sem perfil ativo, a janela mostra só a tela de abertura (`ProfileFlow.Gate`: abrir o
+  banco, criar o primeiro perfil, escolher o perfil ou digitar o PIN), fora das pilhas de navegação e sem o menu lateral.
+  O PIN é digitado num campo mascarado (Enter entra). O perfil em uso fica no alto do menu lateral, com um menu para trocar de
+  perfil, editar o seu ou abrir a lista; Esc, Alt+← e Ctrl+S também funcionam nas telas de abertura.
 - **Fechar a janela**: grava as edições ainda no atraso de 0,7 s do treino (`FlushPendingAsync`) e pergunta sobre fichas
   não salvas; o treino em andamento continua salvo e é retomado na próxima abertura (mesma recuperação do celular).
 - **Visual**: as cores de `Styles/Colors.axaml` repetem as do celular (escuro e claro) e `Helpers/Palette` as repete para
@@ -220,10 +268,16 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   biblioteca, programas, versionamento, preservação do histórico ao trocar/arquivar/excluir programas e renomear exercícios,
   registro de séries, recuperação após "fechamento inesperado", pausas, recordes (detecção e recálculo), dashboard,
   backup/restauração (ida e volta, arquivos inválidos, adulterados e falha no meio da restauração), dados de exemplo e CSV.
+  Perfis (`ProfileTests`): isolamento entre perfis, recusa de gravações em outro perfil, cobertura de toda entidade pessoal por
+  filtro, backup e exclusão, troca com treino em andamento, PIN (hash, bloqueio e recuperação), exclusão e backup com vários
+  perfis. Migração (`ProfileMigrationTests`): um banco real da versão 1 (`Fixtures/v1.zip`) e um backup do formato 1 chegam
+  aos mesmos dados, cinco anos de histórico migram em tempo razoável e a atualização que falha preserva a cópia anterior.
 - **Desktop.Tests**: o app de computador real (mesmo `App.axaml`, DI e SQLite) renderizado sem janela (Avalonia Headless):
-  percorre todas as telas com dados de exemplo nos temas escuro e claro e falha com erro de binding, exceção registrada ou
-  alerta de erro; executa um treino completo (série, descanso, diálogo, resumo); valida as rotas da navegação e que fechar
-  a janela grava séries recém-digitadas e pergunta sobre fichas não salvas. `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
+  cria o primeiro perfil pela tela de abertura, percorre todas as telas com dados de exemplo (no perfil de exemplo) e as de
+  perfis (menu de troca, lista, edição com PIN e exclusão, desbloqueio, telas de abertura) nos temas escuro e claro e falha com
+  erro de binding, exceção registrada ou alerta de erro; executa um treino completo (série, descanso, diálogo, resumo); valida
+  as rotas da navegação, a troca de perfil com treino em andamento e com PIN, e que fechar a janela grava séries
+  recém-digitadas e pergunta sobre fichas não salvas. `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
 
 ## Pontos de extensão (preparados)
 
@@ -231,4 +285,6 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
 - GUIDs v7, `CreatedAt/UpdatedAt` e backup completo em JSON facilitam sincronização com Google Drive.
 - `IRestTimerPlatform`, `IFileExporter` têm implementações para Android e iOS e versões nulas para outras plataformas
   (Windows/Mac Catalyst: adicionar o TFM e implementar as duas interfaces).
-- `ExerciseMedia` preparado para GIF/vídeo; `UserSettings` e o schema aceitam novas colunas via migrações.
+- `ExerciseMedia` preparado para GIF/vídeo; `ProfileSettings`, `DeviceSettings` e o schema aceitam novas colunas via migrações.
+- Perfis com `ProfileId` em toda tabela pessoal: as próximas etapas (passos, peso corporal e calorias) entram como novas
+  tabelas pessoais (`IProfileOwned`), já cobertas por filtro, backup e exclusão.

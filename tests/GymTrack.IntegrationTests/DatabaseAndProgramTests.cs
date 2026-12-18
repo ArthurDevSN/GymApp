@@ -41,7 +41,7 @@ public class MigrationTests
         app = await app.RestartAsync();
         await using (app)
         {
-            await using var db = app.CreateDb();
+            await using var db = app.CreateProfileDb();
             Assert.Equal(1, await db.Sessions.CountAsync());
             Assert.Equal(101, await db.Exercises.CountAsync(e => !e.IsCustom));
             Assert.True(await db.Exercises.AnyAsync(e => e.Id == customId));
@@ -53,7 +53,7 @@ public class MigrationTests
     public async Task Database_enforces_a_single_active_program()
     {
         await using var app = await TestApp.CreateAsync();
-        await using var db = app.CreateDb();
+        await using var db = app.CreateProfileDb();
         db.Programs.Add(new TrainingProgram { Name = "A", Status = ProgramStatus.Active });
         db.Programs.Add(new TrainingProgram { Name = "B", Status = ProgramStatus.Active });
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
@@ -66,7 +66,7 @@ public class MigrationTests
         var (_, templateId) = await app.CreateProgramAsync("P", true, "A", "supino-reto-barra");
         var sessions = app.Get<SessionService>();
         var id = await sessions.StartFromTemplateAsync(templateId);
-        await using var db = app.CreateDb();
+        await using var db = app.CreateProfileDb();
         var set = await db.SessionSets.FirstAsync();
         set.Reps = -3;
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());

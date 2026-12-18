@@ -45,19 +45,27 @@ public static class UnitOfWorkFactoryExtensions
     /// Cria a unidade de trabalho já em segundo plano: <c>await using var uow = await uowFactory.CreateAsync();</c>.
     /// Retorna um awaitable próprio (e não uma Task) justamente para que o método chamador continue no pool de threads.
     /// </summary>
-    public static UnitOfWorkCreation CreateAsync(this IUnitOfWorkFactory factory) => new(factory);
+    public static UnitOfWorkCreation CreateAsync(this IUnitOfWorkFactory factory) => new(factory, null);
+
+    /// <summary>Como <see cref="CreateAsync(IUnitOfWorkFactory)"/>, para um perfil específico (veja <see cref="IUnitOfWorkFactory.CreateForProfile"/>).</summary>
+    public static UnitOfWorkCreation CreateForProfileAsync(this IUnitOfWorkFactory factory, Guid profileId) => new(factory, profileId);
 }
 
 /// <summary>Awaitable de <see cref="UnitOfWorkFactoryExtensions.CreateAsync"/>.</summary>
 public readonly struct UnitOfWorkCreation : ICriticalNotifyCompletion
 {
     private readonly IUnitOfWorkFactory _factory;
+    private readonly Guid? _profileId;
 
-    internal UnitOfWorkCreation(IUnitOfWorkFactory factory) => _factory = factory;
+    internal UnitOfWorkCreation(IUnitOfWorkFactory factory, Guid? profileId)
+    {
+        _factory = factory;
+        _profileId = profileId;
+    }
 
     public UnitOfWorkCreation GetAwaiter() => this;
     public bool IsCompleted => Background.IsOnBackgroundThread;
-    public IUnitOfWork GetResult() => _factory.Create();
+    public IUnitOfWork GetResult() => _profileId is { } id ? _factory.CreateForProfile(id) : _factory.Create();
     public void OnCompleted(Action continuation) => Background.Queue(continuation);
     public void UnsafeOnCompleted(Action continuation) => Background.UnsafeQueue(continuation);
 }

@@ -17,12 +17,20 @@ public sealed partial class DashboardViewModel(
     DashboardService dashboard,
     SessionService sessions,
     SampleDataService samples,
-    WorkoutLauncher launcher) : BaseViewModel(services)
+    WorkoutLauncher launcher,
+    ProfileSession profileSession,
+    ProfileFlow profileFlow) : BaseViewModel(services)
 {
     private static bool _recoveryPrompted;
     private Guid? _activeSessionId;
     private Guid? _activeProgramId;
     private Guid? _lastSessionId;
+
+    /// <summary>Avatar do perfil ativo (toque: lista de perfis).</summary>
+    [ObservableProperty] public partial ProfileBadge? Profile { get; set; }
+
+    /// <summary>Aviso único, para quem atualizou o app: os dados viraram o "Perfil principal".</summary>
+    [ObservableProperty] public partial bool ShowProfilesIntro { get; set; }
 
     [ObservableProperty] public partial bool HasPrograms { get; set; }
     /// <summary>Boas-vindas só depois de carregar (evita piscar o cartão antes dos dados chegarem).</summary>
@@ -60,6 +68,9 @@ public sealed partial class DashboardViewModel(
     protected override async Task LoadAsync()
     {
         var data = await dashboard.GetAsync();
+        var device = await Services.Settings.GetDeviceAsync();
+        Profile = profileSession.Active is { } profile ? ProfileBadge.From(profile) : null;
+        ShowProfilesIntro = device.ShowProfilesIntro;
         var unit = Unit;
         FirstDayOfWeek = Services.Settings.Current.FirstDayOfWeek;
         HasPrograms = data.HasAnyProgram;
@@ -199,11 +210,30 @@ public sealed partial class DashboardViewModel(
     private Task LoadSample() => RunAsync(async () =>
     {
         if (!await Dialogs.ConfirmAsync("Carregar dados de exemplo?",
-                "Será criado um programa ABC com 8 semanas de treinos fictícios para demonstração. Você pode removê-los a qualquer momento em Configurações › Dados de exemplo.",
+                $"Será criado o “{SampleDataService.SampleProfileName}”, separado do seu, com um programa ABC e 8 semanas de treinos fictícios para demonstração. Seus dados não mudam. Você pode removê-lo a qualquer momento em Configurações › Dados de exemplo.",
                 "Carregar"))
             return;
-        await samples.LoadAsync();
-        await Dialogs.ToastAsync("Dados de exemplo carregados");
-        await LoadAsync();
+        var sampleProfileId = await samples.LoadAsync();
+        await profileFlow.OfferSampleProfileAsync(sampleProfileId);
     });
+
+    [RelayCommand]
+    private Task OpenProfiles() => Navigation.GoToAsync(nameof(ProfilesPage));
+
+    [RelayCommand]
+    private Task CompleteProfile() => RunAsync(async () =>
+    {
+        await DismissIntroAsync();
+        if (profileSession.ProfileId is { } id)
+            await Navigation.GoToAsync(nameof(ProfileEditPage), Params(("id", id)));
+    });
+
+    [RelayCommand]
+    private Task DismissProfilesIntro() => RunAsync(DismissIntroAsync, showBusy: false);
+
+    private async Task DismissIntroAsync()
+    {
+        ShowProfilesIntro = false;
+        await Services.Settings.UpdateDeviceAsync(d => d.ShowProfilesIntro = false);
+    }
 }

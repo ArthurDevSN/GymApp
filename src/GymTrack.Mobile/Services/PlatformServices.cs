@@ -34,14 +34,16 @@ public sealed class ShareService
 /// <summary>Seleciona uma foto da galeria (seletor do sistema, sem permissão de armazenamento), já redimensionada.</summary>
 public sealed class ImagePickerService
 {
-    public async Task<(Stream Content, string Extension)?> PickAsync()
+    /// <param name="title">Título do seletor (imagem do exercício, foto do perfil...).</param>
+    /// <param name="maxSize">Maior lado da imagem, em pixels.</param>
+    public async Task<(Stream Content, string Extension)?> PickAsync(string title = "Escolha a imagem do exercício", int maxSize = 1600)
     {
         var results = await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions
         {
-            Title = "Escolha a imagem do exercício",
+            Title = title,
             SelectionLimit = 1,
-            MaximumWidth = 1600,
-            MaximumHeight = 1600,
+            MaximumWidth = maxSize,
+            MaximumHeight = maxSize,
             CompressionQuality = 88,
             RotateImage = true
         });

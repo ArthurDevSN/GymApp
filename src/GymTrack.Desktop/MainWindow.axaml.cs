@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using GymTrack.Desktop.Services;
@@ -25,8 +26,12 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         RestoreBounds();
-        Opened += async (_, _) => await viewModel.Navigation.StartAsync();
+        // A tela inicial abre o banco e, em seguida, o perfil (criar, escolher ou desbloquear).
+        Opened += async (_, _) => await viewModel.OpenAsync();
         Closing += OnClosing;
+        // Menu do perfil no alto do menu lateral: lista os outros perfis ao abrir e fecha ao escolher uma opção.
+        if (ProfileButton.Flyout is PopupFlyoutBase profileMenu) profileMenu.Opening += async (_, _) => await viewModel.LoadProfileMenuAsync();
+        ProfileMenu.AddHandler(Button.ClickEvent, (_, _) => ProfileButton.Flyout?.Hide(), handledEventsToo: true);
         // Séries digitadas há menos de 1 s são gravadas na hora quando a janela perde o foco.
         Deactivated += (_, _) => viewModel.Navigation.Current?.ViewModel.OnAppDeactivated();
         AddHandler(KeyDownEvent, OnKeyDownTunnel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -60,7 +65,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Atalhos: Esc fecha diálogos ou volta, Alt+← volta, Ctrl+1…5 trocam de seção, Ctrl+, abre as configurações,
-    /// Ctrl+S salva e Ctrl+F vai para a busca (⌘ no lugar de Ctrl no macOS).
+    /// Ctrl+S salva e Ctrl+F vai para a busca (⌘ no lugar de Ctrl no macOS). Na tela de abertura (sem perfil ativo)
+    /// não há seções: valem só Esc, Alt+← e Ctrl+S.
     /// </summary>
     private async void OnKeyDownTunnel(object? sender, KeyEventArgs e)
     {
@@ -68,7 +74,7 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            if (!dialogs.TryCancelCurrent()) await _viewModel.Navigation.RequestBackAsync();
+            if (!dialogs.TryCancelCurrent()) await RequestBackAsync();
             return;
         }
         if (dialogs.Current is not null) return;
@@ -76,18 +82,20 @@ public partial class MainWindow : Window
         if (e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt)
         {
             e.Handled = true;
-            await _viewModel.Navigation.RequestBackAsync();
+            await RequestBackAsync();
             return;
         }
         var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
         if (e.KeyModifiers != command) return;
-        if (e.Key == Key.S && _viewModel.Navigation.Current?.ViewModel is ISaveable saveable)
+        var current = _viewModel.Flow.Gate ?? _viewModel.Navigation.Current;
+        if (e.Key == Key.S && current?.ViewModel is ISaveable saveable)
         {
             e.Handled = true;
             if (saveable.SaveCommand.CanExecute(null)) await saveable.SaveCommand.ExecuteAsync(null);
             return;
         }
-        if (e.Key == Key.F && _viewModel.Navigation.Current?.View is { } view)
+        if (_viewModel.HasGate) return;
+        if (e.Key == Key.F && current?.View is { } view)
         {
             var search = view.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Classes.Contains("search") && t.IsEffectivelyVisible);
             if (search is not null)
@@ -122,9 +130,17 @@ public partial class MainWindow : Window
         if (e.GetCurrentPoint(this).Properties.IsXButton1Pressed)
         {
             e.Handled = true;
-            await _viewModel.Navigation.RequestBackAsync();
+            await RequestBackAsync();
         }
     }
+
+    /// <summary>
+    /// Voltar pelo teclado ou mouse. Na tela de abertura, só onde há para onde voltar (novo perfil aberto a partir da
+    /// lista de perfis); nas demais, como o botão voltar do cabeçalho.
+    /// </summary>
+    private Task RequestBackAsync() => _viewModel.Flow.Gate is { } gate
+        ? gate.ViewModel.InterceptsBack ? gate.ViewModel.RequestBackAsync() : Task.CompletedTask
+        : _viewModel.Navigation.RequestBackAsync();
 
     private void RestoreBounds()
     {

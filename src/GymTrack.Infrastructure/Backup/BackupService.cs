@@ -22,15 +22,31 @@ internal sealed class BackupManifest
     public string Format { get; set; } = "";
     public int FormatVersion { get; set; }
     public string AppVersion { get; set; } = "";
+
+    /// <summary>Última migração do banco que gerou o backup.</summary>
     public string SchemaVersion { get; set; } = "";
+
     public DateTime CreatedAtUtc { get; set; }
     public string DataSha256 { get; set; } = "";
     public Dictionary<string, int> Counts { get; set; } = [];
+
+    /// <summary>Perfis do backup (formato 2 em diante), para a tela de restauração.</summary>
+    public List<BackupProfileInfo> Profiles { get; set; } = [];
+}
+
+internal sealed class BackupProfileInfo
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsSample { get; set; }
 }
 
 /// <summary>Conteúdo do backup: uma lista por tabela (entidades sem propriedades de navegação).</summary>
 internal sealed class BackupData
 {
+    public List<Profile> Profiles { get; set; } = [];
+    public List<ProfileSettings> ProfileSettings { get; set; } = [];
+    public List<ProfileExerciseState> ProfileExerciseStates { get; set; } = [];
     public List<Exercise> Exercises { get; set; } = [];
     public List<ExerciseSecondaryMuscle> ExerciseSecondaryMuscles { get; set; } = [];
     public List<ExerciseMedia> ExerciseMedia { get; set; } = [];
@@ -42,18 +58,56 @@ internal sealed class BackupData
     public List<WorkoutSessionExercise> SessionExercises { get; set; } = [];
     public List<WorkoutSessionSet> SessionSets { get; set; } = [];
     public List<PersonalRecord> PersonalRecords { get; set; } = [];
-    public UserSettings? Settings { get; set; }
+
+    /// <summary>Estado do aparelho (no formato 1, a linha única de configurações com as preferências).</summary>
+    public DeviceSettings? Settings { get; set; }
+}
+
+/// <summary>Campos do formato 1 que viraram camada pessoal: lidos do mesmo data.json para a conversão.</summary>
+internal sealed class LegacyBackupData
+{
+    public List<LegacyExercise> Exercises { get; set; } = [];
+    public LegacySettings? Settings { get; set; }
+}
+
+internal sealed class LegacyExercise
+{
+    public Guid Id { get; set; }
+    public bool IsFavorite { get; set; }
+    public string? Notes { get; set; }
+    public int? DefaultRestSeconds { get; set; }
+    public bool IsArchived { get; set; }
+}
+
+/// <summary>Preferências pessoais da linha única de configurações do formato 1 (padrões iguais aos de então).</summary>
+internal sealed class LegacySettings
+{
+    public ThemePreference Theme { get; set; } = ThemePreference.Dark;
+    public WeightUnit WeightUnit { get; set; } = WeightUnit.Kg;
+    public int DefaultRestSeconds { get; set; } = 90;
+    public bool AutoStartRestTimer { get; set; } = true;
+    public bool SoundEnabled { get; set; } = true;
+    public bool VibrationEnabled { get; set; } = true;
+    public bool NotificationsEnabled { get; set; } = true;
+    public bool HapticsEnabled { get; set; } = true;
+    public bool KeepScreenOn { get; set; } = true;
+    public bool ShowRpe { get; set; }
+    public bool ShowRir { get; set; }
+    public decimal WeightIncrementKg { get; set; } = 2.5m;
+    public DayOfWeek FirstDayOfWeek { get; set; } = DayOfWeek.Monday;
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(BackupData))]
 [JsonSerializable(typeof(BackupManifest))]
+[JsonSerializable(typeof(LegacyBackupData))]
 internal sealed partial class BackupJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// Backup completo em .zip: manifest.json (formato, versão, integridade), data.json (todas as tabelas)
-/// e media/ (imagens importadas pelo usuário). A restauração valida tudo antes de tocar no banco e
-/// substitui os dados em uma única transação.
+/// Backup completo em .zip, com todos os perfis (formato 2): manifest.json (formato, versão, integridade e perfis),
+/// data.json (todas as tabelas) e media/ (imagens importadas e fotos de perfil). A restauração valida tudo antes
+/// de tocar no banco e substitui os dados de todos os perfis em uma única transação. Backups do formato 1
+/// (antes dos perfis) são convertidos com as mesmas regras da migração AddProfiles: tudo vai para o Perfil principal.
 /// </summary>
 public sealed class BackupService(
     IDbContextFactory<GymTrackDbContext> factory,
@@ -65,7 +119,10 @@ public sealed class BackupService(
     SettingsService settings) : IBackupService
 {
     public const string FormatName = "GymTrack.Backup";
-    public const int CurrentFormatVersion = 1;
+    public const int CurrentFormatVersion = 2;
+
+    /// <summary>Nome do perfil que recebe os dados de antes dos perfis (igual ao da migração AddProfiles).</summary>
+    public const string MainProfileName = "Perfil principal";
     private const string ManifestEntry = "manifest.json";
     private const string DataEntry = "data.json";
     private const string MediaPrefix = "media/";
@@ -84,19 +141,23 @@ public sealed class BackupService(
         Directory.CreateDirectory(outputDirectory);
         await using var db = await factory.CreateDbContextAsync(ct);
 
+        // Exceção explícita ao filtro de perfil: o backup leva todos os perfis (D10).
         var data = new BackupData
         {
-            Exercises = await db.Exercises.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            Profiles = await db.Profiles.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            ProfileSettings = await db.ProfileSettings.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            ProfileExerciseStates = await db.ProfileExerciseStates.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            Exercises = await db.Exercises.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             ExerciseSecondaryMuscles = await db.ExerciseSecondaryMuscles.AsNoTracking().OrderBy(x => x.ExerciseId).ThenBy(x => x.MuscleGroupId).ToListAsync(ct),
-            ExerciseMedia = await db.ExerciseMedia.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
-            Programs = await db.Programs.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
-            Templates = await db.Templates.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
-            TemplateVersions = await db.TemplateVersions.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
-            TemplateExercises = await db.TemplateExercises.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
-            Sessions = await db.Sessions.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
-            SessionExercises = await db.SessionExercises.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
-            SessionSets = await db.SessionSets.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
-            PersonalRecords = await db.PersonalRecords.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            ExerciseMedia = await db.ExerciseMedia.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            Programs = await db.Programs.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            Templates = await db.Templates.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            TemplateVersions = await db.TemplateVersions.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            TemplateExercises = await db.TemplateExercises.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            Sessions = await db.Sessions.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            SessionExercises = await db.SessionExercises.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            SessionSets = await db.SessionSets.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            PersonalRecords = await db.PersonalRecords.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             Settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct)
         };
 
@@ -110,7 +171,8 @@ public sealed class BackupService(
             SchemaVersion = (await db.Database.GetAppliedMigrationsAsync(ct)).LastOrDefault() ?? "",
             CreatedAtUtc = clock.UtcNow,
             DataSha256 = Convert.ToHexString(SHA256.HashData(json)),
-            Counts = Counts(data, mediaFiles.Count)
+            Counts = Counts(data, mediaFiles.Count),
+            Profiles = data.Profiles.Select(p => new BackupProfileInfo { Id = p.Id, Name = p.Name, IsSample = p.IsSample }).ToList()
         };
 
         var path = UniquePath(outputDirectory, $"gymtrack-backup-{clock.LocalNow:yyyyMMdd-HHmmss}");
@@ -146,7 +208,8 @@ public sealed class BackupService(
         await Background.Switch();
         var (manifest, data, mediaEntries) = await ReadAndValidateAsync(filePath, ct);
         return new BackupInfo(manifest.FormatVersion, manifest.AppVersion, manifest.SchemaVersion, manifest.CreatedAtUtc,
-            data.Programs.Count, data.Templates.Count, data.Sessions.Count, data.SessionSets.Count, data.Exercises.Count, mediaEntries.Count);
+            data.Programs.Count, data.Templates.Count, data.Sessions.Count, data.SessionSets.Count, data.Exercises.Count, mediaEntries.Count,
+            data.Profiles.OrderBy(p => p.IsSample).ThenBy(p => p.CreatedAt).Select(p => p.Name).ToList());
     }
 
     public async Task RestoreAsync(string filePath, CancellationToken ct = default)
@@ -167,23 +230,28 @@ public sealed class BackupService(
         {
             ExtractMedia(filePath, mediaEntries, staging);
 
-            // 4) Substitui os dados em uma única transação: qualquer falha desfaz tudo.
-            await using (var db = await factory.CreateDbContextAsync(ct))
+            // 4) Substitui os dados de todos os perfis em uma única transação: qualquer falha desfaz tudo.
+            await using (var db = (await factory.CreateDbContextAsync(ct)).ForAllProfiles())
             {
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
-                await db.PersonalRecords.ExecuteDeleteAsync(ct);
-                await db.SessionSets.ExecuteDeleteAsync(ct);
-                await db.SessionExercises.ExecuteDeleteAsync(ct);
-                await db.Sessions.ExecuteDeleteAsync(ct);
-                await db.TemplateExercises.ExecuteDeleteAsync(ct);
-                await db.TemplateVersions.ExecuteDeleteAsync(ct);
-                await db.Templates.ExecuteDeleteAsync(ct);
-                await db.Programs.ExecuteDeleteAsync(ct);
-                await db.ExerciseMedia.ExecuteDeleteAsync(ct);
+                await db.PersonalRecords.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.SessionSets.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.SessionExercises.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.Sessions.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.TemplateExercises.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.TemplateVersions.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.Templates.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.Programs.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.ProfileExerciseStates.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.ProfileSettings.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.ExerciseMedia.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.ExerciseSecondaryMuscles.ExecuteDeleteAsync(ct);
-                await db.Exercises.ExecuteDeleteAsync(ct);
+                await db.Exercises.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.Profiles.ExecuteDeleteAsync(ct);
                 await db.Settings.ExecuteDeleteAsync(ct);
 
+                db.Profiles.AddRange(data.Profiles);
+                db.ProfileSettings.AddRange(data.ProfileSettings);
                 db.Exercises.AddRange(data.Exercises);
                 db.ExerciseSecondaryMuscles.AddRange(data.ExerciseSecondaryMuscles);
                 db.ExerciseMedia.AddRange(data.ExerciseMedia);
@@ -195,6 +263,7 @@ public sealed class BackupService(
                 db.SessionExercises.AddRange(data.SessionExercises);
                 db.SessionSets.AddRange(data.SessionSets);
                 db.PersonalRecords.AddRange(data.PersonalRecords);
+                db.ProfileExerciseStates.AddRange(data.ProfileExerciseStates);
                 if (data.Settings is not null) db.Settings.Add(data.Settings);
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
@@ -211,7 +280,7 @@ public sealed class BackupService(
         // 6) Atualiza a biblioteca (backups antigos) e recalcula dados derivados.
         await using (var db = await factory.CreateDbContextAsync(ct))
             await seeder.SeedAsync(db, ct);
-        await personalRecords.RebuildAllAsync(ct);
+        await personalRecords.RebuildAllProfilesAsync(ct);
         settings.Invalidate();
     }
 
@@ -245,6 +314,12 @@ public sealed class BackupService(
 
             var data = (BackupData?)JsonSerializer.Deserialize(bytes, JsonOptions.GetTypeInfo(typeof(BackupData)))
                        ?? throw new BackupValidationException("Os dados do backup são inválidos.");
+            if (manifest.FormatVersion == 1)
+            {
+                var legacy = (LegacyBackupData?)JsonSerializer.Deserialize(bytes, JsonOptions.GetTypeInfo(typeof(LegacyBackupData)))
+                             ?? throw new BackupValidationException("Os dados do backup são inválidos.");
+                ConvertFormat1(data, legacy, manifest.CreatedAtUtc);
+            }
             ValidateIntegrity(data);
 
             var mediaEntries = zip.Entries
@@ -261,6 +336,90 @@ public sealed class BackupService(
         {
             throw new BackupValidationException("Não foi possível ler o arquivo de backup. Verifique se o arquivo está completo e é um backup do GymTrack.", ex);
         }
+    }
+
+    /// <summary>
+    /// Formato 1 (antes dos perfis) → formato 2, com as mesmas regras da migração AddProfiles: um Perfil principal
+    /// recebe tudo; preferências e camada pessoal do catálogo saem das colunas antigas; personalizados e imagens
+    /// importadas ganham dono; a imagem importada escolhida vira a preferida do perfil e a da biblioteca volta a
+    /// ser a imagem padrão do exercício.
+    /// </summary>
+    internal static void ConvertFormat1(BackupData data, LegacyBackupData legacy, DateTime createdAtUtc)
+    {
+        var main = new Profile { Name = MainProfileName, CreatedAt = createdAtUtc, UpdatedAt = createdAtUtc };
+        var id = main.Id;
+        data.Profiles = [main];
+        foreach (var x in data.Programs) x.ProfileId = id;
+        foreach (var x in data.Templates) x.ProfileId = id;
+        foreach (var x in data.TemplateVersions) x.ProfileId = id;
+        foreach (var x in data.TemplateExercises) x.ProfileId = id;
+        foreach (var x in data.Sessions) x.ProfileId = id;
+        foreach (var x in data.SessionExercises) x.ProfileId = id;
+        foreach (var x in data.SessionSets) x.ProfileId = id;
+        foreach (var x in data.PersonalRecords) x.ProfileId = id;
+
+        var custom = data.Exercises.Where(e => e.IsCustom).Select(e => e.Id).ToHashSet();
+        foreach (var e in data.Exercises.Where(e => e.IsCustom)) e.OwnerProfileId = id;
+        foreach (var m in data.ExerciseMedia.Where(m => m.Source == MediaSource.UserImported || custom.Contains(m.ExerciseId)))
+            m.OwnerProfileId = id;
+
+        var old = legacy.Settings ?? new LegacySettings();
+        data.ProfileSettings =
+        [
+            new ProfileSettings
+            {
+                ProfileId = id,
+                Theme = old.Theme,
+                WeightUnit = old.WeightUnit,
+                DefaultRestSeconds = old.DefaultRestSeconds,
+                AutoStartRestTimer = old.AutoStartRestTimer,
+                SoundEnabled = old.SoundEnabled,
+                VibrationEnabled = old.VibrationEnabled,
+                NotificationsEnabled = old.NotificationsEnabled,
+                HapticsEnabled = old.HapticsEnabled,
+                KeepScreenOn = old.KeepScreenOn,
+                ShowRpe = old.ShowRpe,
+                ShowRir = old.ShowRir,
+                WeightIncrementKg = old.WeightIncrementKg,
+                FirstDayOfWeek = old.FirstDayOfWeek,
+                UpdatedAt = data.Settings?.UpdatedAt ?? createdAtUtc
+            }
+        ];
+
+        var exercises = data.Exercises.ToDictionary(e => e.Id);
+        var media = data.ExerciseMedia.ToLookup(m => m.ExerciseId);
+        data.ProfileExerciseStates = [];
+        foreach (var e in legacy.Exercises.Where(e => exercises.ContainsKey(e.Id)))
+        {
+            var imported = media[e.Id].Where(m => m.IsPrimary && m.Source == MediaSource.UserImported)
+                .OrderByDescending(m => m.CreatedAt).FirstOrDefault();
+            if (!e.IsFavorite && e.Notes is null && e.DefaultRestSeconds is null && !e.IsArchived && imported is null) continue;
+            data.ProfileExerciseStates.Add(new ProfileExerciseState
+            {
+                ProfileId = id,
+                ExerciseId = e.Id,
+                IsFavorite = e.IsFavorite,
+                Notes = e.Notes,
+                DefaultRestSeconds = e.DefaultRestSeconds,
+                IsArchived = e.IsArchived,
+                PreferredMediaId = imported?.Id,
+                UpdatedAt = exercises[e.Id].UpdatedAt
+            });
+        }
+
+        foreach (var m in data.ExerciseMedia.Where(m => m.IsPrimary && m.Source == MediaSource.UserImported))
+            m.IsPrimary = false;
+        foreach (var group in media.Where(g => !g.Any(m => m.IsPrimary)))
+        {
+            var fallback = group.Where(m => m.Source != MediaSource.UserImported)
+                .OrderBy(m => m.Source == MediaSource.Bundled ? 0 : 1).ThenByDescending(m => m.CreatedAt).FirstOrDefault();
+            if (fallback is not null) fallback.IsPrimary = true;
+        }
+
+        data.Settings ??= new DeviceSettings { UpdatedAt = createdAtUtc };
+        data.Settings.ActiveProfileId = id;
+        data.Settings.AskProfileOnStart = false;
+        data.Settings.ShowProfilesIntro = true;
     }
 
     /// <summary>Garante que todas as referências do backup são consistentes antes da restauração.</summary>
@@ -281,6 +440,9 @@ public sealed class BackupService(
         }
 
         var groups = MuscleGroup.Defaults.Select(g => g.Id).ToHashSet();
+        var profiles = Ids(d.Profiles, x => x.Id, "perfis");
+        Require(profiles.Count > 0, "nenhum perfil");
+        Require(d.Profiles.All(p => !string.IsNullOrWhiteSpace(p.Name)), "perfil sem nome");
         var exercises = Ids(d.Exercises, x => x.Id, "exercícios");
         var programs = Ids(d.Programs, x => x.Id, "programas");
         var templates = Ids(d.Templates, x => x.Id, "fichas");
@@ -292,10 +454,12 @@ public sealed class BackupService(
         Ids(d.ExerciseMedia, x => x.Id, "mídias");
         Ids(d.PersonalRecords, x => x.Id, "recordes");
 
+        Ids(d.ProfileSettings, x => x.Id, "configurações dos perfis");
+        Ids(d.ProfileExerciseStates, x => x.Id, "dados pessoais dos exercícios");
         Require(d.Exercises.All(e => !string.IsNullOrWhiteSpace(e.Name) && groups.Contains(e.PrimaryMuscleGroupId)), "exercício sem nome ou grupo muscular");
         Require(d.ExerciseSecondaryMuscles.All(s => exercises.Contains(s.ExerciseId) && groups.Contains(s.MuscleGroupId)), "grupo muscular secundário inconsistente");
         Require(d.ExerciseMedia.All(m => exercises.Contains(m.ExerciseId) && !string.IsNullOrWhiteSpace(m.Path)), "mídia sem exercício");
-        Require(d.Programs.Count(p => p.Status == ProgramStatus.Active) <= 1, "mais de um programa ativo");
+        Require(d.Programs.Where(p => p.Status == ProgramStatus.Active).GroupBy(p => p.ProfileId).All(g => g.Count() <= 1), "mais de um programa ativo no mesmo perfil");
         Require(d.Templates.All(t => programs.Contains(t.ProgramId)), "ficha sem programa");
         Require(d.TemplateVersions.All(v => templates.Contains(v.TemplateId)), "versão sem ficha");
         Require(d.TemplateExercises.All(e => versions.Contains(e.TemplateVersionId) && exercises.Contains(e.ExerciseId)), "exercício de ficha inconsistente");
@@ -305,6 +469,40 @@ public sealed class BackupService(
         Require(d.SessionExercises.All(e => sessions.Contains(e.SessionId) && exercises.Contains(e.ExerciseId)), "exercício de sessão inconsistente");
         Require(d.SessionSets.All(s => sessionExercises.Contains(s.SessionExerciseId)), "série sem exercício");
         Require(d.PersonalRecords.All(p => exercises.Contains(p.ExerciseId) && sessions.Contains(p.SessionId)), "recorde inconsistente");
+
+        // Perfis: cada linha pessoal tem um dono existente, e os filhos ficam no perfil do pai.
+        static bool Owned<T>(IEnumerable<T> rows, HashSet<Guid> profiles) where T : IProfileOwned => rows.All(r => profiles.Contains(r.ProfileId));
+        Require(Owned(d.Programs, profiles) && Owned(d.Templates, profiles) && Owned(d.TemplateVersions, profiles)
+                && Owned(d.TemplateExercises, profiles) && Owned(d.Sessions, profiles) && Owned(d.SessionExercises, profiles)
+                && Owned(d.SessionSets, profiles) && Owned(d.PersonalRecords, profiles)
+                && Owned(d.ProfileSettings, profiles) && Owned(d.ProfileExerciseStates, profiles), "registro sem perfil");
+        Require(d.Exercises.All(e => e.OwnerProfileId is null || profiles.Contains(e.OwnerProfileId.Value))
+                && d.ExerciseMedia.All(m => m.OwnerProfileId is null || profiles.Contains(m.OwnerProfileId.Value)), "exercício ou mídia de perfil inexistente");
+        Require(d.ProfileSettings.GroupBy(s => s.ProfileId).All(g => g.Count() == 1), "configurações duplicadas de um perfil");
+        Require(d.ProfileExerciseStates.All(s => exercises.Contains(s.ExerciseId))
+                && d.ProfileExerciseStates.GroupBy(s => (s.ProfileId, s.ExerciseId)).All(g => g.Count() == 1), "dados pessoais de exercício inconsistentes");
+
+        var programProfile = d.Programs.ToDictionary(x => x.Id, x => x.ProfileId);
+        var templateProfile = d.Templates.ToDictionary(x => x.Id, x => x.ProfileId);
+        var versionProfile = d.TemplateVersions.ToDictionary(x => x.Id, x => x.ProfileId);
+        var sessionProfile = d.Sessions.ToDictionary(x => x.Id, x => x.ProfileId);
+        var sessionExerciseProfile = d.SessionExercises.ToDictionary(x => x.Id, x => x.ProfileId);
+        var mediaById = d.ExerciseMedia.ToDictionary(x => x.Id);
+        var exerciseOwner = d.Exercises.ToDictionary(x => x.Id, x => x.OwnerProfileId);
+        bool Visible(Guid exerciseId, Guid profileId) => exerciseOwner[exerciseId] is not { } owner || owner == profileId;
+        Require(d.Templates.All(t => programProfile[t.ProgramId] == t.ProfileId)
+                && d.TemplateVersions.All(v => templateProfile[v.TemplateId] == v.ProfileId)
+                && d.TemplateExercises.All(e => versionProfile[e.TemplateVersionId] == e.ProfileId && Visible(e.ExerciseId, e.ProfileId))
+                && d.Sessions.All(s => (s.ProgramId is null || programProfile[s.ProgramId.Value] == s.ProfileId)
+                                       && (s.TemplateId is null || templateProfile[s.TemplateId.Value] == s.ProfileId)
+                                       && (s.TemplateVersionId is null || versionProfile[s.TemplateVersionId.Value] == s.ProfileId))
+                && d.SessionExercises.All(e => sessionProfile[e.SessionId] == e.ProfileId && Visible(e.ExerciseId, e.ProfileId))
+                && d.SessionSets.All(s => sessionExerciseProfile[s.SessionExerciseId] == s.ProfileId)
+                && d.PersonalRecords.All(r => sessionProfile[r.SessionId] == r.ProfileId && Visible(r.ExerciseId, r.ProfileId))
+                && d.ProfileExerciseStates.All(s => Visible(s.ExerciseId, s.ProfileId)
+                                                    && (s.PreferredMediaId is not { } m || (mediaById.TryGetValue(m, out var pm)
+                                                        && pm.ExerciseId == s.ExerciseId && (pm.OwnerProfileId is null || pm.OwnerProfileId == s.ProfileId)))),
+            "dados misturados entre perfis");
     }
 
     private void ExtractMedia(string filePath, IReadOnlyList<string> entries, string staging)

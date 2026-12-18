@@ -2,28 +2,30 @@ using System.Text;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GymTrack.Application.Abstractions;
 using GymTrack.Application.Services;
 using GymTrack.Application.Text;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using GymTrack.Desktop.Helpers;
 using GymTrack.Desktop.Services;
+using GymTrack.Desktop.Views;
 
 namespace GymTrack.Desktop.ViewModels;
 
 /// <summary>
-/// Configurações da versão para computador. As preferências ficam no mesmo banco do app (e viajam no backup);
-/// opções exclusivas do celular (vibração, tela ligada) não aparecem aqui, mas são preservadas.
+/// Configurações da versão para computador. Tema, unidades, cronômetro e feedback são do perfil em uso e ficam no
+/// mesmo banco do app (e viajam no backup); backup e dados de exemplo valem para o computador (o backup leva todos
+/// os perfis). Opções exclusivas do celular (vibração, tela ligada) não aparecem aqui, mas são preservadas.
 /// </summary>
 public sealed partial class SettingsViewModel(
     AppServices services,
     SettingsService settings,
-    IBackupService backup,
     CsvExportService csv,
     SampleDataService samples,
     FileDialogService files,
-    RestTimerService timer) : BaseViewModel(services)
+    BackupFlow backups,
+    ProfileSession profileSession,
+    ProfileFlow profileFlow) : BaseViewModel(services)
 {
     private static readonly ThemePreference[] Themes = [ThemePreference.Dark, ThemePreference.Light, ThemePreference.System];
     private static readonly int[] RestOptions = [30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
@@ -35,6 +37,9 @@ public sealed partial class SettingsViewModel(
     public IReadOnlyList<string> RestNames { get; } = RestOptions.Select(s => Labels.Duration(s)).ToList();
     public IReadOnlyList<string> IncrementNames { get; } = IncrementOptions.Select(i => $"{Labels.Number(i)} kg").ToList();
     public IReadOnlyList<string> FirstDayNames { get; } = ["Segunda-feira", "Domingo"];
+
+    /// <summary>Perfil em uso (clique: lista de perfis).</summary>
+    [ObservableProperty] public partial ProfileBadge? Profile { get; set; }
 
     [ObservableProperty] public partial int ThemeIndex { get; set; }
     [ObservableProperty] public partial int UnitIndex { get; set; }
@@ -60,6 +65,8 @@ public sealed partial class SettingsViewModel(
         {
             settings.Invalidate();
             var s = await settings.GetAsync();
+            var device = await settings.GetDeviceAsync();
+            Profile = profileSession.Active is { } profile ? ProfileBadge.From(profile) : null;
             ThemeIndex = Math.Max(0, Array.IndexOf(Themes, s.Theme));
             UnitIndex = s.WeightUnit == WeightUnit.Lb ? 1 : 0;
             RestIndex = NearestIndex(RestOptions, s.DefaultRestSeconds);
@@ -70,7 +77,7 @@ public sealed partial class SettingsViewModel(
             NotificationsEnabled = s.NotificationsEnabled;
             ShowRpe = s.ShowRpe;
             ShowRir = s.ShowRir;
-            LastBackupText = s.LastBackupAt is { } last
+            LastBackupText = device.LastBackupAt is { } last
                 ? $"Último backup: {Labels.Date(DateOnly.FromDateTime(last.ToLocalTime()))} às {Labels.Time(last)}"
                 : "Nenhum backup realizado ainda. Recomendamos exportar periodicamente.";
             HasSampleData = await samples.HasSampleDataAsync();
@@ -85,7 +92,7 @@ public sealed partial class SettingsViewModel(
     private static int NearestIndex(int[] options, int value) =>
         Array.IndexOf(options, options.OrderBy(o => Math.Abs(o - value)).First());
 
-    private void Update(Action<UserSettings> change)
+    private void Update(Action<ProfileSettings> change)
     {
         if (_loading) return;
         _ = RunAsync(() => settings.UpdateAsync(change), showBusy: false);
@@ -113,16 +120,12 @@ public sealed partial class SettingsViewModel(
     private void TestSound() => AlertSound.Play();
 
     [RelayCommand]
+    private Task OpenProfiles() => Navigation.GoToAsync(nameof(ProfilesPage));
+
+    [RelayCommand]
     private Task ExportBackup() => RunAsync(async () =>
     {
-        var saved = await files.SaveGeneratedAsync($"gymtrack-backup-{DateTime.Now:yyyyMMdd-HHmmss}.zip",
-            "Salvar backup do GymTrack", "Backup do GymTrack", ".zip",
-            folder => backup.CreateBackupAsync(folder));
-        if (saved is null) return;
-        await LoadAsync();
-        await Dialogs.AlertAsync("Backup salvo",
-            $"Arquivo salvo em:\n{saved}\n\nGuarde uma cópia fora deste computador (pen drive, nuvem...) para maior segurança. " +
-            "O mesmo arquivo pode ser restaurado no GymTrack do celular.");
+        if (await backups.ExportAsync()) await LoadAsync();
     });
 
     [RelayCommand]
@@ -140,37 +143,13 @@ public sealed partial class SettingsViewModel(
         if (saved is not null) await Dialogs.ToastAsync("Histórico exportado em CSV", longDuration: true);
     });
 
+    /// <summary>A restauração troca todos os perfis: a abertura do app recomeça (perfil, PIN, tema e cronômetro).</summary>
     [RelayCommand]
     private Task RestoreBackup() => RunAsync(async () =>
     {
-        var local = await files.OpenCopyAsync("Selecione o backup do GymTrack (.zip)", "Backup do GymTrack", ".zip");
-        if (local is null) return;
-        try
-        {
-            var info = await backup.InspectAsync(local);
-            var created = info.CreatedAtUtc.ToLocalTime();
-            var message =
-                $"Backup de {created:dd/MM/yyyy HH:mm} (app {info.AppVersion}).\n\n" +
-                $"• {info.Programs} programa(s) e {info.Templates} ficha(s)\n" +
-                $"• {info.Sessions} treino(s) e {info.Sets} série(s)\n" +
-                $"• {info.Exercises} exercício(s) e {info.MediaFiles} imagem(ns)\n\n" +
-                "TODOS os dados atuais serão substituídos. Antes disso, um backup de segurança automático dos dados atuais será criado neste computador.";
-            if (!await Dialogs.ConfirmAsync("Restaurar backup?", message, "Substituir dados", "Cancelar")) return;
-
-            timer.Cancel();
-            await backup.RestoreAsync(local);
-            MediaImage.ClearCache();
-            settings.Invalidate();
-            var restored = await settings.GetAsync();
-            ThemeHelper.Apply(restored.Theme);
-            await Dialogs.AlertAsync("Backup restaurado", "Seus dados foram restaurados com sucesso.");
-            await Navigation.ResetAsync();
-        }
-        finally
-        {
-            try { File.Delete(local); }
-            catch (IOException) { /* temporário */ }
-        }
+        if (!await backups.RestoreAsync()) return;
+        await Dialogs.AlertAsync("Backup restaurado", "Seus dados foram restaurados com sucesso.");
+        await profileFlow.RestartAsync();
     });
 
     [RelayCommand]
@@ -180,24 +159,33 @@ public sealed partial class SettingsViewModel(
     private Task LoadSample() => RunAsync(async () =>
     {
         if (!await Dialogs.ConfirmAsync("Carregar dados de exemplo?",
-                "Cria um programa ABC de exemplo com 8 semanas de treinos fictícios. Seus dados reais não são alterados.", "Carregar"))
+                $"Cria o “{SampleDataService.SampleProfileName}”, separado do seu, com um programa ABC e 8 semanas de treinos fictícios. Seus dados reais não são alterados.",
+                "Carregar"))
             return;
-        await samples.LoadAsync();
+        var sampleProfileId = await samples.LoadAsync();
         HasSampleData = true;
         ShowLoadSample = false;
-        await Dialogs.ToastAsync("Dados de exemplo carregados");
+        await profileFlow.OfferSampleProfileAsync(sampleProfileId);
     });
 
     [RelayCommand]
     private Task RemoveSample() => RunAsync(async () =>
     {
         if (!await Dialogs.ConfirmAsync("Remover dados de exemplo?",
-                "O programa de exemplo e seus treinos serão apagados. Seus dados reais permanecem intactos.", "Remover"))
+                $"O “{SampleDataService.SampleProfileName}” e os programas e treinos de exemplo serão apagados. Seus dados reais permanecem intactos.",
+                "Remover"))
             return;
+        var before = profileSession.ProfileId;
         await samples.RemoveAsync();
+        await Dialogs.ToastAsync("Dados de exemplo removidos");
+        // Removido o perfil de exemplo em uso: o app entra no perfil usado antes dele (ou pede o PIN).
+        if (profileSession.ProfileId != before)
+        {
+            await profileFlow.ContinueAfterProfileChangeAsync();
+            return;
+        }
         HasSampleData = false;
         ShowLoadSample = true;
-        await Dialogs.ToastAsync("Dados de exemplo removidos");
     });
 
     [RelayCommand]

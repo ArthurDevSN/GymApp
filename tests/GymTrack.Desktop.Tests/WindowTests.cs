@@ -8,9 +8,10 @@ namespace GymTrack.Desktop.Tests;
 /// <summary>Fechar a janela não pode perder dados.</summary>
 public sealed class WindowTests
 {
+    /// <summary>Uma ficha do programa de exemplo (no perfil de exemplo, que fica ativo).</summary>
     private static async Task<Guid> SampleTemplateAsync()
     {
-        if (!await Ui.Get<SampleDataService>().HasSampleDataAsync()) await Ui.Get<SampleDataService>().LoadAsync();
+        await Ui.EnterSampleProfileAsync();
         var program = (await Ui.Get<ProgramService>().ListAsync(null)).First(p => p.IsSample);
         return (await Ui.Get<ProgramService>().GetAsync(program.Id))!.Templates.First(t => !t.IsArchived).Id;
     }
@@ -18,11 +19,8 @@ public sealed class WindowTests
     [AvaloniaFact]
     public async Task Closing_asks_before_discarding_unsaved_template_changes()
     {
-        _ = Ui.Window;
-        var nav = Ui.Navigation;
-        await nav.ResetAsync();
-        await Ui.SettleAsync();
         var templateId = await SampleTemplateAsync();
+        var nav = Ui.Navigation;
 
         await nav.SelectSectionAsync(AppSection.Programs);
         await Ui.SettleAsync();
@@ -51,13 +49,10 @@ public sealed class WindowTests
     [AvaloniaFact]
     public async Task Closing_saves_sets_typed_a_moment_ago()
     {
-        _ = Ui.Window;
+        var templateId = await SampleTemplateAsync();
         var nav = Ui.Navigation;
-        await nav.ResetAsync();
-        await Ui.SettleAsync();
         var sessions = Ui.Get<SessionService>();
         if (await sessions.GetActiveAsync() is { } leftover) await sessions.CancelAsync(leftover.Id);
-        var templateId = await SampleTemplateAsync();
 
         await Ui.Get<WorkoutLauncher>().StartTemplateAsync(templateId);
         await Ui.SettleAsync();

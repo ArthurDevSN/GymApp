@@ -193,6 +193,19 @@ public static class MainThread
     }
 }
 
+/// <summary>Área de transferência da janela principal, com a mesma forma do Clipboard do MAUI.</summary>
+public sealed class Clipboard
+{
+    public static Clipboard Default { get; } = new();
+
+    public async Task SetTextAsync(string? text)
+    {
+        var window = (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (window?.Clipboard is { } clipboard)
+            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text ?? "");
+    }
+}
+
 /// <summary>Tipo de teclado pedido por um campo de diálogo (no computador, define se o campo aceita só números).</summary>
 public sealed class Keyboard
 {

@@ -41,6 +41,26 @@ public sealed class PageEntry(string route, BaseViewModel viewModel, Control vie
     public string Route { get; } = route;
     public BaseViewModel ViewModel { get; } = viewModel;
     public Control View { get; } = view;
+
+    /// <summary>Carrega a tela que acabou de aparecer (erros inesperados vão para o registro de erros).</summary>
+    public async Task AppearAsync()
+    {
+        try
+        {
+            await ViewModel.OnAppearingAsync();
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex);
+        }
+    }
+
+    /// <summary>Libera uma tela que saiu de cena (a transição visível já foi feita).</summary>
+    public void Close()
+    {
+        View.DataContext = null;
+        (ViewModel as IDisposable)?.Dispose();
+    }
 }
 
 /// <summary>Telas conhecidas: rota (nome da página) → ViewModel (resolvido pela injeção de dependência) e View.</summary>
@@ -218,6 +238,9 @@ public sealed partial class NavigationService(IServiceProvider services, PageReg
         return stack;
     }
 
+    /// <summary>Cria uma tela da lista de telas conhecidas (também usada pelas telas de abertura, fora das pilhas).</summary>
+    public PageEntry CreatePage(string route, IDictionary<string, object>? parameters = null) => Create(route, parameters);
+
     private PageEntry Create(string route, IDictionary<string, object>? parameters)
     {
         var (viewModelType, viewFactory) = registry.Get(route);
@@ -237,40 +260,34 @@ public sealed partial class NavigationService(IServiceProvider services, PageReg
         Current = entry;
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(Depth));
-        _ = AppearAsync(entry);
+        _ = entry.AppearAsync();
     }
 
-    private static async Task AppearAsync(PageEntry entry)
-    {
-        try
-        {
-            await entry.ViewModel.OnAppearingAsync();
-        }
-        catch (Exception ex)
-        {
-            CrashLog.Write(ex);
-        }
-    }
-
-    /// <summary>Libera uma tela que saiu da pilha (a transição visível já foi feita por <see cref="Show"/>).</summary>
-    private static void Close(PageEntry entry)
-    {
-        entry.View.DataContext = null;
-        (entry.ViewModel as IDisposable)?.Dispose();
-    }
-
-    /// <summary>Navega até a primeira tela (chamado na abertura do app).</summary>
-    public Task StartAsync() => SwitchSectionAsync(AppSection.Home, popToRoot: false, null);
+    private static void Close(PageEntry entry) => entry.Close();
 
     /// <summary>Todas as telas abertas, de todas as seções (ex.: confirmar alterações não salvas ao fechar a janela).</summary>
     public IReadOnlyList<PageEntry> OpenPages => _stacks.Values.SelectMany(s => s).ToList();
 
-    /// <summary>Fecha as telas de todas as seções e volta ao início (ex.: depois de restaurar um backup).</summary>
+    /// <summary>Fecha as telas de todas as seções e volta ao início (ex.: depois de restaurar um backup ou trocar de perfil).</summary>
     public async Task ResetAsync()
     {
         var old = OpenPages;
         _stacks.Clear();
         await SwitchSectionAsync(AppSection.Home, popToRoot: false, null);
+        foreach (var entry in old) Close(entry);
+    }
+
+    /// <summary>Fecha as telas de todas as seções sem abrir outra: a tela de abertura de perfil assume a janela.</summary>
+    public void CloseAll()
+    {
+        var old = OpenPages;
+        if (old.Count == 0) return;
+        _stacks.Clear();
+        Current?.ViewModel.OnDisappearing();
+        Current = null;
+        Section = AppSection.Home;
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(Depth));
         foreach (var entry in old) Close(entry);
     }
 }

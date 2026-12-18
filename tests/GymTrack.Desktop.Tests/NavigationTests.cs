@@ -9,7 +9,7 @@ public sealed class NavigationTests
     [AvaloniaFact]
     public async Task Routes_follow_the_mobile_shell_semantics()
     {
-        _ = Ui.Window;
+        await Ui.OpenAsync();
         var nav = Ui.Navigation;
         await nav.ResetAsync();
         await Ui.SettleAsync();

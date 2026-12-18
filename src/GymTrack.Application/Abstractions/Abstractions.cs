@@ -34,14 +34,35 @@ public interface IBackupService
     Task RestoreAsync(string filePath, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Perfil ativo do app. Cada unidade de trabalho captura o perfil no momento em que é aberta
+/// (uma unidade aberta antes de uma troca termina no perfil antigo).
+/// </summary>
+public interface ICurrentProfile
+{
+    /// <summary>Perfil ativo; nulo antes de escolher ou criar um perfil (dados pessoais invisíveis, gravações recusadas).</summary>
+    Guid? ProfileId { get; }
+
+    /// <summary>Disparado após a troca de perfil. Pode ocorrer em uma thread de segundo plano.</summary>
+    event EventHandler? Changed;
+}
+
 public interface IUnitOfWorkFactory
 {
+    /// <summary>Unidade de trabalho do perfil ativo.</summary>
     IUnitOfWork Create();
+
+    /// <summary>Unidade de trabalho de um perfil específico (criação de perfil, dados de exemplo, recálculos após restaurar).</summary>
+    IUnitOfWork CreateForProfile(Guid profileId);
 }
 
 /// <summary>Unidade de trabalho de curta duração (um contexto de banco por caso de uso).</summary>
 public interface IUnitOfWork : IAsyncDisposable
 {
+    /// <summary>Perfil desta unidade de trabalho: só os dados dele são lidos e gravados.</summary>
+    Guid? ProfileId { get; }
+
+    IProfileRepository Profiles { get; }
     IExerciseRepository Exercises { get; }
     IProgramRepository Programs { get; }
     ITemplateRepository Templates { get; }
@@ -69,12 +90,37 @@ public interface IExerciseRepository
     Task<IReadOnlyList<Exercise>> SearchAsync(ExerciseFilter filter, CancellationToken ct = default);
     Task<IReadOnlyList<Exercise>> GetManyAsync(IEnumerable<Guid> ids, CancellationToken ct = default);
     Task<IReadOnlyList<Exercise>> GetBySeedKeysAsync(IEnumerable<string> keys, CancellationToken ct = default);
+    /// <summary>Nome em uso entre os exercícios visíveis ao perfil (biblioteca e personalizados dele), exceto os arquivados.</summary>
     Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    /// <summary>Usado em alguma ficha ou sessão de qualquer perfil.</summary>
     Task<bool> IsReferencedAsync(Guid id, CancellationToken ct = default);
+
     Task<IReadOnlyList<MuscleGroup>> GetMuscleGroupsAsync(CancellationToken ct = default);
     void Add(Exercise exercise);
     void Remove(Exercise exercise);
     void AddMedia(ExerciseMedia media);
+    void AddState(ProfileExerciseState state);
+}
+
+/// <summary>Perfis do aparelho (a tabela não é filtrada: todos os perfis são listados).</summary>
+public interface IProfileRepository
+{
+    Task<IReadOnlyList<Profile>> ListAsync(CancellationToken ct = default);
+    Task<Profile?> GetAsync(Guid id, CancellationToken ct = default);
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+    Task<ProfileDataCounts> CountDataAsync(Guid profileId, CancellationToken ct = default);
+    void Add(Profile profile);
+    void AddSettings(ProfileSettings settings);
+
+    /// <summary>
+    /// Apaga o perfil e todas as linhas dele, em todas as tabelas. Devolve as mídias do usuário que ele
+    /// referenciava (fotos e imagens importadas) para que os arquivos sem outro uso sejam apagados.
+    /// </summary>
+    Task<IReadOnlyList<string>> DeleteWithAllDataAsync(Guid profileId, CancellationToken ct = default);
+
+    /// <summary>Indica se algum perfil ou registro ainda usa o arquivo de mídia.</summary>
+    Task<bool> IsMediaReferencedAsync(string relativePath, CancellationToken ct = default);
 }
 
 public interface IProgramRepository
@@ -151,5 +197,9 @@ public interface IPersonalRecordRepository
 
 public interface ISettingsRepository
 {
-    Task<UserSettings> GetAsync(CancellationToken ct = default);
+    /// <summary>Preferências do perfil desta unidade de trabalho (criadas com os padrões se ainda não existirem).</summary>
+    Task<ProfileSettings> GetAsync(CancellationToken ct = default);
+
+    /// <summary>Estado do aparelho (linha única): biblioteca, último backup e perfil ativo.</summary>
+    Task<DeviceSettings> GetDeviceAsync(CancellationToken ct = default);
 }

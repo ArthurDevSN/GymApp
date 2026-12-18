@@ -33,6 +33,46 @@ Conferido com testes de interface sem janela (todas as telas nos dois temas) e e
 os pacotes de Windows e macOS foram gerados e verificados (executável, ícone, assinatura ad hoc), mas não executados
 nesses sistemas.
 
+## Versão 1.4 — perfis locais (etapa 1 da evolução: usuários, passos e calorias)
+
+Várias pessoas no mesmo aparelho ou computador, cada uma com os próprios dados, sem login nem internet (decisões D1 a D4,
+D10 e D11 aprovadas):
+
+- **Perfis** com nome, foto, nascimento, sexo biológico, altura e objetivo opcionais; programas, fichas, treinos, séries,
+  recordes, preferências, exercícios personalizados, imagens importadas e a camada pessoal do catálogo (favorito, observações,
+  descanso, arquivado, imagem preferida) são de cada perfil; a biblioteca de exercícios é compartilhada.
+- **Isolamento no banco**: `ProfileId` em todas as tabelas pessoais, inclusive as filhas, com filtro global, carimbo nas
+  inclusões e falha fechada (gravação em outro perfil ou sem perfil é recusada).
+- **PIN opcional** (hash PBKDF2 com sal, código de recuperação, espera crescente após 5 erros); protege as telas, não o arquivo.
+- **Telas**: criar o primeiro perfil, "Quem vai treinar?", PIN, lista de perfis, edição, aviso único "Agora o GymTrack tem
+  perfis" no Início; avatar no Início (celular) e perfil no alto do menu lateral (computador). Trocar de perfil pausa o treino
+  em andamento, encerra o cronômetro e pergunta antes de descartar uma ficha não salva.
+- **Exclusão de perfil** definitiva, com backup oferecido antes, nome digitado e PIN; o último perfil não pode ser excluído.
+- **Migração `AddProfiles`**: tudo o que já existia vai para o "Perfil principal", sem apagar nada (colunas antigas mantidas);
+  conferida depois de migrar (chaves estrangeiras, integridade, contagem de linhas). Se a atualização falhar, o app não abre
+  o banco e oferece restaurar a cópia de antes.
+- **Backup formato 2** com todos os perfis e as fotos; backups antigos (formato 1) são convertidos para o Perfil principal.
+- **Dados de exemplo** num perfil de exemplo próprio, removível por inteiro.
+
+Adiados para as próximas etapas: peso inicial no perfil (etapa 2, com o histórico de peso) e criptografia opcional do backup com
+senha (antes da etapa 4).
+
+## Próximas etapas da evolução (plano aprovado)
+
+Cada etapa termina com os três projetos de teste passando e uma versão utilizável. Depois da etapa 1, as etapas 2, 3 e 6 podem
+andar em paralelo.
+
+| Etapa | Entrega | Depende de |
+|---|---|---|
+| 2 — Corpo e peso | Histórico de peso e medidas, Evolução › Corpo, CSV de peso | 1 |
+| 3 — Passos manuais e por arquivo | Passos por dia, semana e mês, médias, importação CSV, cartão Hoje | 1; D15 |
+| 4 — Health Connect | Leitura de passos, peso e treinos no Android (prova técnica do binding antes), política de privacidade | 3; D6, D7, D12, D13, D16 |
+| 5 — HealthKit | Leitura no iPhone (exige Mac, iPhone e conta Apple) | 4 |
+| 6 — Alimentação | Diário alimentar offline com a TACO e alimentos próprios | 1; D9 |
+| 7 — Energia e balanço | Gasto basal estimado + calorias ativas, sem dupla contagem, sempre marcado como estimativa | 2, 3 e 6; D14 |
+| 8 — Atividades importadas | Treinos do Health Connect e do HealthKit, sobreposições, arquivo do app Saúde | 4 ou 5, e 7 |
+| 9 — Samsung Health Data SDK (condicional) | Só com parceria aprovada e necessidade não coberta pelo Health Connect | D8 |
+
 ## Próximos passos recomendados
 
 1. **Testar em um celular real** (Android 10+). A interface foi conferida em emulador Android 12 com CPU emulada por software
@@ -41,8 +81,8 @@ nesses sistemas.
 3. **Imagens reais dos exercícios** com licença verificável (domínio público, CC0/CC BY com atribuição real ou fotos próprias):
    arquivos em `Resources/Raw/media/bundled/exercises/` + entradas em `Seed/media-manifest.json` (incrementar `version`).
 4. **Acessibilidade**: revisão completa com TalkBack (descrições em todos os botões de ícone, títulos de seção, resumo textual dos gráficos).
-5. **Peso corporal do usuário** (tabela própria com histórico): permite volume e 1RM corretos em exercícios com peso corporal,
-   peso corporal + carga e assistidos.
+5. **Peso corporal do usuário** (etapa 2, tabela própria com histórico por perfil): permite volume e 1RM corretos em exercícios
+   com peso corporal, peso corporal + carga e assistidos.
 6. **Exportar/importar uma ficha isolada** (JSON) para compartilhar treinos.
 7. Supersets/bi-sets (agrupamento de exercícios na ficha e na execução) e "repetir uma sessão anterior" como treino livre.
 8. **iOS**: gerar e testar em um Mac/iPhone (fluxo completo de treino, cronômetro com tela bloqueada, backup pelo app Arquivos);
@@ -62,13 +102,22 @@ nesses sistemas.
 | Smartwatch (Wear OS) | Cronômetro baseado em horário de término (UTC) e casos de uso independentes da UI |
 | Sincronização em nuvem / Google Drive | GUID v7 em todas as entidades, `CreatedAt/UpdatedAt`, backup completo em JSON versionado |
 | Backend ASP.NET Core + autenticação | Repositórios e `IUnitOfWorkFactory` isolam o EF Core; DTOs da camada Application reutilizáveis |
-| Medidas corporais, % de gordura, fotos de evolução | Novas entidades + migrações; mídia local já tem armazenamento e backup |
+| Medidas corporais, % de gordura, fotos de evolução | Novas tabelas pessoais (`IProfileOwned`) + migrações; mídia local já tem armazenamento e backup |
+| Desbloqueio por biometria, backup e mescla de um único perfil | Perfis com PIN e backup formato 2 já separam os dados por `ProfileId` |
 | IA para análise de desempenho | Séries planas (`SetRecord`) e métricas por tipo de exercício já calculadas no domínio |
 | Versão web | Domain/Application são bibliotecas .NET puras, sem dependência de MAUI |
 | ~~Versão Windows / Mac~~ | Entregue na 1.3 como app Avalonia (Windows, macOS e Linux) — ver "Versão para computador" no README |
 | GIFs e vídeos demonstrativos | `ExerciseMedia.MediaType` já prevê `Gif` e `Video` |
 
-## Limitações conhecidas da 1.0.0
+## Limitações conhecidas
+
+- O PIN protege as telas do perfil, não o arquivo do banco: quem tem acesso à pasta de dados (ou a um backup) lê os dados
+  sem o PIN. O backup ainda não é criptografado.
+- Restaurar um backup substitui **todos** os perfis do destino; ainda não é possível restaurar ou mesclar um único perfil.
+- As colunas antigas de preferências e da camada pessoal dos exercícios continuam no banco, sem uso, até uma migração de
+  limpeza aprovada à parte.
+
+Da 1.0.0:
 
 - Sete exercícios ainda usam **placeholders identificados** (sem imagem livre verificável que mostre exatamente o movimento);
   os outros 94 têm ilustrações com licença livre (créditos em `docs/licenses/imagens-exercicios.md`).

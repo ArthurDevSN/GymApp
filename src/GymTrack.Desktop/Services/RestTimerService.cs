@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GymTrack.Application.Abstractions;
 using GymTrack.Application.Services;
 using GymTrack.Application.Text;
 
@@ -8,6 +9,7 @@ namespace GymTrack.Desktop.Services;
 /// <summary>
 /// Cronômetro de descanso. O tempo restante é sempre calculado a partir do horário de término (UTC),
 /// então continua correto com a janela minimizada ou depois de fechar e abrir o app.
+/// Pertence ao perfil que o iniciou: ao entrar em outro perfil, ele é encerrado.
 /// </summary>
 public sealed partial class RestTimerService : ObservableObject
 {
@@ -15,18 +17,21 @@ public sealed partial class RestTimerService : ObservableObject
     private const string PrefPaused = "rest.pausedRemainingMs";
     private const string PrefTotal = "rest.totalSeconds";
     private const string PrefLabel = "rest.label";
+    private const string PrefProfile = "rest.profileId";
 
     private readonly RestAlerts _alerts;
     private readonly SettingsService _settings;
+    private readonly ICurrentProfile _profile;
     private DispatcherTimer? _ticker;
     private DateTime? _endsAtUtc;
     private int? _pausedRemainingMs;
     private int _originalSeconds;
 
-    public RestTimerService(RestAlerts alerts, SettingsService settings)
+    public RestTimerService(RestAlerts alerts, SettingsService settings, ICurrentProfile profile)
     {
         _alerts = alerts;
         _settings = settings;
+        _profile = profile;
     }
 
     public event EventHandler? Finished;
@@ -91,9 +96,19 @@ public sealed partial class RestTimerService : ObservableObject
 
     public void Cancel() => Stop();
 
-    /// <summary>Restaura um cronômetro em andamento após reabrir o app.</summary>
-    public void Restore()
+    /// <summary>
+    /// Ao entrar num perfil: restaura o cronômetro dele (após reabrir o app) ou encerra o de outro perfil.
+    /// </summary>
+    public void Restore(Guid profileId)
     {
+        // Sem dono: cronômetro gravado pela versão anterior aos perfis, quando só existia o Perfil principal.
+        var owner = Preferences.Default.Get(PrefProfile, "");
+        if (owner.Length > 0 && (!Guid.TryParse(owner, out var ownerId) || ownerId != profileId))
+        {
+            Cancel();
+            return;
+        }
+
         var total = Preferences.Default.Get(PrefTotal, 0);
         if (total <= 0) return;
         Label = Preferences.Default.Get(PrefLabel, "");
@@ -166,6 +181,7 @@ public sealed partial class RestTimerService : ObservableObject
         Preferences.Default.Set(PrefLabel, Label);
         Preferences.Default.Set(PrefPaused, _pausedRemainingMs ?? -1);
         Preferences.Default.Set(PrefEnds, _endsAtUtc?.Ticks ?? 0L);
+        if (_profile.ProfileId is { } profileId) Preferences.Default.Set(PrefProfile, profileId.ToString());
     }
 
     private static void ClearPersisted()
@@ -174,5 +190,6 @@ public sealed partial class RestTimerService : ObservableObject
         Preferences.Default.Remove(PrefLabel);
         Preferences.Default.Remove(PrefPaused);
         Preferences.Default.Remove(PrefEnds);
+        Preferences.Default.Remove(PrefProfile);
     }
 }

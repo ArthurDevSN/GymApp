@@ -21,11 +21,27 @@
         <ScrollView>
             <VerticalStackLayout Padding="16,4,16,28" Spacing="16">
 
-                <!-- Saudação -->
-                <VerticalStackLayout Spacing="2">
-                    <Label Text="{Binding Greeting}" Style="{StaticResource H1}" />
-                    <Label Text="{Binding TodayText}" Style="{StaticResource Secondary}" />
-                </VerticalStackLayout>
+                <!-- Saudação e perfil ativo (toque no avatar: trocar, editar ou adicionar perfil) -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Label Text="{Binding Greeting}" Style="{StaticResource H1}" />
+                        <Label Text="{Binding TodayText}" Style="{StaticResource Secondary}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center" WidthRequest="64"
+                                         IsVisible="{Binding Profile, Converter={StaticResource NotNull}}"
+                                         SemanticProperties.Description="{Binding Profile.Name, StringFormat='Perfil {0}. Trocar de perfil'}">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenProfilesCommand}" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border Style="{StaticResource Avatar}" WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 22" HorizontalOptions="Center">
+                            <Grid>
+                                <Label Text="{Binding Profile.Initials}" Style="{StaticResource AvatarInitials}" />
+                                <Image Source="{Binding Profile.Photo}" Aspect="AspectFill" IsVisible="{Binding Profile.HasPhoto}" />
+                            </Grid>
+                        </Border>
+                        <Label Text="{Binding Profile.FirstName}" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                </Grid>
 
                 <!-- Treino em andamento -->
                 <Border Style="{StaticResource HeroCard}" IsVisible="{Binding HasActiveSession}">
@@ -37,6 +53,22 @@
                         </VerticalStackLayout>
                         <Button Grid.Column="1" Text="Retomar" Command="{Binding ResumeSessionCommand}" VerticalOptions="Center" />
                     </Grid>
+                </Border>
+
+                <!-- Aviso de perfis: uma vez, para quem já usava o app antes dos perfis -->
+                <Border Style="{StaticResource HeroCard}" IsVisible="{Binding ShowProfilesIntro}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Label Text="{x:Static h:Icons.Account}" Style="{StaticResource IconAccent}" FontSize="28" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Agora o GymTrack tem perfis" Style="{StaticResource H3}" VerticalOptions="Center" />
+                        </Grid>
+                        <Label Style="{StaticResource Secondary}"
+                               Text="Seus treinos, histórico e recordes continuam aqui, no seu perfil. Dê a ele seu nome e uma foto e, se quiser, um PIN. Quem treina no mesmo aparelho pode criar o próprio perfil, com dados separados." />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button Text="Completar perfil" Command="{Binding CompleteProfileCommand}" />
+                            <Button Grid.Column="1" Text="Agora não" Style="{StaticResource GhostButton}" Command="{Binding DismissProfilesIntroCommand}" />
+                        </Grid>
+                    </VerticalStackLayout>
                 </Border>
 
                 <!-- Boas-vindas (sem programas) -->

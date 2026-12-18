@@ -17,6 +17,86 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.DeviceSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ActiveProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("AskProfileOnStart")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastBackupAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("LegacyAutoStartRestTimer")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("AutoStartRestTimer");
+
+                    b.Property<int>("LegacyDefaultRestSeconds")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("DefaultRestSeconds");
+
+                    b.Property<int>("LegacyFirstDayOfWeek")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("FirstDayOfWeek");
+
+                    b.Property<bool>("LegacyHapticsEnabled")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("HapticsEnabled");
+
+                    b.Property<bool>("LegacyKeepScreenOn")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("KeepScreenOn");
+
+                    b.Property<bool>("LegacyNotificationsEnabled")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("NotificationsEnabled");
+
+                    b.Property<bool>("LegacyShowRir")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("ShowRir");
+
+                    b.Property<bool>("LegacyShowRpe")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("ShowRpe");
+
+                    b.Property<bool>("LegacySoundEnabled")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("SoundEnabled");
+
+                    b.Property<int>("LegacyTheme")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("Theme");
+
+                    b.Property<bool>("LegacyVibrationEnabled")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("VibrationEnabled");
+
+                    b.Property<double>("LegacyWeightIncrementKg")
+                        .HasColumnType("REAL")
+                        .HasColumnName("WeightIncrementKg");
+
+                    b.Property<int>("LegacyWeightUnit")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("WeightUnit");
+
+                    b.Property<int>("LibraryVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ShowProfilesIntro")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UserSettings", (string)null);
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.Exercise", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25,9 +105,6 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
-
-                    b.Property<int?>("DefaultRestSeconds")
-                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -40,17 +117,28 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("IsArchived")
-                        .HasColumnType("INTEGER");
-
                     b.Property<bool>("IsCustom")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("IsFavorite")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsUnilateral")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int?>("LegacyDefaultRestSeconds")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("DefaultRestSeconds");
+
+                    b.Property<bool>("LegacyIsArchived")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("IsArchived");
+
+                    b.Property<bool>("LegacyIsFavorite")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("IsFavorite");
+
+                    b.Property<string>("LegacyNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Notes");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -61,8 +149,7 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Notes")
-                        .HasMaxLength(2000)
+                    b.Property<Guid?>("OwnerProfileId")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PrimaryMuscleGroupId")
@@ -82,11 +169,13 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Name");
 
+                    b.HasIndex("OwnerProfileId");
+
                     b.HasIndex("SeedKey")
                         .IsUnique()
                         .HasFilter("\"SeedKey\" IS NOT NULL");
 
-                    b.HasIndex("PrimaryMuscleGroupId", "IsArchived");
+                    b.HasIndex("PrimaryMuscleGroupId", "LegacyIsArchived");
 
                     b.ToTable("Exercises", null, t =>
                         {
@@ -120,6 +209,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<int>("MediaType")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("OwnerProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Path")
                         .IsRequired()
                         .HasMaxLength(400)
@@ -135,6 +227,8 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ExerciseId");
+
+                    b.HasIndex("OwnerProfileId");
 
                     b.ToTable("ExerciseMedia", (string)null);
                 });
@@ -295,6 +389,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<double?>("PreviousValue")
                         .HasColumnType("REAL");
 
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("RecordType")
                         .HasColumnType("INTEGER");
 
@@ -318,13 +415,175 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SessionDate");
+                    b.HasIndex("ExerciseId");
 
                     b.HasIndex("SessionId");
 
-                    b.HasIndex("ExerciseId", "RecordType");
+                    b.HasIndex("ProfileId", "SessionDate");
+
+                    b.HasIndex("ProfileId", "ExerciseId", "RecordType");
 
                     b.ToTable("PersonalRecords", (string)null);
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.Profile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("BiologicalSex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Goal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("HeightCm")
+                        .HasColumnType("REAL");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoPath")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PinHash")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RecoveryCodeHash")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Profiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Profiles_Height", "\"HeightCm\" IS NULL OR \"HeightCm\" BETWEEN 50 AND 260");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.ProfileExerciseState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("DefaultRestSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsFavorite")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PreferredMediaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId");
+
+                    b.HasIndex("PreferredMediaId");
+
+                    b.HasIndex("ProfileId", "ExerciseId")
+                        .IsUnique();
+
+                    b.ToTable("ProfileExerciseStates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProfileExerciseStates_DefaultRest", "\"DefaultRestSeconds\" IS NULL OR \"DefaultRestSeconds\" BETWEEN 0 AND 1800");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.ProfileSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("AutoStartRestTimer")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DefaultRestSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FirstDayOfWeek")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HapticsEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("KeepScreenOn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NotificationsEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ShowRir")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ShowRpe")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("SoundEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Theme")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("VibrationEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("WeightIncrementKg")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("WeightUnit")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId")
+                        .IsUnique();
+
+                    b.ToTable("ProfileSettings", (string)null);
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.TrainingProgram", b =>
@@ -361,6 +620,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("TEXT");
 
@@ -374,7 +636,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IsSample");
 
-                    b.HasIndex("Status")
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("ProfileId", "Status")
                         .IsUnique()
                         .HasDatabaseName("UX_TrainingPrograms_SingleActive")
                         .HasFilter("\"Status\" = 1");
@@ -383,64 +647,6 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_TrainingPrograms_Dates", "\"StartDate\" IS NULL OR \"EndDate\" IS NULL OR \"EndDate\" >= \"StartDate\"");
                         });
-                });
-
-            modelBuilder.Entity("GymTrack.Domain.Entities.UserSettings", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("AutoStartRestTimer")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("DefaultRestSeconds")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("FirstDayOfWeek")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("HapticsEnabled")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("KeepScreenOn")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime?>("LastBackupAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("LibraryVersion")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("NotificationsEnabled")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("ShowRir")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("ShowRpe")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("SoundEnabled")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("Theme")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("VibrationEnabled")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<double>("WeightIncrementKg")
-                        .HasColumnType("REAL");
-
-                    b.Property<int>("WeightUnit")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("UserSettings", (string)null);
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.WorkoutSession", b =>
@@ -475,6 +681,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("PausedSeconds")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
 
                     b.Property<Guid?>("ProgramId")
                         .HasColumnType("TEXT");
@@ -522,15 +731,15 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProgramId");
 
-                    b.HasIndex("SessionDate");
-
                     b.HasIndex("TemplateId");
 
                     b.HasIndex("TemplateLineageId");
 
                     b.HasIndex("TemplateVersionId");
 
-                    b.HasIndex("Status", "StartedAt");
+                    b.HasIndex("ProfileId", "SessionDate");
+
+                    b.HasIndex("ProfileId", "Status", "StartedAt");
 
                     b.ToTable("WorkoutSessions", null, t =>
                         {
@@ -588,6 +797,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<int>("PlannedSets")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("RepsMax")
                         .HasColumnType("INTEGER");
 
@@ -616,6 +828,8 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ExerciseId");
 
+                    b.HasIndex("ProfileId");
+
                     b.HasIndex("SessionId", "SortOrder");
 
                     b.ToTable("WorkoutSessionExercises", (string)null);
@@ -641,6 +855,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("Reps")
@@ -671,6 +888,8 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasColumnType("REAL");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
 
                     b.HasIndex("SessionExerciseId", "SetNumber");
 
@@ -704,6 +923,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("ProgramId")
                         .HasColumnType("TEXT");
 
@@ -719,6 +941,8 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LineageId");
+
+                    b.HasIndex("ProfileId");
 
                     b.HasIndex("ProgramId", "SortOrder");
 
@@ -743,6 +967,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("PlannedSets")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("RepsMax")
                         .HasColumnType("INTEGER");
@@ -769,6 +996,8 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ExerciseId");
 
+                    b.HasIndex("ProfileId");
+
                     b.HasIndex("TemplateVersionId", "SortOrder");
 
                     b.ToTable("WorkoutTemplateExercises", null, t =>
@@ -794,6 +1023,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("TemplateId")
                         .HasColumnType("TEXT");
 
@@ -801,6 +1033,8 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
 
                     b.HasIndex("TemplateId", "VersionNumber")
                         .IsUnique();
@@ -810,6 +1044,11 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("GymTrack.Domain.Entities.Exercise", b =>
                 {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GymTrack.Domain.Entities.MuscleGroup", "PrimaryMuscleGroup")
                         .WithMany()
                         .HasForeignKey("PrimaryMuscleGroupId")
@@ -826,6 +1065,11 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ExerciseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.ExerciseSecondaryMuscle", b =>
@@ -851,6 +1095,12 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("GymTrack.Domain.Entities.WorkoutSession", null)
                         .WithMany()
                         .HasForeignKey("SessionId")
@@ -858,8 +1108,52 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.ProfileExerciseState", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Exercise", null)
+                        .WithMany("ProfileStates")
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTrack.Domain.Entities.ExerciseMedia", null)
+                        .WithMany()
+                        .HasForeignKey("PreferredMediaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.ProfileSettings", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.TrainingProgram", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.WorkoutSession", b =>
                 {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("GymTrack.Domain.Entities.TrainingProgram", null)
                         .WithMany()
                         .HasForeignKey("ProgramId")
@@ -884,6 +1178,12 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("GymTrack.Domain.Entities.WorkoutSession", null)
                         .WithMany("Exercises")
                         .HasForeignKey("SessionId")
@@ -893,6 +1193,12 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("GymTrack.Domain.Entities.WorkoutSessionSet", b =>
                 {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("GymTrack.Domain.Entities.WorkoutSessionExercise", null)
                         .WithMany("Sets")
                         .HasForeignKey("SessionExerciseId")
@@ -902,6 +1208,12 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("GymTrack.Domain.Entities.WorkoutTemplate", b =>
                 {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("GymTrack.Domain.Entities.TrainingProgram", "Program")
                         .WithMany("Templates")
                         .HasForeignKey("ProgramId")
@@ -919,6 +1231,12 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("GymTrack.Domain.Entities.WorkoutTemplateVersion", null)
                         .WithMany("Exercises")
                         .HasForeignKey("TemplateVersionId")
@@ -930,6 +1248,12 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("GymTrack.Domain.Entities.WorkoutTemplateVersion", b =>
                 {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("GymTrack.Domain.Entities.WorkoutTemplate", "Template")
                         .WithMany("Versions")
                         .HasForeignKey("TemplateId")
@@ -942,6 +1266,8 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("GymTrack.Domain.Entities.Exercise", b =>
                 {
                     b.Navigation("Media");
+
+                    b.Navigation("ProfileStates");
 
                     b.Navigation("SecondaryMuscles");
                 });

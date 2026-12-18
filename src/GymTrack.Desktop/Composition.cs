@@ -30,7 +30,11 @@ public static class Composition
         .Add<ProgressPage, ProgressViewModel>()
         .Add<ExerciseProgressPage, ExerciseProgressViewModel>()
         .Add<SettingsPage, SettingsViewModel>()
-        .Add<ImageViewerPage, ImageViewerViewModel>();
+        .Add<ImageViewerPage, ImageViewerViewModel>()
+        .Add<StartPage, StartViewModel>()
+        .Add<ProfilesPage, ProfilesViewModel>()
+        .Add<ProfileEditPage, ProfileEditViewModel>()
+        .Add<ProfileUnlockPage, ProfileUnlockViewModel>();
 
     public static ServiceProvider Build()
     {
@@ -62,6 +66,8 @@ public static class Composition
         services.AddSingleton<RestTimerService>();
         services.AddSingleton<WorkoutLauncher>();
         services.AddSingleton<FileDialogService>();
+        services.AddSingleton<ProfileFlow>();
+        services.AddSingleton<BackupFlow>();
 
         services.AddSingleton<MainWindowViewModel>();
         services.AddTransient<MainWindow>();

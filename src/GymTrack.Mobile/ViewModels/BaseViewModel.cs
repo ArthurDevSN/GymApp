@@ -40,13 +40,17 @@ public abstract partial class BaseViewModel(AppServices services) : ObservableOb
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            await Dialogs.AlertAsync("Erro ao iniciar", $"Não foi possível abrir o banco de dados: {ex.Message}");
+            await OnStartupFailedAsync(ex);
             return;
         }
         OnPropertyChanged(nameof(UnitSymbol));
         await RunAsync(LoadAsync, showBusy: !IsLoaded);
         IsLoaded = true;
     }
+
+    /// <summary>O banco não abriu. A tela de abertura mostra o erro com as opções de recuperação.</summary>
+    protected virtual Task OnStartupFailedAsync(Exception ex) =>
+        Dialogs.AlertAsync("Erro ao iniciar", $"Não foi possível abrir o banco de dados: {ex.Message}");
 
     public virtual void OnDisappearing() { }
 

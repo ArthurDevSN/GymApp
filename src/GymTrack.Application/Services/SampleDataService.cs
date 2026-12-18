@@ -7,11 +7,18 @@ using GymTrack.Domain.Enums;
 namespace GymTrack.Application.Services;
 
 /// <summary>
-/// Dados de demonstração (programa ABC e histórico de 8 semanas). Todos marcados com IsSample
-/// e removíveis em Configurações sem afetar os dados reais.
+/// Dados de demonstração (programa ABC e histórico de 8 semanas) num perfil próprio, o "Perfil de exemplo" (D11),
+/// removível por inteiro em Configurações sem afetar os perfis reais. Exemplos carregados antes dos perfis
+/// (marcados com IsSample) ficam no Perfil principal e saem pelo mesmo botão.
 /// </summary>
-public sealed class SampleDataService(IUnitOfWorkFactory uowFactory, IClock clock)
+public sealed class SampleDataService(
+    IUnitOfWorkFactory uowFactory,
+    IClock clock,
+    ProfileService profiles,
+    SettingsService settings)
 {
+    public const string SampleProfileName = "Perfil de exemplo";
+
     private sealed record Plan(string Key, int Sets, int Warmups, int RepsMin, int RepsMax, int Rest, decimal BaseKg);
 
     private static readonly (string Name, Plan[] Exercises)[] Templates =
@@ -44,22 +51,37 @@ public sealed class SampleDataService(IUnitOfWorkFactory uowFactory, IClock cloc
 
     public async Task<bool> HasSampleDataAsync(CancellationToken ct = default)
     {
-        await using var uow = await uowFactory.CreateAsync();
-        return (await uow.Programs.GetSamplesAsync(ct)).Count > 0 || (await uow.Sessions.GetSamplesAsync(ct)).Count > 0;
+        var list = await ListProfilesAsync(ct);
+        if (list.Any(p => p.IsSample)) return true;
+        foreach (var profile in list)
+        {
+            await using var uow = await uowFactory.CreateForProfileAsync(profile.Id);
+            if ((await uow.Programs.GetSamplesAsync(ct)).Count > 0 || (await uow.Sessions.GetSamplesAsync(ct)).Count > 0)
+                return true;
+        }
+        return false;
     }
 
-    public async Task LoadAsync(bool includeHistory = true, CancellationToken ct = default)
+    /// <summary>Cria o perfil de exemplo com os dados de demonstração e devolve o id dele (não troca de perfil).</summary>
+    public async Task<Guid> LoadAsync(bool includeHistory = true, CancellationToken ct = default)
     {
-        await using var uow = await uowFactory.CreateAsync();
-        if ((await uow.Programs.GetSamplesAsync(ct)).Count > 0)
-            throw new DomainException("Os dados de exemplo já estão carregados.");
+        var list = await ListProfilesAsync(ct);
+        if (list.Any(p => p.IsSample))
+            throw new DomainException("O perfil de exemplo já existe. Troque de perfil para vê-lo.");
 
+        var name = SampleProfileName;
+        for (var i = 2; list.Any(p => string.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase)); i++)
+            name = $"{SampleProfileName} {i}";
+        var template = await settings.GetAsync(ct);
+        var now = clock.UtcNow;
+        var profile = ProfileService.NewProfile(name, isSample: true, now);
+
+        await using var uow = await uowFactory.CreateForProfileAsync(profile.Id);
         var keys = Templates.SelectMany(t => t.Exercises.Select(e => e.Key)).Distinct().ToList();
         var exercises = (await uow.Exercises.GetBySeedKeysAsync(keys, ct)).ToDictionary(e => e.SeedKey!);
         if (exercises.Count != keys.Count)
             throw new DomainException("A biblioteca de exercícios ainda não foi carregada.");
 
-        var now = clock.UtcNow;
         var today = clock.Today;
         var program = new TrainingProgram
         {
@@ -67,7 +89,7 @@ public sealed class SampleDataService(IUnitOfWorkFactory uowFactory, IClock cloc
             Description = "Programa de demonstração. Pode ser removido em Configurações › Dados de exemplo.",
             Goal = TrainingGoal.Hypertrophy,
             StartDate = today.AddDays(-56),
-            Status = ProgramStatus.Inactive,
+            Status = ProgramStatus.Active,
             IsSample = true,
             CreatedAt = now,
             UpdatedAt = now
@@ -76,10 +98,10 @@ public sealed class SampleDataService(IUnitOfWorkFactory uowFactory, IClock cloc
         var versions = new List<(WorkoutTemplate Template, WorkoutTemplateVersion Version, Plan[] Plans)>();
         for (var i = 0; i < Templates.Length; i++)
         {
-            var (name, plans) = Templates[i];
-            var template = new WorkoutTemplate { ProgramId = program.Id, Name = name, SortOrder = i, CreatedAt = now, UpdatedAt = now };
-            template.LineageId = template.Id;
-            var version = new WorkoutTemplateVersion { TemplateId = template.Id, VersionNumber = 1, CreatedAt = now };
+            var (templateName, plans) = Templates[i];
+            var template2 = new WorkoutTemplate { ProgramId = program.Id, Name = templateName, SortOrder = i, CreatedAt = now, UpdatedAt = now };
+            template2.LineageId = template2.Id;
+            var version = new WorkoutTemplateVersion { TemplateId = template2.Id, VersionNumber = 1, CreatedAt = now };
             for (var j = 0; j < plans.Length; j++)
             {
                 var p = plans[j];
@@ -96,20 +118,16 @@ public sealed class SampleDataService(IUnitOfWorkFactory uowFactory, IClock cloc
                     RestSeconds = p.Rest
                 });
             }
-            template.Versions.Add(version);
-            program.Templates.Add(template);
-            versions.Add((template, version, plans));
+            template2.Versions.Add(version);
+            program.Templates.Add(template2);
+            versions.Add((template2, version, plans));
         }
-        uow.Programs.Add(program);
 
         await uow.InTransactionAsync(async c =>
         {
+            ProfileService.AddWithSettings(uow, profile, template);
+            uow.Programs.Add(program);
             await uow.SaveChangesAsync(c);
-            if (await uow.Programs.GetActiveAsync(c) is null)
-            {
-                program.Activate(now);
-                await uow.SaveChangesAsync(c);
-            }
             if (includeHistory)
             {
                 foreach (var session in BuildHistory(program, versions, exercises, today))
@@ -119,23 +137,60 @@ public sealed class SampleDataService(IUnitOfWorkFactory uowFactory, IClock cloc
             }
             return true;
         }, ct);
+        return profile.Id;
     }
 
-    /// <summary>Remove somente os dados marcados como exemplo e recalcula os recordes.</summary>
+    /// <summary>
+    /// Remove o perfil de exemplo por inteiro e os exemplos antigos (IsSample) dos demais perfis, recalculando
+    /// os recordes. Se o perfil de exemplo for o único, ele fica, vazio, como um perfil comum.
+    /// </summary>
     public async Task RemoveAsync(CancellationToken ct = default)
     {
-        await using var uow = await uowFactory.CreateAsync();
+        var list = await ListProfilesAsync(ct);
+        foreach (var profile in list.Where(p => !p.IsSample))
+            await RemoveSampleRowsAsync(profile.Id, ct);
+
+        foreach (var sample in list.Where(p => p.IsSample))
+        {
+            if ((await ListProfilesAsync(ct)).Count > 1)
+            {
+                await profiles.DeleteCoreAsync(sample.Id, ct);
+                continue;
+            }
+            await RemoveSampleRowsAsync(sample.Id, ct);
+            await using var uow = await uowFactory.CreateForProfileAsync(sample.Id);
+            if (await uow.Profiles.GetAsync(sample.Id, ct) is { } kept)
+            {
+                kept.IsSample = false;
+                kept.UpdatedAt = clock.UtcNow;
+                await uow.SaveChangesAsync(ct);
+            }
+        }
+    }
+
+    private async Task RemoveSampleRowsAsync(Guid profileId, CancellationToken ct)
+    {
+        await using var uow = await uowFactory.CreateForProfileAsync(profileId);
         await uow.InTransactionAsync(async c =>
         {
-            foreach (var session in await uow.Sessions.GetSamplesAsync(c))
+            var sessions = await uow.Sessions.GetSamplesAsync(c);
+            var programs = await uow.Programs.GetSamplesAsync(c);
+            if (sessions.Count == 0 && programs.Count == 0) return false;
+            foreach (var session in sessions)
                 uow.Sessions.Remove(session);
             await uow.SaveChangesAsync(c);
-            foreach (var program in await uow.Programs.GetSamplesAsync(c))
+            foreach (var program in programs)
                 uow.Programs.Remove(program);
             await uow.SaveChangesAsync(c);
             await PersonalRecordService.RebuildAllAsync(uow, c);
             return true;
         }, ct);
+    }
+
+    private async Task<IReadOnlyList<Profile>> ListProfilesAsync(CancellationToken ct)
+    {
+        await using var uow = await uowFactory.CreateAsync();
+        return await uow.Profiles.ListAsync(ct);
     }
 
     private IEnumerable<WorkoutSession> BuildHistory(
