@@ -9,7 +9,7 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 
 - **Perfis locais**: várias pessoas no mesmo aparelho ou computador, cada uma com os próprios programas, treinos, histórico,
   recordes, favoritos, observações, exercícios personalizados e preferências (a biblioteca de exercícios é compartilhada).
-  Nome, foto, nascimento, sexo biológico, altura e objetivo opcionais; **PIN opcional** com código de recuperação;
+  Nome, foto, nascimento, sexo biológico, altura, objetivo e peso inicial opcionais; **PIN opcional** com código de recuperação;
   troca rápida (pelo avatar no Início ou pelo menu lateral no computador) e "Perguntar o perfil ao abrir" para aparelhos
   compartilhados. O PIN protege as telas do perfil, não o arquivo do banco.
 - **Início (dashboard)**: treino em andamento, programa ativo, próximo treino sugerido (dias agendados ou rodízio A→B→C),
@@ -34,13 +34,17 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 - **Histórico**: lista cronológica e calendário, filtros por período, programa, ficha, exercício e grupo muscular,
   detalhes completos de cada sessão, correção de registros (recalcula totais e recordes), exclusão com confirmação explícita,
   **comparação entre duas sessões** (inclusive de programas diferentes).
-- **Evolução**: por exercício — carga máxima, 1RM estimado, repetições, volume por sessão/semana/mês, frequência,
-  recordes; visão geral — volume, frequência, heatmap anual, séries por grupo muscular e sequências.
+- **Evolução**: segmentos **Treino** e **Corpo**. Por exercício — carga máxima, 1RM estimado, repetições, volume por
+  sessão/semana/mês, frequência, recordes; visão geral — volume, frequência, heatmap anual, séries por grupo muscular e sequências.
   Intervalos de 7 e 30 dias, 90 dias, 6 meses, 1 ano e todo o histórico. Métricas incompatíveis com o tipo de exercício não são exibidas.
-- **Backup**: exportação completa com **todos os perfis** (.zip com dados, versões, configurações, fotos e imagens), salvamento no aparelho
+- **Corpo e peso**: registro do peso (kg ou lb, conforme as preferências) com gordura corporal opcional, data e hora; correção e
+  exclusão; em Evolução › Corpo, último peso, variação, menor e maior peso do período, gordura corporal, gráficos de peso e de
+  gordura (último registro de cada dia) e os últimos registros; histórico completo por mês com a variação em relação ao registro
+  anterior; peso inicial ao criar o perfil. Cada registro guarda a origem (hoje, digitado no app; importações nas próximas etapas).
+- **Backup**: exportação completa com **todos os perfis** (.zip com dados, versões, peso, configurações, fotos e imagens), salvamento no aparelho
   (Android: `Downloads/GymTrack`; iOS: app Arquivos › No meu iPhone › GymTrack) ou compartilhamento (nuvem, e-mail...),
   restauração validada e **atômica** (com backup de segurança automático antes; aceita também backups de antes dos perfis),
-  exportação CSV do histórico do perfil em uso.
+  exportação CSV dos treinos e do peso do perfil em uso.
 - **Configurações** (de cada perfil): tema dourado em modo escuro (padrão), claro ou seguindo o sistema, kg ou lb, descanso padrão, incremento de carga, início da semana,
   RPE/RIR, tela ligada, cronômetro, som, vibração, notificações, feedback tátil; dados de exemplo num perfil de exemplo próprio, removível por inteiro.
 - **Privacidade**: sem cadastro, login, internet, telemetria ou publicidade — o APK nem solicita permissão de internet;
@@ -58,8 +62,8 @@ GymTrack.sln
 │   └── GymTrack.Desktop           App para computador (Avalonia): Windows, macOS e Linux
 ├── tests/
 │   ├── GymTrack.UnitTests         Regras de domínio, validação, formatação, comparação
-│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, versionamento, histórico, recuperação, recordes, backup
-│   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, perfis, navegação, fechamento
+│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, versionamento, histórico, recuperação, recordes, backup
+│   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, perfis, peso, navegação, fechamento
 ├── tools/                         Scripts de build do APK e dos pacotes para computador (PowerShell e bash)
 └── docs/licenses/                 Licenças das fontes, ícones e bibliotecas
 ```
@@ -200,10 +204,12 @@ entra direto no **Perfil principal**, com todos os dados de antes; dê a ele seu
 2. **+ Nova ficha** — "Treino A — Peito e tríceps"; adicione exercícios e configure séries, repetições, carga e descanso.
 3. **Início › Iniciar treino** — registre cada série tocando no ✓; o descanso começa automaticamente.
 4. **Finalizar** — veja o resumo, comparações e recordes. Consulte tudo depois em **Histórico** e **Evolução**.
-5. **Configurações › Exportar backup completo** — guarde uma cópia fora do aparelho periodicamente.
+5. **Evolução › Corpo › Registrar peso** — acompanhe o peso e, se quiser, a gordura corporal (de preferência sempre nas
+   mesmas condições, por exemplo ao acordar).
+6. **Configurações › Exportar backup completo** — guarde uma cópia fora do aparelho periodicamente.
 
 Para conhecer o app com dados, use **Carregar exemplo**: é criado um **perfil de exemplo** separado do seu (programa ABC +
-8 semanas fictícias), que pode ser removido por inteiro em Configurações › Dados de exemplo.
+8 semanas fictícias de treinos e pesagens), que pode ser removido por inteiro em Configurações › Dados de exemplo.
 
 ## Licenças de terceiros
 

@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.WeightHistoryPage"
+             x:DataType="vm:WeightHistoryViewModel">
+    <!-- Todos os registros de peso do perfil, agrupados por mês. -->
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <c:PageHeader Title="Histórico de peso" Subtitle="{Binding Summary}" BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Command="{Binding AddCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="icon small" Text="{x:Static h:Icons.Plus}" Foreground="{StaticResource OnAccentBrush}" />
+                            <TextBlock Text="Registrar peso" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Border Classes="card" Padding="32" IsVisible="{Binding IsEmpty}">
+                <StackPanel Spacing="12" HorizontalAlignment="Center">
+                    <TextBlock Classes="icon" Text="{x:Static h:Icons.Weight}" FontSize="48" HorizontalAlignment="Center" />
+                    <TextBlock Classes="body secondary wrap" TextAlignment="Center" MaxWidth="480" Text="Nenhum peso registrado neste perfil." />
+                    <Button Classes="primary" Content="Registrar peso" Command="{Binding AddCommand}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- Lista por mês -->
+            <ItemsControl ItemsSource="{Binding Groups}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="18" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WeightGroup">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="overline" Text="{Binding Title}" Margin="4,0,0,0" />
+                            <ItemsControl ItemsSource="{Binding}" ItemTemplate="{StaticResource WeightEntryTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" ColumnSpacing="12" RowSpacing="12" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

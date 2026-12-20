@@ -118,6 +118,24 @@ public enum BodyGoal
     Health = 5
 }
 
+/// <summary>
+/// Origem de um registro de saúde (peso hoje; passos e atividades nas próximas etapas). Identifica dados importados
+/// para nunca contar duas vezes a mesma medição vinda de fontes diferentes.
+/// </summary>
+public enum DataSource
+{
+    /// <summary>Digitado no GymTrack.</summary>
+    Manual = 1,
+    /// <summary>Importado de um arquivo.</summary>
+    FileImport = 2,
+    /// <summary>Health Connect (Android).</summary>
+    HealthConnect = 3,
+    /// <summary>HealthKit (iPhone).</summary>
+    HealthKit = 4,
+    /// <summary>Reservado: Samsung Health Data SDK, se um dia for usado (veja a análise da etapa 4).</summary>
+    SamsungHealth = 5
+}
+
 public enum ThemePreference
 {
     System = 0,

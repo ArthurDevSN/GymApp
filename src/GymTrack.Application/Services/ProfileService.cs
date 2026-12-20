@@ -4,6 +4,7 @@ using GymTrack.Application.Models;
 using GymTrack.Application.Text;
 using GymTrack.Domain.Common;
 using GymTrack.Domain.Entities;
+using GymTrack.Domain.Enums;
 
 namespace GymTrack.Application.Services;
 
@@ -32,23 +33,24 @@ public sealed class ProfileService(
     }
 
     /// <summary>
-    /// Cria um perfil com as preferências do perfil ativo (ou os padrões, no primeiro uso). Não troca de perfil:
-    /// para entrar nele, use <see cref="ProfileSession.ActivateAsync"/>.
+    /// Cria um perfil com as preferências do perfil ativo (ou os padrões, no primeiro uso). O peso inicial, se
+    /// informado (em kg), vira o primeiro registro de peso do perfil. Não troca de perfil: para entrar nele, use
+    /// <see cref="ProfileSession.ActivateAsync"/>.
     /// </summary>
-    public async Task<Guid> CreateAsync(ProfileInput input, CancellationToken ct = default) =>
-        await CreateCoreAsync(input, isSample: false, ct);
-
-    internal async Task<Guid> CreateCoreAsync(ProfileInput input, bool isSample, CancellationToken ct)
+    public async Task<Guid> CreateAsync(ProfileInput input, decimal? initialWeightKg = null, CancellationToken ct = default)
     {
-        Validate(input, clock.Today);
         var template = await settings.GetAsync(ct);
-        var profile = NewProfile(input.Name, isSample, clock.UtcNow);
+        Validate(input, clock.Today, initialWeightKg, template.WeightUnit);
+        var now = clock.UtcNow;
+        var profile = NewProfile(input.Name, isSample: false, now);
         Apply(profile, input);
 
         await using var uow = await uowFactory.CreateForProfileAsync(profile.Id);
         if (await uow.Profiles.NameExistsAsync(profile.Name, null, ct))
             throw new ValidationException(["Já existe um perfil com este nome."]);
         AddWithSettings(uow, profile, template);
+        if (initialWeightKg is { } kg)
+            uow.BodyMeasurements.Add(BodyMeasurementService.NewManual(kg, now, clock.Today, now));
         await uow.SaveChangesAsync(ct);
         return profile.Id;
     }
@@ -191,16 +193,20 @@ public sealed class ProfileService(
     internal static ProfileSummary ToSummary(Profile p, bool isActive) =>
         new(p.Id, p.Name, p.Initials, p.PhotoPath, isActive, p.IsSample, p.HasPin, p.LastUsedAt);
 
-    internal static void Validate(ProfileInput input, DateOnly today)
+    internal static void Validate(ProfileInput input, DateOnly today) =>
+        Validate(input, today, initialWeightKg: null, WeightUnit.Kg);
+
+    private static void Validate(ProfileInput input, DateOnly today, decimal? initialWeightKg, WeightUnit unit)
     {
-        new Validator()
+        var validator = new Validator()
             .Required(input.Name, "Nome", Profile.NameMaxLength)
             .Must(input.BirthDate is null || (input.BirthDate >= new DateOnly(1900, 1, 1) && input.BirthDate <= today),
                 "Informe uma data de nascimento válida.")
             .Must(input.HeightCm is null || input.HeightCm is >= 50 and <= 260, "A altura deve ficar entre 50 e 260 cm.")
             .Must(Enum.IsDefined(input.BiologicalSex), "Sexo biológico inválido.")
-            .Must(Enum.IsDefined(input.Goal), "Objetivo inválido.")
-            .ThrowIfInvalid();
+            .Must(Enum.IsDefined(input.Goal), "Objetivo inválido.");
+        BodyMeasurementService.ValidateWeight(validator, initialWeightKg, unit, required: false);
+        validator.ThrowIfInvalid();
     }
 
     private static void Apply(Profile profile, ProfileInput input)

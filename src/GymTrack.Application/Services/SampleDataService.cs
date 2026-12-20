@@ -7,7 +7,7 @@ using GymTrack.Domain.Enums;
 namespace GymTrack.Application.Services;
 
 /// <summary>
-/// Dados de demonstração (programa ABC e histórico de 8 semanas) num perfil próprio, o "Perfil de exemplo" (D11),
+/// Dados de demonstração (programa ABC e 8 semanas de treinos e de pesagens) num perfil próprio, o "Perfil de exemplo" (D11),
 /// removível por inteiro em Configurações sem afetar os perfis reais. Exemplos carregados antes dos perfis
 /// (marcados com IsSample) ficam no Perfil principal e saem pelo mesmo botão.
 /// </summary>
@@ -56,7 +56,8 @@ public sealed class SampleDataService(
         foreach (var profile in list)
         {
             await using var uow = await uowFactory.CreateForProfileAsync(profile.Id);
-            if ((await uow.Programs.GetSamplesAsync(ct)).Count > 0 || (await uow.Sessions.GetSamplesAsync(ct)).Count > 0)
+            if ((await uow.Programs.GetSamplesAsync(ct)).Count > 0 || (await uow.Sessions.GetSamplesAsync(ct)).Count > 0
+                || (await uow.BodyMeasurements.GetSamplesAsync(ct)).Count > 0)
                 return true;
         }
         return false;
@@ -132,6 +133,8 @@ public sealed class SampleDataService(
             {
                 foreach (var session in BuildHistory(program, versions, exercises, today))
                     uow.Sessions.Add(session);
+                foreach (var measurement in BuildBodyHistory(today, now))
+                    uow.BodyMeasurements.Add(measurement);
                 await uow.SaveChangesAsync(c);
                 await PersonalRecordService.RebuildAllAsync(uow, c);
             }
@@ -175,7 +178,10 @@ public sealed class SampleDataService(
         {
             var sessions = await uow.Sessions.GetSamplesAsync(c);
             var programs = await uow.Programs.GetSamplesAsync(c);
-            if (sessions.Count == 0 && programs.Count == 0) return false;
+            var measurements = await uow.BodyMeasurements.GetSamplesAsync(c);
+            if (sessions.Count == 0 && programs.Count == 0 && measurements.Count == 0) return false;
+            foreach (var measurement in measurements)
+                uow.BodyMeasurements.Remove(measurement);
             foreach (var session in sessions)
                 uow.Sessions.Remove(session);
             await uow.SaveChangesAsync(c);
@@ -263,6 +269,28 @@ public sealed class SampleDataService(
             }
             session.Complete(startedAt.AddMinutes(minute + 4));
             yield return session;
+        }
+    }
+
+    /// <summary>
+    /// Pesagens de exemplo: segundas e quintas de manhã nas 8 semanas, com leve queda e oscilação de um dia para
+    /// o outro; gordura corporal a cada duas semanas.
+    /// </summary>
+    private IEnumerable<BodyMeasurement> BuildBodyHistory(DateOnly today, DateTime now)
+    {
+        decimal[] swing = [0.3m, -0.2m, 0.1m, -0.4m, 0.2m, 0m, -0.1m, 0.3m];
+        var start = today.AddDays(-56);
+        var index = 0;
+        for (var date = start; date < today; date = date.AddDays(1))
+        {
+            if (date.DayOfWeek is not (DayOfWeek.Monday or DayOfWeek.Thursday)) continue;
+            var days = date.DayNumber - start.DayNumber;
+            var weight = Math.Round(84m - 0.04m * days + swing[index++ % swing.Length], 1);
+            var measuredAt = clock.ToUtc(date.ToDateTime(new TimeOnly(7, 15)));
+            var measurement = BodyMeasurementService.NewManual(weight, measuredAt, date, now, isSample: true);
+            if (date.DayOfWeek == DayOfWeek.Monday && days / 7 % 2 == 0)
+                measurement.BodyFatPercent = Math.Round(22m - 0.025m * days, 1);
+            yield return measurement;
         }
     }
 

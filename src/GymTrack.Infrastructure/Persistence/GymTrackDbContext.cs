@@ -77,6 +77,7 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
     public DbSet<WorkoutSessionExercise> SessionExercises => Set<WorkoutSessionExercise>();
     public DbSet<WorkoutSessionSet> SessionSets => Set<WorkoutSessionSet>();
     public DbSet<PersonalRecord> PersonalRecords => Set<PersonalRecord>();
+    public DbSet<BodyMeasurement> BodyMeasurements => Set<BodyMeasurement>();
     public DbSet<DeviceSettings> Settings => Set<DeviceSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -270,6 +271,24 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
             e.HasIndex(x => new { x.ProfileId, x.ExerciseId, x.RecordType });
             e.HasIndex(x => new { x.ProfileId, x.SessionDate });
+        });
+
+        m.Entity<BodyMeasurement>(e =>
+        {
+            e.ToTable("BodyMeasurements", t =>
+            {
+                t.HasCheckConstraint("CK_BodyMeasurements_HasValue", "\"WeightKg\" IS NOT NULL OR \"BodyFatPercent\" IS NOT NULL");
+                t.HasCheckConstraint("CK_BodyMeasurements_Weight", "\"WeightKg\" IS NULL OR (\"WeightKg\" > 0 AND \"WeightKg\" <= 1000)");
+                t.HasCheckConstraint("CK_BodyMeasurements_BodyFat", "\"BodyFatPercent\" IS NULL OR \"BodyFatPercent\" BETWEEN 0 AND 100");
+                t.HasCheckConstraint("CK_BodyMeasurements_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+            });
+            e.Property(x => x.ExternalId).HasMaxLength(BodyMeasurement.ExternalIdMaxLength);
+            e.Property(x => x.Origin).HasMaxLength(BodyMeasurement.OriginMaxLength);
+            OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
+            e.HasIndex(x => new { x.ProfileId, x.MeasuredOn });
+            // O mesmo registro de origem entra uma única vez por perfil (reimportar não duplica).
+            e.HasIndex(x => new { x.ProfileId, x.Source, x.ExternalId }).IsUnique().HasFilter("\"ExternalId\" IS NOT NULL");
+            e.HasIndex(x => x.IsSample);
         });
 
         m.Entity<Profile>(e =>

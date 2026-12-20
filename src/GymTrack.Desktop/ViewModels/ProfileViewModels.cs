@@ -193,7 +193,8 @@ public sealed partial class ProfileEditViewModel(
     ProfileSession session,
     ProfileFlow flow,
     BackupFlow backups,
-    FileDialogService files) : BaseViewModel(services), IQueryAttributable, ISaveable
+    FileDialogService files,
+    BodyMeasurementService body) : BaseViewModel(services), IQueryAttributable, ISaveable
 {
     private static readonly BiologicalSex[] Sexes = [BiologicalSex.NotInformed, BiologicalSex.Female, BiologicalSex.Male];
 
@@ -231,6 +232,13 @@ public sealed partial class ProfileEditViewModel(
     [ObservableProperty] public partial int SexIndex { get; set; }
     [ObservableProperty] public partial string HeightText { get; set; } = "";
     [ObservableProperty] public partial int GoalIndex { get; set; }
+
+    /// <summary>Peso inicial (novo perfil): vira o primeiro registro de peso, na unidade das preferências.</summary>
+    [ObservableProperty] public partial string WeightText { get; set; } = "";
+    [ObservableProperty] public partial string WeightLabel { get; set; } = "PESO";
+
+    /// <summary>Perfil em edição: o peso é um histórico, registrado na própria tela (Evolução › Corpo).</summary>
+    [ObservableProperty] public partial string LatestWeightText { get; set; } = "";
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowPinButtons))] public partial bool CanUsePin { get; set; }
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PinStatus), nameof(CanSetPin))] public partial bool HasPin { get; set; }
@@ -300,6 +308,11 @@ public sealed partial class ProfileEditViewModel(
 
     protected override async Task LoadAsync()
     {
+        WeightLabel = $"PESO ({UnitSymbol.ToUpperInvariant()})";
+        if (IsEditing)
+            LatestWeightText = await body.GetLatestWeightAsync() is { WeightKg: { } kg } latest
+                ? $"Último peso: {Labels.Weight(kg, Unit)} em {Labels.Date(latest.Date)}."
+                : "Nenhum peso registrado ainda.";
         // A foto escolhida e os campos digitados não são descartados quando a tela reaparece.
         if (_loaded || _id is not { } id) return;
         var profile = await profiles.GetAsync(id) ?? throw new NotFoundException("Perfil não encontrado.");
@@ -331,13 +344,13 @@ public sealed partial class ProfileEditViewModel(
                 await Navigation.GoBackAsync();
                 break;
             case "create":
-                var created = await profiles.CreateAsync(input);
+                var created = await profiles.CreateAsync(input, ParseInitialWeight());
                 if (await Dialogs.ConfirmAsync("Perfil criado", $"Entrar no perfil “{input.Name.Trim()}” agora?", "Entrar", "Agora não"))
                     await flow.SwitchToAsync(created);
                 if (session.ProfileId != created) await Navigation.GoBackAsync();
                 break;
             default:
-                var id = await profiles.CreateAsync(input);
+                var id = await profiles.CreateAsync(input, ParseInitialWeight());
                 await session.ActivateAsync(id);
                 await flow.EnterAsync();
                 break;
@@ -356,6 +369,14 @@ public sealed partial class ProfileEditViewModel(
             height,
             Goals[Math.Clamp(GoalIndex, 0, Goals.Length - 1)]);
     }
+
+    private decimal? ParseInitialWeight() =>
+        string.IsNullOrWhiteSpace(WeightText)
+            ? null
+            : NumberParser.WeightToKg(WeightText, Unit) ?? throw new ValidationException([$"Informe o peso em {UnitSymbol} (ex.: 72,5)."]);
+
+    [RelayCommand]
+    private Task RegisterWeight() => Navigation.GoToAsync(nameof(WeightEntryPage));
 
     /// <summary>Primeiro uso: quem troca de computador restaura o backup do anterior ou do celular (com todos os perfis).</summary>
     [RelayCommand]
@@ -479,8 +500,9 @@ public sealed partial class ProfileEditViewModel(
         var counts = await profiles.CountDataAsync(id);
         DeleteSummary =
             $"Serão apagados para sempre {Labels.Count(counts.Programs, "programa", "programas")}, " +
-            $"{Labels.Count(counts.Sessions, "treino", "treinos")} e " +
-            $"{Labels.Count(counts.CustomExercises, "exercício personalizado", "exercícios personalizados")}, " +
+            $"{Labels.Count(counts.Sessions, "treino", "treinos")}, " +
+            $"{Labels.Count(counts.CustomExercises, "exercício personalizado", "exercícios personalizados")} e " +
+            $"{Labels.Count(counts.BodyMeasurements, "registro de peso", "registros de peso")}, " +
             "além de recordes, fotos e preferências deste perfil. Nenhuma cópia fica guardada no computador.";
         DeleteNameHint = $"Digite “{_savedName}” para confirmar";
         DeleteName = DeletePin = "";

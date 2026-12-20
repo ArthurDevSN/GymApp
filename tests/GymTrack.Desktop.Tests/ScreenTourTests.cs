@@ -128,6 +128,39 @@ public sealed class ScreenTourTests
         await Ui.SettleAsync(400);
         Ui.Capture($"18-evolucao-{theme}");
 
+        // Evolução › Corpo (pesagens do exemplo), histórico de peso, correção e novo registro.
+        var progressView = (ProgressViewModel)nav.Current!.ViewModel;
+        await progressView.SelectSegmentCommand.ExecuteAsync(progressView.Segments.First(c => c.Label == "Corpo"));
+        await Ui.SettleAsync(1500); // os gráficos de linha terminam a animação de entrada
+        Assert.True(progressView.HasBodyData);
+        Assert.True(progressView.HasWeightChart);
+        Assert.NotEmpty(progressView.RecentWeights);
+        Ui.Capture($"18b-evolucao-corpo-{theme}");
+        await progressView.OpenWeightHistoryCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.Equal("WeightHistoryPage", nav.Current!.Route);
+        var weights = (WeightHistoryViewModel)nav.Current.ViewModel;
+        Assert.True(weights.HasEntries);
+        Ui.Capture($"18c-peso-historico-{theme}");
+        await weights.OpenCommand.ExecuteAsync(weights.Groups[0][0]);
+        await Ui.SettleAsync();
+        var weightEdit = (WeightEntryViewModel)nav.Current!.ViewModel;
+        Assert.True(weightEdit.IsEditing);
+        Assert.True(weightEdit.IsSample);
+        Ui.Capture($"18d-peso-editar-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        await weights.AddCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.False(((WeightEntryViewModel)nav.Current!.ViewModel).IsEditing);
+        Ui.Capture($"18e-peso-registrar-{theme}");
+        await nav.GoBackAsync();
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        // A Evolução volta ao segmento Treino para o tour do outro tema.
+        await progressView.SelectSegmentCommand.ExecuteAsync(progressView.Segments.First(c => c.Label == "Treino"));
+        await Ui.SettleAsync();
+
         await nav.SelectSectionAsync(AppSection.Settings);
         await Ui.SettleAsync();
         Ui.Capture($"19-configuracoes-{theme}");

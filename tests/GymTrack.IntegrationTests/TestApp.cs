@@ -19,6 +19,9 @@ public sealed class FakeClock : IClock
     public DateTime LocalNow => UtcNow.AddHours(-3);
     public DateOnly Today => DateOnly.FromDateTime(LocalNow);
 
+    public DateTime ToUtc(DateTime local) => DateTime.SpecifyKind(local.AddHours(3), DateTimeKind.Utc);
+    public DateTime ToLocal(DateTime utc) => DateTime.SpecifyKind(utc.AddHours(-3), DateTimeKind.Unspecified);
+
     public void Advance(TimeSpan span) => UtcNow = UtcNow.Add(span);
 }
 

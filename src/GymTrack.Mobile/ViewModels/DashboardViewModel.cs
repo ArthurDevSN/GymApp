@@ -210,7 +210,7 @@ public sealed partial class DashboardViewModel(
     private Task LoadSample() => RunAsync(async () =>
     {
         if (!await Dialogs.ConfirmAsync("Carregar dados de exemplo?",
-                $"Será criado o “{SampleDataService.SampleProfileName}”, separado do seu, com um programa ABC e 8 semanas de treinos fictícios para demonstração. Seus dados não mudam. Você pode removê-lo a qualquer momento em Configurações › Dados de exemplo.",
+                $"Será criado o “{SampleDataService.SampleProfileName}”, separado do seu, com um programa ABC e 8 semanas de treinos e pesagens fictícios para demonstração. Seus dados não mudam. Você pode removê-lo a qualquer momento em Configurações › Dados de exemplo.",
                 "Carregar"))
             return;
         var sampleProfileId = await samples.LoadAsync();

@@ -32,15 +32,37 @@ internal static class RangeChips
         ChipItem.Create(command, All.Select(r => (r.Label, (int)r.Range, r.Range == selected)).ToArray());
 }
 
-public sealed partial class ProgressViewModel(AppServices services, ProgressService progress) : BaseViewModel(services)
+/// <summary>Evolução: segmentos Treino (volume, frequência, grupos e exercícios) e Corpo (peso e gordura corporal).</summary>
+public sealed partial class ProgressViewModel(AppServices services, ProgressService progress, BodyMeasurementService body) : BaseViewModel(services)
 {
+    private ObservableCollection<ChipItem>? _segments;
     private ObservableCollection<ChipItem>? _ranges;
     private ObservableCollection<ChipItem>? _modes;
     private OverviewProgress? _overview;
     private IReadOnlyList<ExerciseUsage> _usage = [];
 
+    public ObservableCollection<ChipItem> Segments => _segments ??= ChipItem.Create(SelectSegmentCommand, ("Treino", 0, true), ("Corpo", 1, false));
     public ObservableCollection<ChipItem> Ranges => _ranges ??= RangeChips.Create(SelectRangeCommand, ProgressRange.Days90);
     public ObservableCollection<ChipItem> Modes => _modes ??= ChipItem.Create(SelectModeCommand, ("Semanal", 0, true), ("Mensal", 1, false));
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsTraining))] public partial bool IsBody { get; set; }
+    public bool IsTraining => !IsBody;
+
+    // ---------- Corpo ----------
+    [ObservableProperty] public partial IReadOnlyList<StatItem> BodyStats { get; set; } = [];
+    [ObservableProperty] public partial bool HasBodyData { get; set; }
+    [ObservableProperty] public partial bool ShowNoBodyData { get; set; }
+    [ObservableProperty] public partial bool HasWeightChart { get; set; }
+    [ObservableProperty] public partial bool ShowNoWeightInRange { get; set; }
+    [ObservableProperty] public partial bool HasBodyFatChart { get; set; }
+    [ObservableProperty] public partial string WeightChartTitle { get; set; } = "Peso";
+    [ObservableProperty] public partial ISeries[] WeightSeries { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] WeightX { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] WeightY { get; set; } = [];
+    [ObservableProperty] public partial ISeries[] BodyFatSeries { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] BodyFatX { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] BodyFatY { get; set; } = [];
+    public ObservableCollection<WeightEntryItem> RecentWeights { get; } = [];
 
     [ObservableProperty] public partial IReadOnlyList<StatItem> Stats { get; set; } = [];
     [ObservableProperty] public partial ISeries[] VolumeSeries { get; set; } = [];
@@ -58,9 +80,14 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
     public ObservableCollection<MuscleShareItem> Muscles { get; } = [];
     public ObservableCollection<UsageItem> ExercisesWithHistory { get; } = [];
 
-    protected override async Task LoadAsync()
+    private ProgressRange SelectedRange => (ProgressRange)(Ranges.FirstOrDefault(c => c.IsSelected)?.Value ?? (int)ProgressRange.Days90);
+
+    // Só o segmento visível é carregado (o outro carrega ao ser escolhido).
+    protected override Task LoadAsync() => IsBody ? LoadBodyAsync() : LoadTrainingAsync();
+
+    private async Task LoadTrainingAsync()
     {
-        var range = (ProgressRange)(Ranges.FirstOrDefault(c => c.IsSelected)?.Value ?? (int)ProgressRange.Days90);
+        var range = SelectedRange;
         _overview = await progress.GetOverviewAsync(range);
         _usage = await progress.GetExercisesWithHistoryAsync();
         FirstDayOfWeek = Services.Settings.Current.FirstDayOfWeek;
@@ -84,6 +111,44 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
         foreach (var m in o.MuscleGroups)
             Muscles.Add(new MuscleShareItem(m.Name, Labels.Count(m.Sets, "série", "séries"), (double)m.Sets / max));
         ApplySearch();
+    }
+
+    private async Task LoadBodyAsync()
+    {
+        var p = await body.GetProgressAsync(SelectedRange);
+        var unit = Unit;
+        var symbol = UnitConverter.Symbol(unit);
+        var summary = p.WeightSummary;
+        string W(decimal? kg) => kg is { } v ? Labels.Weight(v, unit) : "—";
+        HasBodyData = p.HasAny;
+        ShowNoBodyData = !p.HasAny;
+        BodyStats =
+        [
+            new StatItem("Último peso", W(p.LatestWeight?.WeightKg), Icons.Weight),
+            new StatItem("Variação no período", summary.Change is { } change ? Labels.SignedWeight(change, unit) : "—",
+                summary.Change switch { < 0 => Icons.TrendDown, > 0 => Icons.TrendUp, _ => Icons.Equal }),
+            new StatItem("Menor no período", W(summary.Min), Icons.ArrowDown),
+            new StatItem("Maior no período", W(summary.Max), Icons.ArrowUp),
+            new StatItem("Gordura corporal", p.LatestBodyFat?.BodyFatPercent is { } fat ? Labels.Percent(fat) : "—", Icons.Ruler),
+            new StatItem("Registros no período", p.EntriesInRange.ToString(), Icons.CalendarCheck)
+        ];
+
+        HasWeightChart = p.Weights.Count > 0;
+        ShowNoWeightInRange = p.HasAny && !HasWeightChart;
+        WeightChartTitle = $"Peso ({symbol})";
+        WeightSeries = ChartFactory.Line(p.Weights.Select(v => (v.Date.ToDateTime(TimeOnly.MinValue), (double)UnitConverter.ToDisplay(v.Value, unit))),
+            "Peso", v => $"{v:0.#} {symbol}");
+        WeightX = ChartFactory.DateAxis(TimeSpan.FromDays(1), x => x.ToString("dd/MM", Labels.Culture));
+        WeightY = ChartFactory.ValueAxis(v => $"{v:0.#}", null);
+        HasBodyFatChart = p.BodyFat.Count > 0;
+        BodyFatSeries = ChartFactory.Line(p.BodyFat.Select(v => (v.Date.ToDateTime(TimeOnly.MinValue), (double)v.Value)),
+            "Gordura corporal", v => $"{v:0.#}%");
+        BodyFatX = ChartFactory.DateAxis(TimeSpan.FromDays(1), x => x.ToString("dd/MM", Labels.Culture));
+        BodyFatY = ChartFactory.ValueAxis(v => $"{v:0.#}%", null);
+
+        RecentWeights.Clear();
+        foreach (var entry in p.Recent)
+            RecentWeights.Add(WeightEntryItem.From(entry, null, unit, OpenWeightEntryCommand));
     }
 
     private void BuildCharts()
@@ -113,11 +178,28 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
     }
 
     [RelayCommand]
+    private Task SelectSegment(ChipItem chip)
+    {
+        ChipItem.SelectOnly(Segments, chip);
+        IsBody = chip.Value == 1;
+        return RunAsync(LoadAsync);
+    }
+
+    [RelayCommand]
     private Task SelectRange(ChipItem chip)
     {
         ChipItem.SelectOnly(Ranges, chip);
         return RunAsync(LoadAsync);
     }
+
+    [RelayCommand]
+    private Task RegisterWeight() => Navigation.GoToAsync(nameof(WeightEntryPage));
+
+    [RelayCommand]
+    private Task OpenWeightEntry(WeightEntryItem item) => Navigation.GoToAsync(nameof(WeightEntryPage), Params(("id", item.Id)));
+
+    [RelayCommand]
+    private Task OpenWeightHistory() => Navigation.GoToAsync(nameof(WeightHistoryPage));
 
     [RelayCommand]
     private void SelectMode(ChipItem chip)

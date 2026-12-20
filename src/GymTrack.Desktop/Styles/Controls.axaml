@@ -3,6 +3,11 @@
         xmlns:c="using:GymTrack.Desktop.Controls">
     <!-- Design system do GymTrack para computador: mesmas cores e hierarquia do app de celular. -->
 
+    <Styles.Resources>
+        <!-- Hora e minuto centralizados, com a altura dos outros campos (o tema Fluent usa 0,3,0,6). -->
+        <Thickness x:Key="TimePickerHostPadding">0,8,0,8</Thickness>
+    </Styles.Resources>
+
     <!-- ===== Texto ===== -->
     <Style Selector="TextBlock">
         <Setter Property="TextWrapping" Value="NoWrap" />
@@ -625,6 +630,13 @@
         <Setter Property="FirstDayOfWeek" Value="Monday" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    </Style>
+
+    <Style Selector="TimePicker">
+        <Setter Property="ClockIdentifier" Value="24HourClock" />
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
     </Style>

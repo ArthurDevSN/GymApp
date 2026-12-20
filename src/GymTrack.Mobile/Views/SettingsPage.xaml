@@ -122,7 +122,8 @@
                     <Button Text="Exportar backup completo" Command="{Binding ExportBackupCommand}" />
                     <Button Text="Restaurar backup" Style="{StaticResource SecondaryButton}" Command="{Binding RestoreBackupCommand}" />
                     <Button Text="Exportar histórico (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCsvCommand}" />
-                    <Label Text="O backup (.zip) inclui todos os perfis, com programas, versões das fichas, treinos, recordes, configurações, fotos e imagens personalizadas. O CSV traz o histórico do perfil em uso. Salve uma cópia no aparelho e outra fora dele (nuvem, e-mail ou computador)."
+                    <Button Text="Exportar peso (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ExportWeightCsvCommand}" />
+                    <Label Text="O backup (.zip) inclui todos os perfis, com programas, versões das fichas, treinos, recordes, peso, configurações, fotos e imagens personalizadas. Os arquivos CSV trazem os treinos e o peso do perfil em uso. Salve uma cópia no aparelho e outra fora dele (nuvem, e-mail ou computador)."
                            Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
             </Border>
@@ -130,7 +131,7 @@
             <Label Text="Dados de exemplo" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="Um perfil de exemplo, separado do seu, com um programa ABC e 8 semanas de treinos fictícios para conhecer gráficos e histórico. Para vê-lo, troque de perfil; ele pode ser removido por inteiro sem afetar seus dados."
+                    <Label Text="Um perfil de exemplo, separado do seu, com um programa ABC e 8 semanas de treinos e pesagens fictícios para conhecer gráficos e histórico. Para vê-lo, troque de perfil; ele pode ser removido por inteiro sem afetar seus dados."
                            Style="{StaticResource Caption}" />
                     <Button Text="Carregar dados de exemplo" Style="{StaticResource SecondaryButton}" Command="{Binding LoadSampleCommand}" IsVisible="{Binding ShowLoadSample}" />
                     <Button Text="Remover dados de exemplo" Style="{StaticResource DangerButton}" Command="{Binding RemoveSampleCommand}" IsVisible="{Binding HasSampleData}" />

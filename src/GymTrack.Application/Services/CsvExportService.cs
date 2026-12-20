@@ -9,10 +9,10 @@ using GymTrack.Domain.Services;
 namespace GymTrack.Application.Services;
 
 /// <summary>
-/// Exporta o histórico em CSV (uma linha por série). Usa ";" como separador e vírgula decimal,
-/// formato aberto diretamente pelo Excel/Planilhas em português.
+/// Exporta em CSV o histórico de treinos (uma linha por série) e o de peso (uma linha por registro) do perfil
+/// ativo. Usa ";" como separador e vírgula decimal, formato aberto diretamente pelo Excel/Planilhas em português.
 /// </summary>
-public sealed class CsvExportService(IUnitOfWorkFactory uowFactory)
+public sealed class CsvExportService(IUnitOfWorkFactory uowFactory, IClock clock)
 {
     private static readonly CultureInfo PtBr = Labels.Culture;
 
@@ -22,6 +22,8 @@ public sealed class CsvExportService(IUnitOfWorkFactory uowFactory)
         "Equipamento", "Série", "Tipo de série", "Repetições", "Carga (kg)", "Duração (s)", "Distância (m)", "RPE", "RIR",
         "Concluída", "Volume (kg)", "Observações da série", "Observações do exercício", "Observações do treino"
     ];
+
+    public static readonly string[] WeightHeader = ["Data", "Hora", "Peso (kg)", "Gordura corporal (%)", "Origem"];
 
     public async Task<string> BuildCsvAsync(CancellationToken ct = default)
     {
@@ -69,6 +71,33 @@ public sealed class CsvExportService(IUnitOfWorkFactory uowFactory)
                     sb.AppendLine(string.Join(';', row.Select(Escape)));
                 }
             }
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Peso e gordura corporal, do registro mais antigo para o mais recente.</summary>
+    public async Task<string> BuildWeightCsvAsync(CancellationToken ct = default)
+    {
+        await using var uow = await uowFactory.CreateAsync();
+        var measurements = await uow.BodyMeasurements.ListAsync(null, null, ct);
+        return BuildWeight(measurements, clock);
+    }
+
+    internal static string BuildWeight(IEnumerable<BodyMeasurement> measurements, IClock clock)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Join(';', WeightHeader.Select(Escape)));
+        foreach (var m in measurements)
+        {
+            string[] row =
+            [
+                m.MeasuredOn.ToString("dd/MM/yyyy", PtBr),
+                clock.ToLocal(m.MeasuredAt).ToString("HH:mm", PtBr),
+                m.WeightKg?.ToString("0.##", PtBr) ?? "",
+                m.BodyFatPercent?.ToString("0.#", PtBr) ?? "",
+                m.Origin ?? Labels.Source(m.Source)
+            ];
+            sb.AppendLine(string.Join(';', row.Select(Escape)));
         }
         return sb.ToString();
     }

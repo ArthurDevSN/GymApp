@@ -26,7 +26,7 @@ para não ir ao iCloud): nada sai do aparelho sem uma exportação feita pelo us
   (veja "Perfis locais" em ARCHITECTURE.md). Exercícios personalizados e imagens importadas têm `OwnerProfileId`; a biblioteca
   padrão fica com `OwnerProfileId = NULL` e é compartilhada.
 - **`decimal` → `REAL`** (conversão global): o SQLite não ordena nem agrega `decimal` gravado como texto.
-- **`DateTime` sempre em UTC** (`UtcDateTimeConverter`); datas de calendário usam `DateOnly` (`SessionDate`, `StartDate`, `EndDate`).
+- **`DateTime` sempre em UTC** (`UtcDateTimeConverter`); datas de calendário usam `DateOnly` (`SessionDate`, `MeasuredOn`, `StartDate`, `EndDate`).
 - **Enums como inteiros** com valores explícitos (seguro para mudanças de ordem). Ver `src/GymTrack.Domain/Enums/Enums.cs`.
 - `PRAGMA foreign_keys=ON` (string de conexão) e `PRAGMA journal_mode=WAL` (inicialização).
 - Campos de texto têm tamanho máximo (validação também na camada de aplicação).
@@ -57,6 +57,7 @@ erDiagram
     WorkoutSessionExercises ||--o{ WorkoutSessionSets : ""
     Exercises ||--o{ PersonalRecords : ""
     WorkoutSessions ||--o{ PersonalRecords : ""
+    Profiles ||--o{ BodyMeasurements : "ProfileId"
 ```
 
 ## Tabelas
@@ -65,7 +66,7 @@ erDiagram
 
 **`Profiles`** — perfis locais.
 `Id`, `Name` (40), `PhotoPath` (400, em `media/user/`), `BirthDate`, `BiologicalSex` (0 não informado, 1 feminino, 2 masculino),
-`HeightCm` (`CK_Profiles_Height`: 50–260), `Goal` (0 não informado, 1 perder gordura, 2 manter, 3 ganhar massa, 4 desempenho),
+`HeightCm` (`CK_Profiles_Height`: 50–260), `Goal` (0 não informado, 1 perder gordura, 2 manter, 3 ganhar massa, 4 desempenho, 5 saúde),
 `PinHash`, `RecoveryCodeHash` (200; PBKDF2-SHA256 com sal, nunca o PIN), `IsSample`, `CreatedAt`, `UpdatedAt`, `LastUsedAt`.
 
 **`ProfileSettings`** — preferências de cada perfil (uma linha por perfil, `ProfileId` único): tema, unidade (kg/lb), descanso padrão,
@@ -153,6 +154,22 @@ As 8 tabelas de planejamento e histórico (`TrainingPrograms`, `WorkoutTemplates
 `WorkoutSessions`, `WorkoutSessionExercises`, `WorkoutSessionSets`, `PersonalRecords`) têm `ProfileId`.
 As cargas são sempre gravadas em **kg**; a conversão para lb acontece apenas na exibição/entrada.
 
+### Corpo
+
+**`BodyMeasurements`** — histórico de peso e gordura corporal de cada perfil (uma linha por medição).
+`Id`, `ProfileId`, `MeasuredAt` (UTC), `MeasuredOn` (dia local da medição), `WeightKg` (sempre em kg), `BodyFatPercent`,
+`Source` (1 manual, 2 arquivo, 3 Health Connect, 4 HealthKit, 5 reservado para o Samsung Health), `ExternalId` (200, identificador
+do registro na origem), `Origin` (120, nome legível da origem), `IsSample`, `CreatedAt`, `UpdatedAt`.
+- `CK_BodyMeasurements_HasValue` (peso ou gordura), `CK_BodyMeasurements_Weight` (> 0 e ≤ 1000 kg), `CK_BodyMeasurements_BodyFat`
+  (0–100%) e `CK_BodyMeasurements_Source`. A aplicação é mais estrita: peso de 20 a 400 kg (45 a 880 lb, conferido na unidade
+  digitada), gordura de 2% a 75%, sem data no futuro.
+- Índices: (`ProfileId`, `MeasuredOn`), `IsSample` e o único **filtrado** `IX_BodyMeasurements_ProfileId_Source_ExternalId`
+  (`ExternalId IS NOT NULL`): o mesmo registro de uma origem entra uma vez só por perfil, então reimportar não duplica.
+- Registros manuais têm `ExternalId` e `Origin` nulos e podem ser corrigidos; os importados (próximas etapas) só podem ser excluídos.
+- Uma coluna por métrica (em vez de linhas "tipo + valor"): o registro manual guarda peso e gordura juntos e a correção não precisa
+  manter pares de linhas; uma importação que traz cada métrica num registro próprio grava uma linha por registro.
+- O gráfico e os resumos usam o **último registro de cada dia** (`BodyMetrics.DailyLast`); a lista mostra todos.
+
 ### Aparelho
 
 **`UserSettings`** — linha única do aparelho (`DeviceSettings` no código): `LibraryVersion`, `LastBackupAt`, `ActiveProfileId`
@@ -180,7 +197,7 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   o banco — nem nas aberturas seguintes, para não copiar de novo um banco atualizado pela metade por cima da cópia boa. A tela
   inicial explica o problema e oferece restaurar a cópia de antes da atualização (o banco que falhou é guardado ao lado, como
   `.falhou`, para análise); a próxima abertura tenta atualizar de novo.
-- Migrações: `20261205124209_InitialCreate` e `20261218191126_AddProfiles`.
+- Migrações: `20261205124209_InitialCreate`, `20261218191126_AddProfiles` e `20261219130722_AddBodyMeasurements`.
 - **`AddProfiles`** (perfis locais): cria `Profiles`, `ProfileSettings` e `ProfileExerciseStates`, acrescenta `ProfileId` às 8 tabelas
   do treino e `OwnerProfileId` a exercícios e imagens, e refaz os índices por perfil. Num banco já usado, tudo o que existe vai para
   um **"Perfil principal"**: preferências copiadas de `UserSettings`, camada pessoal do catálogo copiada de `Exercises` (a imagem
@@ -190,6 +207,8 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   pela comparação com a conversão de um backup do formato 1 e por cinco anos de histórico (~26,5 mil séries: cerca de 0,5 s no ambiente
   de testes, somando a cópia de segurança, a migração e a conferência).
   O `Down` existe só para desenvolvimento: devolve às colunas antigas os dados do perfil ativo, e os demais perfis ficam misturados.
+- **`AddBodyMeasurements`** (corpo e peso): só cria a tabela `BodyMeasurements`, com os índices e as verificações acima e a FK
+  `RESTRICT` para `Profiles`; nenhuma tabela existente muda. O peso inicial informado ao criar um perfil vira o primeiro registro.
 - Criar uma nova migração (sem perda de dados):
 
   ```bash
@@ -213,12 +232,14 @@ Arquivo `.zip`:
 
 | Entrada | Conteúdo |
 |---|---|
-| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 2, versão do app e do schema, data, perfis, SHA-256 de `data.json` |
-| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, estado do aparelho) |
+| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 3, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
+| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e gordura corporal, estado do aparelho) |
 | `media/user/*` | imagens importadas e fotos de perfil |
 
 A restauração valida formato, versão, hash e consistência referencial (inclusive que nenhuma linha aponte para dados de outro perfil)
 antes de alterar qualquer coisa, salva uma cópia de segurança dos dados atuais e substitui os dados de todos os perfis em uma única
 transação (falha = nada muda); depois recalcula os recordes de cada perfil. Backups do **formato 1** (antes dos perfis) são convertidos
-com as mesmas regras da migração `AddProfiles` (tudo vai para o "Perfil principal"). A exportação CSV traz o histórico do perfil em uso,
-com `;` e decimais com vírgula (Excel pt-BR).
+com as mesmas regras da migração `AddProfiles` (tudo vai para o "Perfil principal"); os do **formato 2** (antes do peso) restauram
+sem registros de peso. Medições sem valor, fora das faixas do banco, com origem desconhecida ou importadas em duplicidade no mesmo
+perfil são recusadas na validação. As exportações CSV trazem os treinos (`gymtrack-historico-….csv`) e o peso (`gymtrack-peso-….csv`: data, hora,
+peso em kg, gordura e origem) do perfil em uso, com `;` e decimais com vírgula (Excel pt-BR).

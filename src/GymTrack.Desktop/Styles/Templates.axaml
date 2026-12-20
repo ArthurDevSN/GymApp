@@ -37,6 +37,32 @@
         </Button>
     </DataTemplate>
 
+    <!-- Registro de peso (Evolução › Corpo e histórico de peso). -->
+    <DataTemplate x:Key="WeightEntryTemplate" x:DataType="vm:WeightEntryItem">
+        <Button Classes="item" Padding="12" Command="{Binding TapCommand}" CommandParameter="{Binding}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+                <Border Classes="soft" Padding="8,6" Width="58" VerticalAlignment="Center">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Day}" FontSize="20" FontWeight="ExtraBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Classes="small" FontSize="11" Text="{Binding Month}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="body semibold num trim" Text="{Binding Weight}" FontSize="16" />
+                    <TextBlock Classes="small trim" Text="{Binding Details}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Classes="small num" Text="{Binding Change}" HorizontalAlignment="Right" IsVisible="{Binding HasChange}" />
+                    <Border Classes="pill" Padding="6,0" IsVisible="{Binding IsSample}" HorizontalAlignment="Right">
+                        <TextBlock Classes="small" FontSize="10" Text="Exemplo" />
+                    </Border>
+                </StackPanel>
+                <TextBlock Grid.Column="3" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" />
+            </Grid>
+        </Button>
+    </DataTemplate>
+
     <!-- Indicador (ícone, valor e rótulo). -->
     <DataTemplate x:Key="StatTemplate" x:DataType="vm:StatItem">
         <Border Classes="card" Padding="16,14">

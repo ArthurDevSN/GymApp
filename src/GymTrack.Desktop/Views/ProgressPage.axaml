@@ -8,127 +8,205 @@
              x:DataType="vm:ProgressViewModel">
     <ScrollViewer>
         <StackPanel Classes="page">
-            <c:PageHeader Title="Evolução" Subtitle="Volume, frequência, grupos musculares e cargas ao longo do tempo" />
+            <c:PageHeader Title="Evolução" Subtitle="{Binding Subtitle}">
+                <c:PageHeader.Actions>
+                    <ItemsControl ItemsSource="{Binding Segments}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
 
             <ItemsControl ItemsSource="{Binding Ranges}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}" />
 
-            <Border Classes="card" Padding="24" IsVisible="{Binding ShowNoData}">
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="icon" Text="{x:Static h:Icons.Chart}" FontSize="44" HorizontalAlignment="Left" />
-                    <TextBlock Classes="h3" Text="Sem dados ainda" />
-                    <TextBlock Classes="body secondary wrap"
-                               Text="Finalize seus primeiros treinos para acompanhar volume, frequência, cargas e recordes ao longo do tempo." />
-                </StackPanel>
-            </Border>
-
-            <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource StatTemplate}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Columns="3" ColumnSpacing="12" RowSpacing="12" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-
-            <Grid ColumnDefinitions="*,Auto" MinHeight="36">
-                <TextBlock Classes="section" Text="Volume e frequência" VerticalAlignment="Center" />
-                <ItemsControl Grid.Column="1" ItemsSource="{Binding Modes}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}" />
-            </Grid>
-            <Grid ColumnDefinitions="3*,2*" ColumnSpacing="16">
-                <Border Classes="card" Padding="12,16">
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="overline" Text="VOLUME DE TREINO" Margin="8,0" />
-                        <lvc:CartesianChart Height="240" Series="{Binding VolumeSeries}" XAxes="{Binding VolumeX}" YAxes="{Binding VolumeY}"
-                                            TooltipPosition="Top" />
+            <!-- ===== Corpo: peso e gordura corporal ===== -->
+            <StackPanel Spacing="20" IsVisible="{Binding IsBody}">
+                <Border Classes="card" Padding="24" IsVisible="{Binding ShowNoBodyData}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="icon" Text="{x:Static h:Icons.Weight}" FontSize="44" HorizontalAlignment="Left" />
+                        <TextBlock Classes="h3" Text="Nenhum peso registrado" />
+                        <TextBlock Classes="body secondary wrap"
+                                   Text="Registre o seu peso e, se quiser, a gordura corporal para acompanhar a evolução do corpo junto com a dos treinos." />
+                        <Button Classes="primary" Content="Registrar peso" Command="{Binding RegisterWeightCommand}" HorizontalAlignment="Left"
+                                Margin="0,8,0,0" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="1" Classes="card" Padding="12,16">
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="overline" Text="FREQUÊNCIA DE TREINOS" Margin="8,0" />
-                        <lvc:CartesianChart Height="240" Series="{Binding FrequencySeries}" XAxes="{Binding FrequencyX}" YAxes="{Binding FrequencyY}"
-                                            TooltipPosition="Top" />
-                    </StackPanel>
-                </Border>
-            </Grid>
 
-            <Grid ColumnDefinitions="3*,2*" ColumnSpacing="16">
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="section" Text="Calendário de atividades" />
-                    <Border Classes="card">
-                        <StackPanel Spacing="10">
-                            <c:HeatmapView Cells="{Binding Heatmap}" FirstDayOfWeek="{Binding FirstDayOfWeek}" CellSize="18" />
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Classes="small" FontSize="11" Text="Menos" VerticalAlignment="Center" Margin="0,0,2,0" />
-                                <!-- Mesmas intensidades do HeatmapView (cor de gráfico com 32%, 55%, 78% e 100%) -->
-                                <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource LineBrush}" />
-                                <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource ChartAccentBrush}" Opacity="0.32" />
-                                <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource ChartAccentBrush}" Opacity="0.55" />
-                                <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource ChartAccentBrush}" Opacity="0.78" />
-                                <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource ChartAccentBrush}" />
-                                <TextBlock Classes="small" FontSize="11" Text="Mais séries" VerticalAlignment="Center" Margin="2,0,0,0" />
+                <StackPanel Spacing="20" IsVisible="{Binding HasBodyData}">
+                    <ItemsControl ItemsSource="{Binding BodyStats}" ItemTemplate="{StaticResource StatTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" ColumnSpacing="12" RowSpacing="12" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                        <TextBlock Classes="section" Text="Peso e gordura corporal" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="primary" Command="{Binding RegisterWeightCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Classes="icon small" Text="{x:Static h:Icons.Plus}" Foreground="{StaticResource OnAccentBrush}" />
+                                <TextBlock Text="Registrar peso" VerticalAlignment="Center" />
                             </StackPanel>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="10" IsVisible="{Binding HasData}">
-                    <TextBlock Classes="section" Text="Séries por grupo muscular" />
-                    <Border Classes="card">
-                        <Panel>
-                            <TextBlock Classes="caption" Text="Nenhuma série no período selecionado." IsVisible="{Binding !Muscles.Count}" />
-                            <ItemsControl ItemsSource="{Binding Muscles}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="10" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:MuscleShareItem">
-                                        <StackPanel Spacing="4">
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock Classes="body semibold trim" Text="{Binding Name}" FontSize="13" />
-                                                <TextBlock Grid.Column="1" Classes="small num" Text="{Binding SetsText}" />
-                                            </Grid>
-                                            <ProgressBar Value="{Binding Fraction}" Maximum="1" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Panel>
-                    </Border>
-                </StackPanel>
-            </Grid>
+                        </Button>
+                    </Grid>
+                    <Grid ColumnDefinitions="3*,2*" ColumnSpacing="16">
+                        <Border Classes="card" Padding="12,16">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="overline" Text="{Binding WeightChartTitle}" Margin="8,0" />
+                                <lvc:CartesianChart Height="240" Series="{Binding WeightSeries}" XAxes="{Binding WeightX}" YAxes="{Binding WeightY}"
+                                                    TooltipPosition="Top" IsVisible="{Binding HasWeightChart}" />
+                                <TextBlock Classes="caption wrap" Margin="8,0" IsVisible="{Binding ShowNoWeightInRange}"
+                                           Text="Nenhum peso registrado no período selecionado." />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Classes="card" Padding="12,16">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="overline" Text="GORDURA CORPORAL (%)" Margin="8,0" />
+                                <lvc:CartesianChart Height="240" Series="{Binding BodyFatSeries}" XAxes="{Binding BodyFatX}" YAxes="{Binding BodyFatY}"
+                                                    TooltipPosition="Top" IsVisible="{Binding HasBodyFatChart}" />
+                                <TextBlock Classes="caption wrap" Margin="8,0" IsVisible="{Binding !HasBodyFatChart}"
+                                           Text="Nenhuma medida de gordura corporal no período selecionado. Ela é opcional em cada registro." />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
 
-            <StackPanel Spacing="12" IsVisible="{Binding HasData}">
-                <Grid ColumnDefinitions="*,320" ColumnSpacing="16">
-                    <TextBlock Classes="section" Text="Evolução por exercício" VerticalAlignment="Center" />
-                    <TextBox Grid.Column="1" Classes="search" Text="{Binding SearchText}" PlaceholderText="Buscar exercício treinado">
-                        <TextBox.InnerLeftContent>
-                            <TextBlock Classes="icon small" Text="{x:Static h:Icons.Search}" Margin="12,0,0,0" />
-                        </TextBox.InnerLeftContent>
-                    </TextBox>
-                </Grid>
-                <ItemsControl ItemsSource="{Binding ExercisesWithHistory}">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                        <TextBlock Classes="section" Text="Últimos registros" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="ghost" Command="{Binding OpenWeightHistoryCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="Ver histórico completo" VerticalAlignment="Center" />
+                                <TextBlock Classes="icon small" Text="{x:Static h:Icons.ChevronRight}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding RecentWeights}" ItemTemplate="{StaticResource WeightEntryTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" ColumnSpacing="12" RowSpacing="12" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- ===== Treino ===== -->
+            <StackPanel Spacing="20" IsVisible="{Binding IsTraining}">
+                <Border Classes="card" Padding="24" IsVisible="{Binding ShowNoData}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="icon" Text="{x:Static h:Icons.Chart}" FontSize="44" HorizontalAlignment="Left" />
+                        <TextBlock Classes="h3" Text="Sem dados ainda" />
+                        <TextBlock Classes="body secondary wrap"
+                                   Text="Finalize seus primeiros treinos para acompanhar volume, frequência, cargas e recordes ao longo do tempo." />
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource StatTemplate}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <UniformGrid Columns="2" ColumnSpacing="12" RowSpacing="12" />
+                            <UniformGrid Columns="3" ColumnSpacing="12" RowSpacing="12" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:UsageItem">
-                            <Button Classes="item" Padding="14,10"
-                                    Command="{Binding $parent[ItemsControl].((vm:ProgressViewModel)DataContext).OpenExerciseCommand}"
-                                    CommandParameter="{Binding}">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.TrendUp}" />
-                                    <StackPanel Grid.Column="1" Spacing="1">
-                                        <TextBlock Classes="body semibold trim" Text="{Binding Name}" />
-                                        <TextBlock Classes="small trim" Text="{Binding Detail}" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" />
-                                </Grid>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                    <TextBlock Classes="section" Text="Volume e frequência" VerticalAlignment="Center" />
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Modes}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}" />
+                </Grid>
+                <Grid ColumnDefinitions="3*,2*" ColumnSpacing="16">
+                    <Border Classes="card" Padding="12,16">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="overline" Text="VOLUME DE TREINO" Margin="8,0" />
+                            <lvc:CartesianChart Height="240" Series="{Binding VolumeSeries}" XAxes="{Binding VolumeX}" YAxes="{Binding VolumeY}"
+                                                TooltipPosition="Top" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Classes="card" Padding="12,16">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="overline" Text="FREQUÊNCIA DE TREINOS" Margin="8,0" />
+                            <lvc:CartesianChart Height="240" Series="{Binding FrequencySeries}" XAxes="{Binding FrequencyX}" YAxes="{Binding FrequencyY}"
+                                                TooltipPosition="Top" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Grid ColumnDefinitions="3*,2*" ColumnSpacing="16">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="section" Text="Calendário de atividades" />
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <c:HeatmapView Cells="{Binding Heatmap}" FirstDayOfWeek="{Binding FirstDayOfWeek}" CellSize="18" />
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock Classes="small" FontSize="11" Text="Menos" VerticalAlignment="Center" Margin="0,0,2,0" />
+                                    <!-- Mesmas intensidades do HeatmapView (cor de gráfico com 32%, 55%, 78% e 100%) -->
+                                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource LineBrush}" />
+                                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource ChartAccentBrush}" Opacity="0.32" />
+                                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource ChartAccentBrush}" Opacity="0.55" />
+                                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource ChartAccentBrush}" Opacity="0.78" />
+                                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource ChartAccentBrush}" />
+                                    <TextBlock Classes="small" FontSize="11" Text="Mais séries" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="10" IsVisible="{Binding HasData}">
+                        <TextBlock Classes="section" Text="Séries por grupo muscular" />
+                        <Border Classes="card">
+                            <Panel>
+                                <TextBlock Classes="caption" Text="Nenhuma série no período selecionado." IsVisible="{Binding !Muscles.Count}" />
+                                <ItemsControl ItemsSource="{Binding Muscles}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="10" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:MuscleShareItem">
+                                            <StackPanel Spacing="4">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Classes="body semibold trim" Text="{Binding Name}" FontSize="13" />
+                                                    <TextBlock Grid.Column="1" Classes="small num" Text="{Binding SetsText}" />
+                                                </Grid>
+                                                <ProgressBar Value="{Binding Fraction}" Maximum="1" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Panel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="12" IsVisible="{Binding HasData}">
+                    <Grid ColumnDefinitions="*,320" ColumnSpacing="16">
+                        <TextBlock Classes="section" Text="Evolução por exercício" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1" Classes="search" Text="{Binding SearchText}" PlaceholderText="Buscar exercício treinado">
+                            <TextBox.InnerLeftContent>
+                                <TextBlock Classes="icon small" Text="{x:Static h:Icons.Search}" Margin="12,0,0,0" />
+                            </TextBox.InnerLeftContent>
+                        </TextBox>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding ExercisesWithHistory}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" ColumnSpacing="12" RowSpacing="12" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:UsageItem">
+                                <Button Classes="item" Padding="14,10"
+                                        Command="{Binding $parent[ItemsControl].((vm:ProgressViewModel)DataContext).OpenExerciseCommand}"
+                                        CommandParameter="{Binding}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                        <TextBlock Classes="icon accent" Text="{x:Static h:Icons.TrendUp}" />
+                                        <StackPanel Grid.Column="1" Spacing="1">
+                                            <TextBlock Classes="body semibold trim" Text="{Binding Name}" />
+                                            <TextBlock Classes="small trim" Text="{Binding Detail}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Todos os registros de peso do perfil, agrupados por mês. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.WeightHistoryPage"
+            x:DataType="vm:WeightHistoryViewModel"
+            Title="Histórico de peso">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Registrar peso" Command="{Binding AddCommand}">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.Plus}" Size="24"
+                                 Color="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <RefreshView Command="{Binding RefreshCommand}" IsRefreshing="{Binding IsRefreshing}">
+        <CollectionView ItemsSource="{Binding Groups}" IsGrouped="True" SelectionMode="None" Margin="16,0"
+                        ItemTemplate="{StaticResource WeightEntryTemplate}">
+            <CollectionView.Header>
+                <Label Text="{Binding Summary}" Style="{StaticResource Caption}" Padding="4,8,4,0" IsVisible="{Binding HasEntries}" />
+            </CollectionView.Header>
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="vm:WeightGroup">
+                    <Label Text="{Binding Title}" Style="{StaticResource Overline}" Padding="4,12,4,8" />
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="12,40" Spacing="12">
+                    <Label Text="{x:Static h:Icons.Weight}" Style="{StaticResource IconMuted}" FontSize="48" HorizontalOptions="Center" />
+                    <Label Text="Nenhum peso registrado neste perfil." Style="{StaticResource Secondary}" HorizontalTextAlignment="Center" />
+                    <Button Text="Registrar peso" Command="{Binding AddCommand}" HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+        </CollectionView>
+    </RefreshView>
+</c:BasePage>

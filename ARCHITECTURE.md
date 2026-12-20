@@ -97,6 +97,23 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
   mesma quantidade de linhas em cada tabela que já existia), o app não abre o banco — nem nas aberturas seguintes — e a tela
   inicial oferece restaurar a cópia feita antes da atualização (veja DATABASE.md).
 
+### Corpo e peso
+- **Dados** (`BodyMeasurement`, tabela pessoal `BodyMeasurements`): uma linha por medição, com peso (kg) e gordura corporal (%)
+  opcionais, momento em UTC e o dia local (`MeasuredOn`), **origem** (`DataSource`: manual, arquivo, Health Connect, HealthKit;
+  Samsung reservado), identificador externo e nome da origem. O índice único por perfil + origem + identificador externo
+  impede que um registro importado entre duas vezes; os importados não são editáveis, só excluíveis.
+- **Regras** (`BodyMeasurementService`): peso obrigatório no registro, de 20 a 400 kg ou de 45 a 880 lb (conferido na unidade
+  das preferências), gordura de 2% a 75%, data e hora locais convertidas para UTC (`IClock.ToUtc`) e nunca no futuro.
+  O peso é gravado em kg com 4 casas (ida e volta em lb sem desvio) e exibido na unidade das preferências.
+- **Evolução › Corpo** (`GetProgressAsync`): o mesmo período da Evolução de treino; gráficos e resumos usam o **último registro de
+  cada dia** (`BodyMetrics.DailyLast`); variação = último dia − primeiro dia do período (só com dois dias ou mais); último peso e
+  última gordura independem do período. Telas: segmento Corpo em Evolução, registro/correção (`WeightEntryPage`) e histórico
+  por mês com a variação em relação ao registro anterior (`WeightHistoryPage`), nos dois apps.
+- **Peso inicial**: ao criar um perfil, o peso informado (opcional) vira o primeiro registro, na mesma gravação do perfil; na
+  edição do perfil o peso não é um campo, e sim o último registro com o botão "Registrar".
+- Entra no backup (formato 3), na exclusão de perfil, nos dados de exemplo (16 pesagens em 8 semanas, 4 com gordura) e no
+  CSV de peso. Uma coluna por métrica em vez de linhas "tipo + valor": a correção manual não precisa manter pares de linhas.
+
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
 (maior carga, maior 1RM estimado — Epley até 12 repetições —, maior volume na sessão, mais repetições por carga,
@@ -106,7 +123,8 @@ Séries de aquecimento não contam para recordes; empates não geram recorde; a 
 
 ### Regras de volume e métricas
 - Volume = Σ (carga × repetições) das séries **concluídas** (regra da especificação), apenas para exercícios com carga externa.
-- Peso corporal + carga: considera somente a carga adicional (o peso corporal ainda não é registrado).
+- Peso corporal + carga: considera somente a carga adicional (o peso do usuário já é registrado desde a etapa 2, mas ainda não
+  entra no volume nem no 1RM — mudança de regra que exige decidir como tratar os treinos antigos).
 - Assistido: a carga registrada é a assistência; menor é melhor; sem volume.
 - Unilateral: carga e repetições por lado; o volume soma os dois lados (×2).
 - Duração/cardio: métricas de tempo e distância; sem carga, volume ou 1RM.
@@ -172,7 +190,7 @@ da última série. A duração desconta o tempo pausado.
 - `ExerciseMedia.MediaType` já prevê GIF e vídeo (os GIFs da biblioteca não são registros próprios: acompanham a imagem pelo manifesto).
 
 ### Backup
-- `.zip` com **todos os perfis** (formato 2): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
+- `.zip` com **todos os perfis** (formato 3): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
   `data.json` (todas as tabelas, serializadas com *source generation* — sem navegações) e `media/user/*` (imagens importadas e
   fotos de perfil). PINs e códigos de recuperação viajam como hash.
 - Restauração: valida formato, versão (rejeita backups de versões mais novas), integridade (hash) e consistência referencial —
@@ -181,7 +199,8 @@ da última série. A duração desconta o tempo pausado.
   e troca a pasta só após o commit; depois atualiza a biblioteca e recalcula os recordes de cada perfil. A tela de confirmação
   lista os perfis atuais e os do backup; depois de restaurar, a abertura do app recomeça (perfil, PIN, tema e cronômetro).
 - Backups do formato 1 (antes dos perfis) continuam aceitos: são convertidos com as mesmas regras da migração `AddProfiles`
-  (tudo vai para o "Perfil principal"). A criptografia opcional do backup com senha está prevista para antes da etapa 4.
+  (tudo vai para o "Perfil principal"). Os do formato 2 (perfis, antes do peso) restauram sem registros de peso.
+  A criptografia opcional do backup com senha está prevista para antes da etapa 4.
 - Salvamento em `Downloads/GymTrack` via MediaStore (sobrevive à desinstalação) ou compartilhamento pelo Android.
 
 ### Build Release
@@ -268,16 +287,21 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   biblioteca, programas, versionamento, preservação do histórico ao trocar/arquivar/excluir programas e renomear exercícios,
   registro de séries, recuperação após "fechamento inesperado", pausas, recordes (detecção e recálculo), dashboard,
   backup/restauração (ida e volta, arquivos inválidos, adulterados e falha no meio da restauração), dados de exemplo e CSV.
+  Peso (`BodyMeasurementTests`): registro, correção e exclusão com horário local ↔ UTC, mensagens em kg e lb, último registro
+  do dia nos gráficos, períodos, peso inicial do perfil, isolamento entre perfis, registros importados (não editáveis, sem
+  duplicidade), restrições do banco, CSV e pesagens de exemplo.
   Perfis (`ProfileTests`): isolamento entre perfis, recusa de gravações em outro perfil, cobertura de toda entidade pessoal por
   filtro, backup e exclusão, troca com treino em andamento, PIN (hash, bloqueio e recuperação), exclusão e backup com vários
-  perfis. Migração (`ProfileMigrationTests`): um banco real da versão 1 (`Fixtures/v1.zip`) e um backup do formato 1 chegam
+  perfis, inclusive o peso. Migração (`ProfileMigrationTests`): um banco real da versão 1 (`Fixtures/v1.zip`) e um backup do formato 1 chegam
   aos mesmos dados, cinco anos de histórico migram em tempo razoável e a atualização que falha preserva a cópia anterior.
 - **Desktop.Tests**: o app de computador real (mesmo `App.axaml`, DI e SQLite) renderizado sem janela (Avalonia Headless):
-  cria o primeiro perfil pela tela de abertura, percorre todas as telas com dados de exemplo (no perfil de exemplo) e as de
-  perfis (menu de troca, lista, edição com PIN e exclusão, desbloqueio, telas de abertura) nos temas escuro e claro e falha com
-  erro de binding, exceção registrada ou alerta de erro; executa um treino completo (série, descanso, diálogo, resumo); valida
-  as rotas da navegação, a troca de perfil com treino em andamento e com PIN, e que fechar a janela grava séries
-  recém-digitadas e pergunta sobre fichas não salvas. `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
+  cria o primeiro perfil pela tela de abertura, percorre todas as telas com dados de exemplo (no perfil de exemplo), as de peso
+  (Evolução › Corpo, histórico, registro e correção) e as de perfis (menu de troca, lista, edição com PIN e exclusão,
+  desbloqueio, telas de abertura) nos temas escuro e claro e falha com erro de binding, exceção registrada ou alerta de erro;
+  executa um treino completo (série, descanso, diálogo, resumo); valida
+  as rotas da navegação, a troca de perfil com treino em andamento e com PIN, registrar, corrigir e excluir um peso pelas telas,
+  o peso inicial de um perfil novo, e que fechar a janela grava séries recém-digitadas e pergunta sobre fichas não salvas.
+  `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
 
 ## Pontos de extensão (preparados)
 
@@ -286,5 +310,7 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
 - `IRestTimerPlatform`, `IFileExporter` têm implementações para Android e iOS e versões nulas para outras plataformas
   (Windows/Mac Catalyst: adicionar o TFM e implementar as duas interfaces).
 - `ExerciseMedia` preparado para GIF/vídeo; `ProfileSettings`, `DeviceSettings` e o schema aceitam novas colunas via migrações.
-- Perfis com `ProfileId` em toda tabela pessoal: as próximas etapas (passos, peso corporal e calorias) entram como novas
-  tabelas pessoais (`IProfileOwned`), já cobertas por filtro, backup e exclusão.
+- Perfis com `ProfileId` em toda tabela pessoal: as próximas etapas (passos e calorias) entram como novas tabelas pessoais
+  (`IProfileOwned`), já cobertas por filtro, backup e exclusão, como o peso (`BodyMeasurements`) entrou na etapa 2.
+- `DataSource`, `ExternalId` e o índice único por origem preparam as importações (arquivo, Health Connect, HealthKit) sem
+  dupla contagem: reimportar o mesmo registro é recusado pelo banco.

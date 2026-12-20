@@ -20,6 +20,18 @@ public sealed class SystemClock : IClock
     public DateTime UtcNow => DateTime.UtcNow;
     public DateTime LocalNow => DateTime.Now;
     public DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+
+    public DateTime ToUtc(DateTime local)
+    {
+        var zone = TimeZoneInfo.Local;
+        var wall = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        // Hora que não existe (pulada na entrada do horário de verão): vale a hora seguinte.
+        if (zone.IsInvalidTime(wall)) wall = wall.AddHours(1);
+        return TimeZoneInfo.ConvertTimeToUtc(wall, zone);
+    }
+
+    public DateTime ToLocal(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.Local);
 }
 
 /// <summary>Mídias em disco: "bundled/" (copiadas do pacote do app) e "user/" (importadas da galeria).</summary>

@@ -17,6 +17,7 @@ internal sealed class UnitOfWork : IUnitOfWork
         Templates = new TemplateRepository(db);
         Sessions = new SessionRepository(db);
         PersonalRecords = new PersonalRecordRepository(db);
+        BodyMeasurements = new BodyMeasurementRepository(db);
         Settings = new SettingsRepository(db);
     }
 
@@ -27,6 +28,7 @@ internal sealed class UnitOfWork : IUnitOfWork
     public ITemplateRepository Templates { get; }
     public ISessionRepository Sessions { get; }
     public IPersonalRecordRepository PersonalRecords { get; }
+    public IBodyMeasurementRepository BodyMeasurements { get; }
     public ISettingsRepository Settings { get; }
 
     public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);

@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddSingleton<SessionService>();
         services.AddSingleton<HistoryService>();
         services.AddSingleton<ProgressService>();
+        services.AddSingleton<BodyMeasurementService>();
         services.AddSingleton<DashboardService>();
         services.AddSingleton<SampleDataService>();
         services.AddSingleton<CsvExportService>();

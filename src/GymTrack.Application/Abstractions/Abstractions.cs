@@ -10,6 +10,12 @@ public interface IClock
     DateTime UtcNow { get; }
     DateTime LocalNow { get; }
     DateOnly Today { get; }
+
+    /// <summary>Converte um horário local (relógio do aparelho) em UTC, considerando o horário de verão daquela data.</summary>
+    DateTime ToUtc(DateTime local);
+
+    /// <summary>Converte um instante UTC no horário local do aparelho, considerando o horário de verão daquela data.</summary>
+    DateTime ToLocal(DateTime utc);
 }
 
 /// <summary>Armazenamento local de mídias (imagens importadas e mídias empacotadas com o app).</summary>
@@ -68,6 +74,7 @@ public interface IUnitOfWork : IAsyncDisposable
     ITemplateRepository Templates { get; }
     ISessionRepository Sessions { get; }
     IPersonalRecordRepository PersonalRecords { get; }
+    IBodyMeasurementRepository BodyMeasurements { get; }
     ISettingsRepository Settings { get; }
 
     Task SaveChangesAsync(CancellationToken ct = default);
@@ -193,6 +200,26 @@ public interface IPersonalRecordRepository
     Task<IReadOnlyList<PersonalRecord>> GetBySessionAsync(Guid sessionId, CancellationToken ct = default);
     Task ReplaceForExercisesAsync(IReadOnlyCollection<Guid> exerciseIds, IEnumerable<PersonalRecord> records, CancellationToken ct = default);
     Task ReplaceAllAsync(IEnumerable<PersonalRecord> records, CancellationToken ct = default);
+}
+
+/// <summary>Peso e gordura corporal do perfil (do mais antigo para o mais recente, salvo indicação).</summary>
+public interface IBodyMeasurementRepository
+{
+    Task<BodyMeasurement?> GetAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Medições entre as datas (inclusivas; nulas = sem limite), em ordem cronológica.</summary>
+    Task<IReadOnlyList<BodyMeasurement>> ListAsync(DateOnly? from, DateOnly? to, CancellationToken ct = default);
+
+    /// <summary>As medições mais recentes, da mais nova para a mais antiga.</summary>
+    Task<IReadOnlyList<BodyMeasurement>> ListRecentAsync(int take, CancellationToken ct = default);
+
+    /// <summary>Medição mais recente com peso (ou com gordura, se <paramref name="bodyFat"/>).</summary>
+    Task<BodyMeasurement?> GetLatestAsync(bool bodyFat, CancellationToken ct = default);
+
+    Task<int> CountAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<BodyMeasurement>> GetSamplesAsync(CancellationToken ct = default);
+    void Add(BodyMeasurement measurement);
+    void Remove(BodyMeasurement measurement);
 }
 
 public interface ISettingsRepository

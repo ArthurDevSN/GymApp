@@ -37,6 +37,9 @@ public sealed record ProfileInput(
     decimal? HeightCm,
     BodyGoal Goal);
 
+/// <summary>Registro de peso digitado: data e hora locais, peso em kg e gordura corporal opcional.</summary>
+public sealed record BodyEntryInput(DateOnly Date, TimeOnly Time, decimal? WeightKg, decimal? BodyFatPercent);
+
 public sealed record SetUpdate(
     Guid SetId,
     int? Reps,
@@ -61,6 +64,7 @@ public sealed record BackupInfo(
     int Sets,
     int Exercises,
     int MediaFiles,
+    int BodyMeasurements,
     IReadOnlyList<string> ProfileNames);
 
 // ---------- Perfis ----------
@@ -76,7 +80,7 @@ public sealed record ProfileSummary(
     DateTime? LastUsedAt);
 
 /// <summary>Dados de um perfil que a exclusão apagaria (mostrados na confirmação).</summary>
-public sealed record ProfileDataCounts(int Programs, int Sessions, int CustomExercises);
+public sealed record ProfileDataCounts(int Programs, int Sessions, int CustomExercises, int BodyMeasurements);
 
 /// <summary>PIN definido: o código de recuperação aparece uma única vez e não fica guardado.</summary>
 public sealed record PinSetupResult(string RecoveryCode);
@@ -261,6 +265,35 @@ public sealed record OverviewProgress(
     IReadOnlyList<PeriodValue> SessionsPerMonth,
     IReadOnlyList<HeatmapCell> Heatmap,
     IReadOnlyList<MuscleGroupShare> MuscleGroups);
+
+// ---------- Corpo ----------
+
+/// <summary>Medição de peso/gordura com data e hora locais.</summary>
+public sealed record BodyEntry(
+    Guid Id,
+    DateOnly Date,
+    TimeOnly Time,
+    decimal? WeightKg,
+    decimal? BodyFatPercent,
+    DataSource Source,
+    string? Origin,
+    bool IsSample);
+
+/// <summary>Evolução › Corpo no período escolhido (as séries trazem o último valor de cada dia).</summary>
+public sealed record BodyProgress(
+    DateOnly? From,
+    DateOnly To,
+    BodyEntry? LatestWeight,
+    BodyEntry? LatestBodyFat,
+    IReadOnlyList<DailyValue> Weights,
+    IReadOnlyList<DailyValue> BodyFat,
+    MetricSummary WeightSummary,
+    int EntriesInRange,
+    int TotalEntries,
+    IReadOnlyList<BodyEntry> Recent)
+{
+    public bool HasAny => TotalEntries > 0;
+}
 
 public sealed record TemplateOverview(Guid Id, string Name, int ExerciseCount, int EstimatedMinutes, IReadOnlyList<int> MuscleGroupIds, WeekDays ScheduledDays);
 

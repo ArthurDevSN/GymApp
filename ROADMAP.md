@@ -54,8 +54,29 @@ D10 e D11 aprovadas):
 - **Backup formato 2** com todos os perfis e as fotos; backups antigos (formato 1) são convertidos para o Perfil principal.
 - **Dados de exemplo** num perfil de exemplo próprio, removível por inteiro.
 
-Adiados para as próximas etapas: peso inicial no perfil (etapa 2, com o histórico de peso) e criptografia opcional do backup com
-senha (antes da etapa 4).
+Adiados: peso inicial no perfil (entregue na 1.5, com o histórico de peso) e criptografia opcional do backup com senha (antes da
+etapa 4).
+
+## Versão 1.5 — corpo e peso (etapa 2 da evolução)
+
+- **Histórico de peso e gordura corporal** por perfil: registro com data e hora (peso em kg ou lb, conforme as preferências, e
+  gordura opcional), correção e exclusão. Gravado sempre em kg; peso de 20 a 400 kg (45 a 880 lb), gordura de 2% a 75%, sem
+  data no futuro.
+- **Evolução › Corpo** (celular e computador), com os mesmos períodos da Evolução de treino: último peso, variação, menor e maior
+  peso do período, gordura corporal, registros no período, gráficos de peso e de gordura (último registro de cada dia), últimos
+  registros e o **histórico completo** por mês, com a variação em relação ao registro anterior.
+- **Peso inicial no perfil**: ao criar um perfil, o peso informado vira o primeiro registro; na edição, o último peso e o botão
+  "Registrar". A confirmação de exclusão do perfil mostra quantos registros de peso serão apagados.
+- **CSV de peso** (data, hora, peso em kg, gordura e origem) em Configurações, ao lado do CSV de treinos.
+- **Migração `AddBodyMeasurements`**: só cria a tabela nova (`IProfileOwned`: filtro, carimbo e falha fechada); nada do que já
+  existe muda. **Backup formato 3** com o peso de todos os perfis; backups dos formatos 1 e 2 continuam aceitos.
+- **Origem de cada registro** (manual, arquivo, Health Connect, HealthKit; Samsung reservado) e identificador externo com índice
+  único por perfil e origem: as importações das etapas 3 e 4 não duplicam registros, e os importados não são editáveis.
+- **Dados de exemplo**: 16 pesagens em 8 semanas (4 com gordura), removidas junto com o perfil de exemplo.
+
+Diferença em relação ao plano: em vez de linhas "tipo de medida + valor" (`MeasurementType`), cada medição é uma linha com uma
+coluna por métrica (peso e gordura), para que a correção manual não precise manter pares de linhas. Outras medidas (cintura,
+braço...) entram depois como colunas novas ou tabela própria, com migração.
 
 ## Próximas etapas da evolução (plano aprovado)
 
@@ -64,7 +85,7 @@ andar em paralelo.
 
 | Etapa | Entrega | Depende de |
 |---|---|---|
-| 2 — Corpo e peso | Histórico de peso e medidas, Evolução › Corpo, CSV de peso | 1 |
+| ~~2 — Corpo e peso~~ | Entregue na 1.5: histórico de peso e gordura corporal, Evolução › Corpo, CSV de peso | 1 |
 | 3 — Passos manuais e por arquivo | Passos por dia, semana e mês, médias, importação CSV, cartão Hoje | 1; D15 |
 | 4 — Health Connect | Leitura de passos, peso e treinos no Android (prova técnica do binding antes), política de privacidade | 3; D6, D7, D12, D13, D16 |
 | 5 — HealthKit | Leitura no iPhone (exige Mac, iPhone e conta Apple) | 4 |
@@ -81,8 +102,9 @@ andar em paralelo.
 3. **Imagens reais dos exercícios** com licença verificável (domínio público, CC0/CC BY com atribuição real ou fotos próprias):
    arquivos em `Resources/Raw/media/bundled/exercises/` + entradas em `Seed/media-manifest.json` (incrementar `version`).
 4. **Acessibilidade**: revisão completa com TalkBack (descrições em todos os botões de ícone, títulos de seção, resumo textual dos gráficos).
-5. **Peso corporal do usuário** (etapa 2, tabela própria com histórico por perfil): permite volume e 1RM corretos em exercícios
-   com peso corporal, peso corporal + carga e assistidos.
+5. **Usar o peso do usuário nos exercícios com peso corporal** (o histórico de peso existe desde a 1.5): volume e 1RM corretos
+   em exercícios com peso corporal, peso corporal + carga e assistidos. É mudança de regra: exige decidir como tratar os
+   treinos antigos (por exemplo, guardar no snapshot da sessão o peso vigente no dia) e recalcular os recordes.
 6. **Exportar/importar uma ficha isolada** (JSON) para compartilhar treinos.
 7. Supersets/bi-sets (agrupamento de exercícios na ficha e na execução) e "repetir uma sessão anterior" como treino livre.
 8. **iOS**: gerar e testar em um Mac/iPhone (fluxo completo de treino, cronômetro com tela bloqueada, backup pelo app Arquivos);
@@ -102,8 +124,8 @@ andar em paralelo.
 | Smartwatch (Wear OS) | Cronômetro baseado em horário de término (UTC) e casos de uso independentes da UI |
 | Sincronização em nuvem / Google Drive | GUID v7 em todas as entidades, `CreatedAt/UpdatedAt`, backup completo em JSON versionado |
 | Backend ASP.NET Core + autenticação | Repositórios e `IUnitOfWorkFactory` isolam o EF Core; DTOs da camada Application reutilizáveis |
-| Medidas corporais, % de gordura, fotos de evolução | Novas tabelas pessoais (`IProfileOwned`) + migrações; mídia local já tem armazenamento e backup |
-| Desbloqueio por biometria, backup e mescla de um único perfil | Perfis com PIN e backup formato 2 já separam os dados por `ProfileId` |
+| Outras medidas corporais (cintura, braço...) e fotos de evolução | Peso e % de gordura já têm tabela própria (`BodyMeasurements`, 1.5); novas medidas entram como colunas ou tabela pessoal (`IProfileOwned`) com migração; mídia local já tem armazenamento e backup |
+| Desbloqueio por biometria, backup e mescla de um único perfil | Perfis com PIN e backup com todos os perfis (formato 2 em diante) já separam os dados por `ProfileId` |
 | IA para análise de desempenho | Séries planas (`SetRecord`) e métricas por tipo de exercício já calculadas no domínio |
 | Versão web | Domain/Application são bibliotecas .NET puras, sem dependência de MAUI |
 | ~~Versão Windows / Mac~~ | Entregue na 1.3 como app Avalonia (Windows, macOS e Linux) — ver "Versão para computador" no README |
@@ -122,7 +144,7 @@ Da 1.0.0:
 - Sete exercícios ainda usam **placeholders identificados** (sem imagem livre verificável que mostre exatamente o movimento);
   os outros 94 têm ilustrações com licença livre (créditos em `docs/licenses/imagens-exercicios.md`).
 - APK assinado com a chave de depuração do SDK.
-- Exercícios com peso corporal não somam o peso do usuário ao volume (ainda não registrado).
+- Exercícios com peso corporal não somam o peso do usuário ao volume (registrado desde a 1.5, mas ainda fora do cálculo).
 - Alguns fabricantes encerram serviços em segundo plano de forma agressiva; se o aviso de fim do descanso atrasar com a tela bloqueada,
   desative a otimização de bateria para o GymTrack.
 - Android (API 29+, arm64 e x86_64) testado em emulador; iOS (15+, somente iPhone) implementado, mas ainda não executado.

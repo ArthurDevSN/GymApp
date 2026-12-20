@@ -145,6 +145,21 @@ public static class Labels
     public static string Weight(decimal kg, WeightUnit unit) =>
         $"{UnitConverter.ToDisplay(kg, unit).ToString("0.##", Culture)} {UnitConverter.Symbol(unit)}";
 
+    /// <summary>Diferença de peso com sinal: "+1,2 kg", "-0,5 kg" ou "0 kg".</summary>
+    public static string SignedWeight(decimal kg, WeightUnit unit) =>
+        $"{UnitConverter.ToDisplay(kg, unit).ToString("+0.##;-0.##;0", Culture)} {UnitConverter.Symbol(unit)}";
+
+    /// <summary>Porcentagem com uma casa: "18,5%".</summary>
+    public static string Percent(decimal value) => $"{value.ToString("0.#", Culture)}%";
+
+    /// <summary>Origem de um registro de saúde, sem citar uma plataforma específica.</summary>
+    public static string Source(DataSource source) => source switch
+    {
+        DataSource.Manual => "Manual",
+        DataSource.FileImport => "Arquivo",
+        _ => "Plataforma de saúde"
+    };
+
     public static string Volume(decimal kg, WeightUnit unit)
     {
         var value = UnitConverter.ToDisplay(kg, unit);

@@ -103,6 +103,8 @@ public static class MauiProgram
         AddPage<SessionComparePage, SessionCompareViewModel>(builder.Services);
         AddPage<ProgressPage, ProgressViewModel>(builder.Services);
         AddPage<ExerciseProgressPage, ExerciseProgressViewModel>(builder.Services);
+        AddPage<WeightEntryPage, WeightEntryViewModel>(builder.Services);
+        AddPage<WeightHistoryPage, WeightHistoryViewModel>(builder.Services);
         AddPage<SettingsPage, SettingsViewModel>(builder.Services);
         AddPage<ImageViewerPage, ImageViewerViewModel>(builder.Services);
 

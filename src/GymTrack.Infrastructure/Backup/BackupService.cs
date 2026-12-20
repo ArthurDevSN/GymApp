@@ -59,6 +59,9 @@ internal sealed class BackupData
     public List<WorkoutSessionSet> SessionSets { get; set; } = [];
     public List<PersonalRecord> PersonalRecords { get; set; } = [];
 
+    /// <summary>Peso e gordura corporal (formato 3 em diante; vazio nos backups anteriores).</summary>
+    public List<BodyMeasurement> BodyMeasurements { get; set; } = [];
+
     /// <summary>Estado do aparelho (no formato 1, a linha única de configurações com as preferências).</summary>
     public DeviceSettings? Settings { get; set; }
 }
@@ -104,10 +107,11 @@ internal sealed class LegacySettings
 internal sealed partial class BackupJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// Backup completo em .zip, com todos os perfis (formato 2): manifest.json (formato, versão, integridade e perfis),
+/// Backup completo em .zip, com todos os perfis: manifest.json (formato, versão, integridade e perfis),
 /// data.json (todas as tabelas) e media/ (imagens importadas e fotos de perfil). A restauração valida tudo antes
-/// de tocar no banco e substitui os dados de todos os perfis em uma única transação. Backups do formato 1
-/// (antes dos perfis) são convertidos com as mesmas regras da migração AddProfiles: tudo vai para o Perfil principal.
+/// de tocar no banco e substitui os dados de todos os perfis em uma única transação.
+/// Formatos: 1 = antes dos perfis (convertido com as mesmas regras da migração AddProfiles: tudo vai para o
+/// Perfil principal); 2 = perfis; 3 = perfis e peso. Um app antigo recusa um formato mais novo em vez de perder dados.
 /// </summary>
 public sealed class BackupService(
     IDbContextFactory<GymTrackDbContext> factory,
@@ -119,7 +123,7 @@ public sealed class BackupService(
     SettingsService settings) : IBackupService
 {
     public const string FormatName = "GymTrack.Backup";
-    public const int CurrentFormatVersion = 2;
+    public const int CurrentFormatVersion = 3;
 
     /// <summary>Nome do perfil que recebe os dados de antes dos perfis (igual ao da migração AddProfiles).</summary>
     public const string MainProfileName = "Perfil principal";
@@ -158,6 +162,7 @@ public sealed class BackupService(
             SessionExercises = await db.SessionExercises.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             SessionSets = await db.SessionSets.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             PersonalRecords = await db.PersonalRecords.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            BodyMeasurements = await db.BodyMeasurements.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             Settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct)
         };
 
@@ -209,6 +214,7 @@ public sealed class BackupService(
         var (manifest, data, mediaEntries) = await ReadAndValidateAsync(filePath, ct);
         return new BackupInfo(manifest.FormatVersion, manifest.AppVersion, manifest.SchemaVersion, manifest.CreatedAtUtc,
             data.Programs.Count, data.Templates.Count, data.Sessions.Count, data.SessionSets.Count, data.Exercises.Count, mediaEntries.Count,
+            data.BodyMeasurements.Count,
             data.Profiles.OrderBy(p => p.IsSample).ThenBy(p => p.CreatedAt).Select(p => p.Name).ToList());
     }
 
@@ -235,6 +241,7 @@ public sealed class BackupService(
             {
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
                 await db.PersonalRecords.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.BodyMeasurements.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.SessionSets.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.SessionExercises.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.Sessions.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
@@ -263,6 +270,7 @@ public sealed class BackupService(
                 db.SessionExercises.AddRange(data.SessionExercises);
                 db.SessionSets.AddRange(data.SessionSets);
                 db.PersonalRecords.AddRange(data.PersonalRecords);
+                db.BodyMeasurements.AddRange(data.BodyMeasurements);
                 db.ProfileExerciseStates.AddRange(data.ProfileExerciseStates);
                 if (data.Settings is not null) db.Settings.Add(data.Settings);
                 await db.SaveChangesAsync(ct);
@@ -456,6 +464,7 @@ public sealed class BackupService(
 
         Ids(d.ProfileSettings, x => x.Id, "configurações dos perfis");
         Ids(d.ProfileExerciseStates, x => x.Id, "dados pessoais dos exercícios");
+        Ids(d.BodyMeasurements, x => x.Id, "medições corporais");
         Require(d.Exercises.All(e => !string.IsNullOrWhiteSpace(e.Name) && groups.Contains(e.PrimaryMuscleGroupId)), "exercício sem nome ou grupo muscular");
         Require(d.ExerciseSecondaryMuscles.All(s => exercises.Contains(s.ExerciseId) && groups.Contains(s.MuscleGroupId)), "grupo muscular secundário inconsistente");
         Require(d.ExerciseMedia.All(m => exercises.Contains(m.ExerciseId) && !string.IsNullOrWhiteSpace(m.Path)), "mídia sem exercício");
@@ -469,13 +478,21 @@ public sealed class BackupService(
         Require(d.SessionExercises.All(e => sessions.Contains(e.SessionId) && exercises.Contains(e.ExerciseId)), "exercício de sessão inconsistente");
         Require(d.SessionSets.All(s => sessionExercises.Contains(s.SessionExerciseId)), "série sem exercício");
         Require(d.PersonalRecords.All(p => exercises.Contains(p.ExerciseId) && sessions.Contains(p.SessionId)), "recorde inconsistente");
+        // Mesmas regras das restrições da tabela BodyMeasurements.
+        Require(d.BodyMeasurements.All(m => (m.WeightKg is not null || m.BodyFatPercent is not null)
+                                            && (m.WeightKg is null or (> 0 and <= 1000))
+                                            && (m.BodyFatPercent is null or (>= 0 and <= 100))
+                                            && (m.Source is >= DataSource.Manual and <= DataSource.SamsungHealth)), "medição corporal inválida");
+        Require(d.BodyMeasurements.Where(m => m.ExternalId is not null).GroupBy(m => (m.ProfileId, m.Source, m.ExternalId))
+            .All(g => g.Count() == 1), "medição corporal importada em duplicidade");
 
         // Perfis: cada linha pessoal tem um dono existente, e os filhos ficam no perfil do pai.
         static bool Owned<T>(IEnumerable<T> rows, HashSet<Guid> profiles) where T : IProfileOwned => rows.All(r => profiles.Contains(r.ProfileId));
         Require(Owned(d.Programs, profiles) && Owned(d.Templates, profiles) && Owned(d.TemplateVersions, profiles)
                 && Owned(d.TemplateExercises, profiles) && Owned(d.Sessions, profiles) && Owned(d.SessionExercises, profiles)
                 && Owned(d.SessionSets, profiles) && Owned(d.PersonalRecords, profiles)
-                && Owned(d.ProfileSettings, profiles) && Owned(d.ProfileExerciseStates, profiles), "registro sem perfil");
+                && Owned(d.ProfileSettings, profiles) && Owned(d.ProfileExerciseStates, profiles)
+                && Owned(d.BodyMeasurements, profiles), "registro sem perfil");
         Require(d.Exercises.All(e => e.OwnerProfileId is null || profiles.Contains(e.OwnerProfileId.Value))
                 && d.ExerciseMedia.All(m => m.OwnerProfileId is null || profiles.Contains(m.OwnerProfileId.Value)), "exercício ou mídia de perfil inexistente");
         Require(d.ProfileSettings.GroupBy(s => s.ProfileId).All(g => g.Count() == 1), "configurações duplicadas de um perfil");
@@ -562,6 +579,7 @@ public sealed class BackupService(
         ["sessions"] = d.Sessions.Count,
         ["sets"] = d.SessionSets.Count,
         ["personalRecords"] = d.PersonalRecords.Count,
+        ["bodyMeasurements"] = d.BodyMeasurements.Count,
         ["media"] = media
     };
 

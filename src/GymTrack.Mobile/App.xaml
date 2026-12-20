@@ -63,6 +63,34 @@
                 </Border>
             </DataTemplate>
 
+            <!-- Registro de peso compartilhado (Evolução › Corpo e histórico de peso) -->
+            <DataTemplate x:Key="WeightEntryTemplate" x:DataType="vm:WeightEntryItem">
+                <Border Style="{StaticResource Card}" Padding="12" Margin="0,0,0,8">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding TapCommand}" CommandParameter="{Binding .}" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                        <Border Style="{StaticResource CardAlt}" Padding="8,6" WidthRequest="54" VerticalOptions="Center">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Day}" FontFamily="InterExtraBold" FontSize="19" HorizontalOptions="Center" />
+                                <Label Text="{Binding Month}" Style="{StaticResource Caption}" FontSize="11" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="{Binding Weight}" FontFamily="InterSemiBold" FontSize="17" />
+                            <Label Text="{Binding Details}" Style="{StaticResource Caption}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                            <Label Text="{Binding Change}" Style="{StaticResource Caption}" HorizontalOptions="End" IsVisible="{Binding HasChange}" />
+                            <Border Style="{StaticResource Chip}" Padding="8,3" IsVisible="{Binding IsSample}">
+                                <Label Text="Exemplo" Style="{StaticResource Caption}" FontSize="11" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <Label Grid.Column="3" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
+
             <!-- Indicador (ícone, valor, rótulo) -->
             <DataTemplate x:Key="StatTemplate" x:DataType="vm:StatItem">
                 <Border Style="{StaticResource Card}" Padding="14" FlexLayout.Basis="48.5%" Margin="0,0,0,10">

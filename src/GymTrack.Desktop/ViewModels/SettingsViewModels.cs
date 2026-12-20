@@ -131,17 +131,30 @@ public sealed partial class SettingsViewModel(
     [RelayCommand]
     private Task ExportCsv() => RunAsync(async () =>
     {
-        var saved = await files.SaveGeneratedAsync($"gymtrack-historico-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
-            "Exportar histórico (CSV)", "Planilha CSV", ".csv",
+        if (await SaveCsvAsync("gymtrack-historico", "Exportar histórico (CSV)", () => csv.BuildCsvAsync()))
+            await Dialogs.ToastAsync("Histórico exportado em CSV", longDuration: true);
+    });
+
+    [RelayCommand]
+    private Task ExportWeightCsv() => RunAsync(async () =>
+    {
+        if (await SaveCsvAsync("gymtrack-peso", "Exportar peso (CSV)", () => csv.BuildWeightCsvAsync()))
+            await Dialogs.ToastAsync("Peso exportado em CSV", longDuration: true);
+    });
+
+    /// <summary>Pergunta onde salvar e só então gera o CSV (UTF-8 com BOM, para abrir certo em planilhas).</summary>
+    private async Task<bool> SaveCsvAsync(string name, string title, Func<Task<string>> build)
+    {
+        var saved = await files.SaveGeneratedAsync($"{name}-{DateTime.Now:yyyyMMdd-HHmmss}.csv", title, "Planilha CSV", ".csv",
             async folder =>
             {
-                var content = await csv.BuildCsvAsync();
-                var path = Path.Combine(folder, "historico.csv");
+                var content = await build();
+                var path = Path.Combine(folder, $"{name}.csv");
                 await File.WriteAllTextAsync(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
                 return path;
             });
-        if (saved is not null) await Dialogs.ToastAsync("Histórico exportado em CSV", longDuration: true);
-    });
+        return saved is not null;
+    }
 
     /// <summary>A restauração troca todos os perfis: a abertura do app recomeça (perfil, PIN, tema e cronômetro).</summary>
     [RelayCommand]
@@ -159,7 +172,7 @@ public sealed partial class SettingsViewModel(
     private Task LoadSample() => RunAsync(async () =>
     {
         if (!await Dialogs.ConfirmAsync("Carregar dados de exemplo?",
-                $"Cria o “{SampleDataService.SampleProfileName}”, separado do seu, com um programa ABC e 8 semanas de treinos fictícios. Seus dados reais não são alterados.",
+                $"Cria o “{SampleDataService.SampleProfileName}”, separado do seu, com um programa ABC e 8 semanas de treinos e pesagens fictícios. Seus dados reais não são alterados.",
                 "Carregar"))
             return;
         var sampleProfileId = await samples.LoadAsync();

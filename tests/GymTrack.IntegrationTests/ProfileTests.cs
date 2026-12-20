@@ -34,6 +34,7 @@ internal static class Profiles
         await exercises.UpdateAsync(bench, await PersonalInputAsync(app, bench, "Nota de A", 150));
         await exercises.SetImageAsync(bench, new MemoryStream("foto-de-a"u8.ToArray()), ".jpg");
         var custom = await exercises.CreateCustomAsync(Custom("Supino do A"));
+        await app.Get<BodyMeasurementService>().SaveEntryAsync(null, new BodyEntryInput(app.Clock.Today, new TimeOnly(7, 30), 80.5m, 17.5m));
         await app.Get<SettingsService>().UpdateAsync(s => s.WeightUnit = WeightUnit.Lb);
 
         var b = await app.CreateProfileAsync(NameB);
@@ -87,6 +88,7 @@ public class ProfileIsolationTests
             Assert.Empty(await db.SessionSets.ToListAsync());
             Assert.Empty(await db.PersonalRecords.ToListAsync());
             Assert.Empty(await db.ProfileExerciseStates.ToListAsync());
+            Assert.Empty(await db.BodyMeasurements.ToListAsync());
             Assert.Equal(p.B, Assert.Single(await db.ProfileSettings.ToListAsync()).ProfileId);
             Assert.False(await db.Exercises.AnyAsync(e => e.Id == p.CustomA));
             Assert.False(await db.ExerciseMedia.AnyAsync(m => m.OwnerProfileId != null));
@@ -98,6 +100,7 @@ public class ProfileIsolationTests
             Assert.True(await all.Sessions.IgnoreQueryFilters().AnyAsync(s => s.ProfileId == p.A));
             Assert.True(await all.PersonalRecords.IgnoreQueryFilters().AnyAsync(r => r.ProfileId == p.A));
             Assert.True(await all.ProfileExerciseStates.IgnoreQueryFilters().AnyAsync(s => s.ProfileId == p.A));
+            Assert.True(await all.BodyMeasurements.IgnoreQueryFilters().AnyAsync(m => m.ProfileId == p.A));
             Assert.Equal(p.A, (await all.Exercises.IgnoreQueryFilters().SingleAsync(e => e.Id == p.CustomA)).OwnerProfileId);
         }
 
@@ -109,6 +112,11 @@ public class ProfileIsolationTests
         Assert.Empty(await app.Get<PersonalRecordService>().GetForExerciseAsync(p.Bench));
         Assert.Equal(0, (await app.Get<ProgressService>().GetOverviewAsync(ProgressRange.All)).TotalSessions);
         Assert.Single((await app.Get<CsvExportService>().BuildCsvAsync()).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Single((await app.Get<CsvExportService>().BuildWeightCsvAsync()).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+        var body = app.Get<BodyMeasurementService>();
+        Assert.Empty(await body.ListEntriesAsync());
+        Assert.Null(await body.GetLatestWeightAsync());
+        Assert.False((await body.GetProgressAsync(ProgressRange.All)).HasAny);
 
         var exercises = app.Get<ExerciseService>();
         Assert.Null(await exercises.GetAsync(p.CustomA));
@@ -184,7 +192,7 @@ public class ProfileIsolationTests
         var personal = typeof(IProfileOwned).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IProfileOwned).IsAssignableFrom(t))
             .ToList();
-        Assert.Equal(10, personal.Count); // 8 tabelas do treino + preferências + camada pessoal dos exercícios
+        Assert.Equal(11, personal.Count); // 8 tabelas do treino + preferências + camada pessoal dos exercícios + peso
 
         foreach (var type in personal)
         {
@@ -202,7 +210,7 @@ public class ProfileIsolationTests
         // Toda tabela que aponta para Profiles tem filtro (as do treino e as linhas com dono da biblioteca).
         foreach (var entity in db.Model.GetEntityTypes().Where(t => t.GetForeignKeys().Any(fk => fk.PrincipalEntityType.ClrType == typeof(Profile))))
             Assert.True(entity.GetDeclaredQueryFilters().Any(), $"{entity.ClrType.Name} aponta para Profiles sem filtro global.");
-        Assert.Equal(12, Profiles.ProfileColumns(db.Model).Count); // 10 pessoais + dono de exercícios e de mídias
+        Assert.Equal(13, Profiles.ProfileColumns(db.Model).Count); // 11 pessoais + dono de exercícios e de mídias
     }
 
     [Fact]
@@ -486,6 +494,7 @@ public class ProfilePinAndDeletionTests
         await exercises.SetImageAsync(p.Bench, new MemoryStream("supino-b"u8.ToArray()), ".png");
         await profiles.SetPhotoAsync(p.B, new MemoryStream("rosto-b"u8.ToArray()), ".jpg");
         await profiles.SetPinAsync(p.B, "8642");
+        await app.Get<BodyMeasurementService>().SaveEntryAsync(null, new BodyEntryInput(app.Clock.Today, new TimeOnly(8, 0), 64m, null));
         var filesB = new[]
         {
             (await exercises.GetAsync(customB))!.PrimaryMedia!.Path,
@@ -493,7 +502,7 @@ public class ProfilePinAndDeletionTests
             (await profiles.GetAsync(p.B))!.PhotoPath!
         };
         Assert.All(filesB, f => Assert.True(storage.Exists(f)));
-        Assert.Equal(new ProfileDataCounts(1, 1, 1), await profiles.CountDataAsync(p.B)); // treinos concluídos
+        Assert.Equal(new ProfileDataCounts(1, 1, 1, 1), await profiles.CountDataAsync(p.B)); // treinos concluídos
 
         await Assert.ThrowsAsync<ValidationException>(() => profiles.DeleteAsync(p.B, "Perfil", "8642")); // nome errado
         await Assert.ThrowsAsync<ValidationException>(() => profiles.DeleteAsync(p.B, Profiles.NameB, "0000")); // PIN errado
@@ -513,6 +522,7 @@ public class ProfilePinAndDeletionTests
         Assert.Equal(MediaSource.UserImported, benchA.PrimaryMedia.Source);
         Assert.Single(await app.Get<HistoryService>().GetSessionsAsync(new SessionFilter()));
         Assert.NotNull(await exercises.GetAsync(p.CustomA));
+        Assert.Equal(80.5m, Assert.Single(await app.Get<BodyMeasurementService>().ListEntriesAsync()).WeightKg); // o peso de A continua
         Assert.Equal(40m, (await app.Get<PersonalRecordService>().GetForExerciseAsync(p.Bench)).Single(r => r.RecordType == RecordType.MaxWeight).Value);
 
         var last = await Assert.ThrowsAsync<DomainException>(() => profiles.DeleteAsync(p.A, TestApp.DefaultProfileName, null));
@@ -561,7 +571,7 @@ public class ProfilePinAndDeletionTests
 public class MultiProfileBackupTests
 {
     private sealed record ProfileShape(string Name, bool HasPin, bool HasPhoto, int Programs, int Sessions, int Sets, int Records,
-        int States, WeightUnit Unit, int CustomExercises, decimal? BenchMax);
+        int States, WeightUnit Unit, int CustomExercises, decimal? BenchMax, int Weights);
 
     private static async Task<List<ProfileShape>> ShapeAsync(TestApp app)
     {
@@ -581,7 +591,8 @@ public class MultiProfileBackupTests
                 await db.Exercises.IgnoreQueryFilters().CountAsync(x => x.OwnerProfileId == id),
                 (await db.PersonalRecords.IgnoreQueryFilters()
                     .Where(x => x.ProfileId == id && x.ExerciseId == bench && x.RecordType == RecordType.MaxWeight)
-                    .Select(x => (decimal?)x.Value).ToListAsync()).Max()));
+                    .Select(x => (decimal?)x.Value).ToListAsync()).Max(),
+                await db.BodyMeasurements.IgnoreQueryFilters().CountAsync(x => x.ProfileId == id)));
         }
         return result;
     }
@@ -594,6 +605,8 @@ public class MultiProfileBackupTests
         var (_, templateB) = await app.CreateProgramAsync("Programa B", true, "Treino B", "supino-reto-barra");
         await app.RunSessionAsync(templateB, 55);
         await app.Get<ProfileService>().SetPhotoAsync(p.B, new MemoryStream("rosto-b"u8.ToArray()), ".jpg");
+        await app.Get<BodyMeasurementService>().SaveEntryAsync(null, new BodyEntryInput(app.Clock.Today.AddDays(-1), new TimeOnly(9, 0), 61.2m, 24m));
+        await app.Get<BodyMeasurementService>().SaveEntryAsync(null, new BodyEntryInput(app.Clock.Today, new TimeOnly(9, 0), 60.8m, null));
         var c = await app.CreateProfileAsync("C");
         await app.SwitchToAsync(c);
         await app.Get<ProfileService>().SetPinAsync(c, "9753");
@@ -603,13 +616,15 @@ public class MultiProfileBackupTests
         var backup = app.Get<IBackupService>();
         var path = await backup.CreateBackupAsync(Path.Combine(app.Root, "export"));
         var info = await backup.InspectAsync(path);
-        Assert.Equal(2, info.FormatVersion);
+        Assert.Equal(3, info.FormatVersion);
+        Assert.Equal(3, info.BodyMeasurements); // 1 de A + 2 de B
         Assert.Equal(new[] { TestApp.DefaultProfileName, Profiles.NameB, "C" }.Order(), info.ProfileNames.Order());
 
         // Depois do backup: um perfil a menos, outro a mais e um treino novo.
         await app.Get<ProfileService>().DeleteAsync(p.B, Profiles.NameB, null);
         await app.SwitchToAsync(p.A);
         await app.RunSessionAsync(p.TemplateA, 70);
+        await app.Get<BodyMeasurementService>().SaveEntryAsync(null, new BodyEntryInput(app.Clock.Today, new TimeOnly(10, 0), 80m, null));
         await app.CreateProfileAsync("D");
         foreach (var file in app.Get<IMediaStorage>().ListUserFiles())
             File.Delete(app.Get<IMediaStorage>().GetFullPath(file));
@@ -632,6 +647,8 @@ public class MultiProfileBackupTests
         await app.SwitchToAsync(p.A);
         Assert.Equal(WeightUnit.Lb, (await app.Get<SettingsService>().GetAsync()).WeightUnit);
         Assert.Equal(MediaSource.UserImported, (await app.Get<ExerciseService>().GetAsync(p.Bench))!.PrimaryMedia!.Source);
+        var weightA = Assert.Single(await app.Get<BodyMeasurementService>().ListEntriesAsync()); // o peso registrado depois sumiu
+        Assert.Equal((80.5m, 17.5m, new TimeOnly(7, 30)), (weightA.WeightKg, weightA.BodyFatPercent, weightA.Time));
     }
 
     [Fact]
@@ -655,8 +672,26 @@ public class MultiProfileBackupTests
             backup.SessionSets = await db.SessionSets.IgnoreQueryFilters().ToListAsync();
             backup.PersonalRecords = await db.PersonalRecords.IgnoreQueryFilters().ToListAsync();
             backup.ProfileExerciseStates = await db.ProfileExerciseStates.IgnoreQueryFilters().ToListAsync();
+            backup.BodyMeasurements = await db.BodyMeasurements.IgnoreQueryFilters().ToListAsync();
         }
+        Assert.Single(backup.BodyMeasurements);
         Infrastructure.Backup.BackupService.ValidateIntegrity(backup); // íntegro
+
+        var weight = backup.BodyMeasurements[0];
+        weight.ProfileId = Guid.CreateVersion7(); // peso de um perfil que não está no backup
+        Assert.Contains("sem perfil", Assert.Throws<BackupValidationException>(() => Infrastructure.Backup.BackupService.ValidateIntegrity(backup)).Message);
+        weight.ProfileId = p.A;
+        (weight.WeightKg, weight.BodyFatPercent) = (null, null); // medição sem nenhum valor
+        Assert.Contains("medição corporal", Assert.Throws<BackupValidationException>(() => Infrastructure.Backup.BackupService.ValidateIntegrity(backup)).Message);
+        (weight.WeightKg, weight.Source) = (80m, (DataSource)9); // origem desconhecida
+        Assert.Throws<BackupValidationException>(() => Infrastructure.Backup.BackupService.ValidateIntegrity(backup));
+        weight.Source = DataSource.Manual;
+        backup.BodyMeasurements.Add(new BodyMeasurement { ProfileId = p.A, WeightKg = 80m, Source = DataSource.FileImport, ExternalId = "x" });
+        backup.BodyMeasurements.Add(new BodyMeasurement { ProfileId = p.A, WeightKg = 81m, Source = DataSource.FileImport, ExternalId = "x" });
+        Assert.Contains("duplicidade", Assert.Throws<BackupValidationException>(() => Infrastructure.Backup.BackupService.ValidateIntegrity(backup)).Message);
+        backup.BodyMeasurements[^1].ProfileId = p.B; // o mesmo registro de origem em outro perfil é permitido
+        Infrastructure.Backup.BackupService.ValidateIntegrity(backup);
+        backup.BodyMeasurements.RemoveRange(1, 2);
 
         backup.SessionSets[0].ProfileId = p.B; // série de A marcada como de B
         var ex = Assert.Throws<BackupValidationException>(() => Infrastructure.Backup.BackupService.ValidateIntegrity(backup));

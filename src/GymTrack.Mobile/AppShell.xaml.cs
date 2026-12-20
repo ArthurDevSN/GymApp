@@ -27,7 +27,7 @@ public partial class AppShell : Shell
                      typeof(TemplateVersionsPage), typeof(ExerciseDetailPage), typeof(ExerciseEditPage), typeof(ExercisePickerPage),
                      typeof(SessionPage), typeof(SessionSummaryPage), typeof(SessionDetailPage), typeof(SessionComparePage),
                      typeof(ExerciseProgressPage), typeof(ImageViewerPage), typeof(ProfilesPage), typeof(ProfileEditPage),
-                     typeof(ProfileUnlockPage)
+                     typeof(ProfileUnlockPage), typeof(WeightEntryPage), typeof(WeightHistoryPage)
                  })
             Routing.RegisterRoute(page.Name, page);
     }

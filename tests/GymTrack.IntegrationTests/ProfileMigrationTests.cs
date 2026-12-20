@@ -121,7 +121,11 @@ public class ProfileMigrationTests(ITestOutputHelper output)
             string main;
             using (var c = Open(root))
             {
-                Assert.EndsWith("_AddProfiles", (string)Scalar(c, """SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 1""")!);
+                var history = Rows(c, """SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId" """)
+                    .Select(r => (string)r["MigrationId"]!).ToList();
+                Assert.Contains(history, m => m.EndsWith("_AddProfiles"));
+                Assert.EndsWith("_AddBodyMeasurements", history[^1]); // o banco antigo recebe todas as migrações, em ordem
+                Assert.Equal(0, Count(c, """SELECT COUNT(*) FROM "BodyMeasurements" """));
                 var profile = Assert.Single(Rows(c, """SELECT * FROM "Profiles" """));
                 main = (string)profile["Id"]!;
                 Assert.Equal(("Perfil principal", 0L, null), (profile["Name"], profile["IsSample"], profile["PinHash"]));

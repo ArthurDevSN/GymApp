@@ -151,13 +151,19 @@ public sealed partial class SettingsViewModel(
 
     [RelayCommand]
     private Task ExportCsv() => RunAsync(async () =>
+        await ShareCsvAsync(await csv.BuildCsvAsync(), "gymtrack-historico", "Histórico de treinos (CSV)"));
+
+    [RelayCommand]
+    private Task ExportWeightCsv() => RunAsync(async () =>
+        await ShareCsvAsync(await csv.BuildWeightCsvAsync(), "gymtrack-peso", "Histórico de peso (CSV)"));
+
+    private async Task ShareCsvAsync(string content, string name, string title)
     {
-        var content = await csv.BuildCsvAsync();
         var folder = Directory.CreateDirectory(Path.Combine(FileSystem.CacheDirectory, "exports")).FullName;
-        var path = Path.Combine(folder, $"gymtrack-historico-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
+        var path = Path.Combine(folder, $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
         await File.WriteAllTextAsync(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-        await backups.ShareOrSaveAsync(path, "text/csv", "Histórico de treinos (CSV)");
-    });
+        await backups.ShareOrSaveAsync(path, "text/csv", title);
+    }
 
     /// <summary>A restauração troca todos os perfis: a abertura do app recomeça (perfil, PIN, tema e cronômetro).</summary>
     [RelayCommand]
@@ -172,7 +178,7 @@ public sealed partial class SettingsViewModel(
     private Task LoadSample() => RunAsync(async () =>
     {
         if (!await Dialogs.ConfirmAsync("Carregar dados de exemplo?",
-                $"Cria o “{SampleDataService.SampleProfileName}”, separado do seu, com um programa ABC e 8 semanas de treinos fictícios. Seus dados reais não são alterados.",
+                $"Cria o “{SampleDataService.SampleProfileName}”, separado do seu, com um programa ABC e 8 semanas de treinos e pesagens fictícios. Seus dados reais não são alterados.",
                 "Carregar"))
             return;
         var sampleProfileId = await samples.LoadAsync();

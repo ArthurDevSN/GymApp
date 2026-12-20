@@ -71,7 +71,8 @@ public sealed class BackupFlow(
                 $"• {Names("Perfil", "Perfis", info.ProfileNames)}\n" +
                 $"• {info.Programs} programa(s) e {info.Templates} ficha(s)\n" +
                 $"• {info.Sessions} treino(s) e {info.Sets} série(s)\n" +
-                $"• {info.Exercises} exercício(s) e {info.MediaFiles} imagem(ns)\n\n" +
+                $"• {info.Exercises} exercício(s) e {info.MediaFiles} imagem(ns)\n" +
+                $"• {info.BodyMeasurements} registro(s) de peso\n\n" +
                 replaced;
             if (!await dialogs.ConfirmAsync("Restaurar backup?", message, "Restaurar", "Cancelar")) return false;
 

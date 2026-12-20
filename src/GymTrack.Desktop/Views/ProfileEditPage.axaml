@@ -50,7 +50,7 @@
                         <TextBlock Classes="overline" Text="NOME" />
                         <TextBox Text="{Binding Name}" PlaceholderText="Ex.: Ana" MaxLength="{Binding NameMaxLength}" />
                     </StackPanel>
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16">
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="16">
                         <StackPanel Spacing="6">
                             <CheckBox IsChecked="{Binding HasBirthDate}" Padding="6,0,0,0" MinHeight="0">
                                 <TextBlock Classes="overline" Text="DATA DE NASCIMENTO" />
@@ -71,8 +71,24 @@
                             <TextBlock Classes="overline" Text="OBJETIVO" />
                             <ComboBox ItemsSource="{Binding GoalNames}" SelectedIndex="{Binding GoalIndex}" />
                         </StackPanel>
+                        <!-- Novo perfil: o peso inicial vira o primeiro registro do histórico de peso -->
+                        <StackPanel Grid.Row="2" Spacing="6" IsVisible="{Binding !IsEditing}">
+                            <TextBlock Classes="overline" Text="{Binding WeightLabel}" />
+                            <TextBox Text="{Binding WeightText}" PlaceholderText="Ex.: 72,5" MaxLength="6" />
+                        </StackPanel>
+                        <!-- Perfil em uso: o peso é um histórico, com registro próprio -->
+                        <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="6" IsVisible="{Binding IsEditing}">
+                            <TextBlock Classes="overline" Text="PESO" />
+                            <Border Classes="soft" Padding="14,10">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Weight}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Classes="body secondary wrap" Text="{Binding LatestWeightText}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" Classes="outline" Content="Registrar" Command="{Binding RegisterWeightCommand}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
                     </Grid>
-                    <TextBlock Classes="small wrap" Text="Nascimento, sexo biológico, altura e objetivo são opcionais e ficam só neste computador." />
+                    <TextBlock Classes="small wrap" Text="Nascimento, sexo biológico, altura, peso e objetivo são opcionais e ficam só neste computador." />
 
                     <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
                         <Button Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" MinWidth="140" />
@@ -127,7 +143,7 @@
                                    Text="O último perfil não pode ser excluído. Para excluir este, crie outro perfil antes." />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding ShowDeleteButton}">
                             <TextBlock Classes="small wrap" VerticalAlignment="Center"
-                                       Text="Apaga para sempre os treinos, o histórico, os recordes, as fotos e as preferências deste perfil." />
+                                       Text="Apaga para sempre os treinos, o histórico, o peso, os recordes, as fotos e as preferências deste perfil." />
                             <Button Grid.Column="1" Classes="danger" Content="Excluir perfil…" Command="{Binding StartDeleteCommand}" />
                         </Grid>
 

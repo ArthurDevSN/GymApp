@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             x:Class="GymTrack.Desktop.Views.WeightEntryPage"
+             x:DataType="vm:WeightEntryViewModel">
+    <!-- Registrar ou corrigir um peso: peso na unidade do perfil, gordura corporal opcional, data e hora. -->
+    <ScrollViewer>
+        <StackPanel Classes="page narrow">
+            <c:PageHeader Title="{Binding PageTitle}" Subtitle="Peso e gordura corporal do perfil em uso" BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" ToolTip.Tip="Salvar (Ctrl+S)" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Border Classes="card" Padding="24">
+                <StackPanel Spacing="18">
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="overline" Text="{Binding WeightLabel}" />
+                            <TextBox Text="{Binding WeightText}" PlaceholderText="{Binding WeightPlaceholder}" MaxLength="6" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="GORDURA CORPORAL (%)" />
+                            <TextBox Text="{Binding BodyFatText}" PlaceholderText="Opcional (ex.: 18,5)" MaxLength="5" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="DATA" />
+                            <CalendarDatePicker SelectedDate="{Binding Date}" DisplayDateStart="{Binding MinDate}" DisplayDateEnd="{Binding MaxDate}"
+                                                HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="HORA" />
+                            <TimePicker SelectedTime="{Binding Time}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="small wrap" Text="Para comparar melhor, pese-se sempre nas mesmas condições (por exemplo, ao acordar)." />
+                        <TextBlock Classes="small wrap" Text="Registro de exemplo: sai junto com os dados de exemplo." IsVisible="{Binding IsSample}" />
+                    </StackPanel>
+
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
+                        <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" MinWidth="140" />
+                        <Button Classes="danger" Content="Excluir registro" Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditing}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

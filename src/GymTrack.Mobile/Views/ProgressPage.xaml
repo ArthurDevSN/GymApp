@@ -20,10 +20,14 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="16,4,16,28" Spacing="14">
+            <!-- Segmentos: Treino e Corpo (o período vale para os dois) -->
+            <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Segments}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" Margin="0,0,0,-8" />
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                 <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Ranges}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
             </ScrollView>
 
+            <!-- Treino -->
+            <VerticalStackLayout Spacing="14" IsVisible="{Binding IsTraining}">
             <Border Style="{StaticResource Card}" IsVisible="{Binding ShowNoData}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{x:Static h:Icons.Chart}" Style="{StaticResource IconMuted}" FontSize="44" HorizontalOptions="Start" />
@@ -110,6 +114,44 @@
                         </Border>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            </VerticalStackLayout>
+
+            <!-- Corpo: peso e gordura corporal -->
+            <VerticalStackLayout Spacing="14" IsVisible="{Binding IsBody}">
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowNoBodyData}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{x:Static h:Icons.Weight}" Style="{StaticResource IconMuted}" FontSize="44" HorizontalOptions="Start" />
+                        <Label Text="Nenhum peso registrado" Style="{StaticResource H3}" />
+                        <Label Text="Registre o seu peso e, se quiser, a gordura corporal para acompanhar a evolução do corpo junto com a dos treinos."
+                               Style="{StaticResource Secondary}" />
+                        <Button Text="Registrar peso" Command="{Binding RegisterWeightCommand}" Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout Spacing="14" IsVisible="{Binding HasBodyData}">
+                    <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding BodyStats}" BindableLayout.ItemTemplate="{StaticResource StatTemplate}" Margin="0,0,0,-10" />
+                    <Button Text="Registrar peso" Command="{Binding RegisterWeightCommand}" />
+                    <Border Style="{StaticResource Card}" Padding="10,14">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="{Binding WeightChartTitle}" Style="{StaticResource Overline}" Margin="6,0" />
+                            <lvc:CartesianChart HeightRequest="200" Series="{Binding WeightSeries}" XAxes="{Binding WeightX}" YAxes="{Binding WeightY}"
+                                                TooltipPosition="Top" IsVisible="{Binding HasWeightChart}" />
+                            <Label Text="Nenhum peso registrado no período selecionado." Style="{StaticResource Caption}" Margin="6,4"
+                                   IsVisible="{Binding ShowNoWeightInRange}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="10,14" IsVisible="{Binding HasBodyFatChart}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Gordura corporal (%)" Style="{StaticResource Overline}" Margin="6,0" />
+                            <lvc:CartesianChart HeightRequest="170" Series="{Binding BodyFatSeries}" XAxes="{Binding BodyFatX}" YAxes="{Binding BodyFatY}" TooltipPosition="Top" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label Text="Últimos registros" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding RecentWeights}" BindableLayout.ItemTemplate="{StaticResource WeightEntryTemplate}" />
+                    <Button Text="Ver histórico completo" Style="{StaticResource SecondaryButton}" Command="{Binding OpenWeightHistoryCommand}" />
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>

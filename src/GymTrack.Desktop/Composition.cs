@@ -29,6 +29,8 @@ public static class Composition
         .Add<SessionComparePage, SessionCompareViewModel>()
         .Add<ProgressPage, ProgressViewModel>()
         .Add<ExerciseProgressPage, ExerciseProgressViewModel>()
+        .Add<WeightEntryPage, WeightEntryViewModel>()
+        .Add<WeightHistoryPage, WeightHistoryViewModel>()
         .Add<SettingsPage, SettingsViewModel>()
         .Add<ImageViewerPage, ImageViewerViewModel>()
         .Add<StartPage, StartViewModel>()

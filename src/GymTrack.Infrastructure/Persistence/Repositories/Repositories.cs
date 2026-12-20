@@ -387,6 +387,40 @@ internal sealed class PersonalRecordRepository(GymTrackDbContext db) : IPersonal
     }
 }
 
+internal sealed class BodyMeasurementRepository(GymTrackDbContext db) : IBodyMeasurementRepository
+{
+    public Task<BodyMeasurement?> GetAsync(Guid id, CancellationToken ct = default) =>
+        db.BodyMeasurements.FirstOrDefaultAsync(x => x.Id == id, ct);
+
+    public async Task<IReadOnlyList<BodyMeasurement>> ListAsync(DateOnly? from, DateOnly? to, CancellationToken ct = default)
+    {
+        var query = db.BodyMeasurements.AsNoTracking();
+        if (from is { } f) query = query.Where(x => x.MeasuredOn >= f);
+        if (to is { } t) query = query.Where(x => x.MeasuredOn <= t);
+        return await query.OrderBy(x => x.MeasuredAt).ThenBy(x => x.Id).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<BodyMeasurement>> ListRecentAsync(int take, CancellationToken ct = default) =>
+        await db.BodyMeasurements.AsNoTracking()
+            .OrderByDescending(x => x.MeasuredAt).ThenByDescending(x => x.Id)
+            .Take(take).ToListAsync(ct);
+
+    public Task<BodyMeasurement?> GetLatestAsync(bool bodyFat, CancellationToken ct = default) =>
+        db.BodyMeasurements.AsNoTracking()
+            .Where(x => bodyFat ? x.BodyFatPercent != null : x.WeightKg != null)
+            .OrderByDescending(x => x.MeasuredAt).ThenByDescending(x => x.Id)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<int> CountAsync(CancellationToken ct = default) => db.BodyMeasurements.CountAsync(ct);
+
+    public async Task<IReadOnlyList<BodyMeasurement>> GetSamplesAsync(CancellationToken ct = default) =>
+        await db.BodyMeasurements.Where(x => x.IsSample).ToListAsync(ct);
+
+    public void Add(BodyMeasurement measurement) => db.BodyMeasurements.Add(measurement);
+
+    public void Remove(BodyMeasurement measurement) => db.BodyMeasurements.Remove(measurement);
+}
+
 internal sealed class SettingsRepository(GymTrackDbContext db) : ISettingsRepository
 {
     public async Task<ProfileSettings> GetAsync(CancellationToken ct = default)
@@ -435,7 +469,8 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
     public async Task<ProfileDataCounts> CountDataAsync(Guid profileId, CancellationToken ct = default) => new(
         await db.Programs.IgnoreQueryFilters().CountAsync(p => p.ProfileId == profileId, ct),
         await db.Sessions.IgnoreQueryFilters().CountAsync(s => s.ProfileId == profileId && s.Status == SessionStatus.Completed, ct),
-        await db.Exercises.IgnoreQueryFilters().CountAsync(e => e.OwnerProfileId == profileId, ct));
+        await db.Exercises.IgnoreQueryFilters().CountAsync(e => e.OwnerProfileId == profileId, ct),
+        await db.BodyMeasurements.IgnoreQueryFilters().CountAsync(m => m.ProfileId == profileId, ct));
 
     public void Add(Profile profile) => db.Profiles.Add(profile);
 
@@ -452,6 +487,7 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
             .Where(e => e.ProfileId == profileId && e.ImagePath != null).Select(e => e.ImagePath!).Distinct().ToListAsync(ct);
 
         await db.PersonalRecords.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.BodyMeasurements.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.SessionSets.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.SessionExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.Sessions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);

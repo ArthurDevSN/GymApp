@@ -147,7 +147,7 @@
                         <StackPanel Grid.Column="1" Spacing="2">
                             <TextBlock Classes="body semibold wrap" Text="{Binding LastBackupText}" />
                             <TextBlock Classes="small wrap"
-                                       Text="O backup (.zip) inclui todos os perfis, com programas, versões das fichas, treinos, recordes, configurações, fotos e imagens personalizadas. O CSV traz o histórico do perfil em uso. Para levar seus dados do celular para o computador (ou o contrário), exporte em um e restaure no outro." />
+                                       Text="O backup (.zip) inclui todos os perfis, com programas, versões das fichas, treinos, recordes, peso, configurações, fotos e imagens personalizadas. Os arquivos CSV trazem os treinos e o peso do perfil em uso. Para levar seus dados do celular para o computador (ou o contrário), exporte em um e restaure no outro." />
                         </StackPanel>
                     </Grid>
                     <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
@@ -169,6 +169,12 @@
                                 <TextBlock Text="Exportar histórico (CSV)" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
+                        <Button Classes="outline" Command="{Binding ExportWeightCsvCommand}" MinHeight="42">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Classes="icon small" Text="{x:Static h:Icons.Csv}" />
+                                <TextBlock Text="Exportar peso (CSV)" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                     </WrapPanel>
                     <Border Classes="divider" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -187,7 +193,7 @@
             <Border Classes="card" Padding="20,16">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                     <TextBlock Classes="small wrap" VerticalAlignment="Center"
-                               Text="Um perfil de exemplo, separado do seu, com um programa ABC e 8 semanas de treinos fictícios para conhecer gráficos e histórico. Para vê-lo, troque de perfil; ele pode ser removido por inteiro sem afetar seus dados." />
+                               Text="Um perfil de exemplo, separado do seu, com um programa ABC e 8 semanas de treinos e pesagens fictícios para conhecer gráficos e histórico. Para vê-lo, troque de perfil; ele pode ser removido por inteiro sem afetar seus dados." />
                     <Panel Grid.Column="1" VerticalAlignment="Center">
                         <Button Classes="outline" Content="Carregar exemplo" Command="{Binding LoadSampleCommand}" IsVisible="{Binding ShowLoadSample}" />
                         <Button Classes="danger" Content="Remover exemplo" Command="{Binding RemoveSampleCommand}" IsVisible="{Binding HasSampleData}" />
