@@ -29,6 +29,10 @@ public static class DependencyInjection
         services.AddSingleton<CsvExportService>();
         services.AddSingleton<ActivityService>();
         services.AddSingleton<ActivityImportService>();
+        services.AddSingleton<FoodService>();
+        services.AddSingleton<NutritionService>();
+        services.AddSingleton<HydrationService>();
+        services.AddSingleton<EnergyService>();
         // Depende da plataforma de saúde (IHealthDataProvider) e da instalação (IAppInstallation), registradas por cada app.
         services.AddSingleton<HealthSyncService>();
         return services;

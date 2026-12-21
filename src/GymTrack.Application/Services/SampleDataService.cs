@@ -3,6 +3,7 @@ using GymTrack.Application.Abstractions;
 using GymTrack.Domain.Common;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
+using GymTrack.Domain.Services;
 
 namespace GymTrack.Application.Services;
 
@@ -60,7 +61,8 @@ public sealed class SampleDataService(
                 || (await uow.BodyMeasurements.GetSamplesAsync(ct)).Count > 0
                 || (await uow.BodyCircumferences.ListAsync(ct)).Any(c => c.IsSample)
                 || (await uow.DailyHealthValues.GetSamplesAsync(ct)).Count > 0
-                || (await uow.ActivitySessions.GetSamplesAsync(ct)).Count > 0)
+                || (await uow.ActivitySessions.GetSamplesAsync(ct)).Count > 0
+                || (await uow.WaterEntries.GetSamplesAsync(ct)).Count > 0)
                 return true;
         }
         return false;
@@ -144,6 +146,8 @@ public sealed class SampleDataService(
                     uow.DailyHealthValues.Add(value);
                 foreach (var activity in BuildActivitySessions(today, now))
                     uow.ActivitySessions.Add(activity);
+                foreach (var water in BuildWater(today, now))
+                    uow.WaterEntries.Add(water);
                 await uow.SaveChangesAsync(c);
                 await PersonalRecordService.RebuildAllAsync(uow, c);
             }
@@ -191,12 +195,15 @@ public sealed class SampleDataService(
             var circumferences = (await uow.BodyCircumferences.ListAsync(c)).Where(x => x.IsSample).ToList();
             var dailyValues = await uow.DailyHealthValues.GetSamplesAsync(c);
             var activities = await uow.ActivitySessions.GetSamplesAsync(c);
+            var water = await uow.WaterEntries.GetSamplesAsync(c);
             if (sessions.Count == 0 && programs.Count == 0 && measurements.Count == 0 && circumferences.Count == 0
-                && dailyValues.Count == 0 && activities.Count == 0) return false;
+                && dailyValues.Count == 0 && activities.Count == 0 && water.Count == 0) return false;
             foreach (var value in dailyValues)
                 uow.DailyHealthValues.Remove(value);
             foreach (var activity in activities)
                 uow.ActivitySessions.Remove(activity);
+            foreach (var entry in water)
+                uow.WaterEntries.Remove(entry);
             foreach (var measurement in measurements)
                 uow.BodyMeasurements.Remove(measurement);
             foreach (var circumference in circumferences)
@@ -354,6 +361,30 @@ public sealed class SampleDataService(
                 Date = date, StartedAt = start, EndedAt = start.AddMinutes(minutes), Kind = kind, DistanceMeters = meters,
                 ActiveEnergyKcal = kcal, Source = DataSource.Manual, IsSample = true, CreatedAt = now, UpdatedAt = now
             };
+        }
+    }
+
+    /// <summary>
+    /// Água de demonstração nos últimos 14 dias: de 4 a 7 registros por dia com os atalhos de 200, 300 e 500 ml
+    /// (hoje, só até a hora atual). Não há alimentos de exemplo: o app não inventa valores nutricionais.
+    /// </summary>
+    private IEnumerable<WaterEntry> BuildWater(DateOnly today, DateTime now)
+    {
+        int[] hours = [8, 10, 12, 14, 16, 18, 20];
+        for (var day = 0; day < 14; day++)
+        {
+            var date = today.AddDays(-day);
+            var count = 4 + (day * 3 + 1) % 4;
+            for (var i = 0; i < count; i++)
+            {
+                var loggedAt = clock.ToUtc(date.ToDateTime(new TimeOnly(hours[i], 0)));
+                if (loggedAt > now) continue;
+                yield return new WaterEntry
+                {
+                    Date = date, LoggedAt = loggedAt, AmountMl = HydrationRules.QuickAmountsMl[(day + i) % HydrationRules.QuickAmountsMl.Count],
+                    IsSample = true, CreatedAt = now, UpdatedAt = now
+                };
+            }
         }
     }
 

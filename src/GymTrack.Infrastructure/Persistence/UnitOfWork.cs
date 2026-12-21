@@ -24,6 +24,10 @@ internal sealed class UnitOfWork : IUnitOfWork
         ActivitySessions = new ActivitySessionRepository(db);
         ImportBatches = new ImportBatchRepository(db);
         HealthConnections = new HealthConnectionRepository(db);
+        Foods = new FoodRepository(db);
+        FoodEntries = new FoodEntryRepository(db);
+        FavoriteMeals = new FavoriteMealRepository(db);
+        WaterEntries = new WaterEntryRepository(db);
         Settings = new SettingsRepository(db);
     }
 
@@ -41,6 +45,10 @@ internal sealed class UnitOfWork : IUnitOfWork
     public IActivitySessionRepository ActivitySessions { get; }
     public IImportBatchRepository ImportBatches { get; }
     public IHealthConnectionRepository HealthConnections { get; }
+    public IFoodRepository Foods { get; }
+    public IFoodEntryRepository FoodEntries { get; }
+    public IFavoriteMealRepository FavoriteMeals { get; }
+    public IWaterEntryRepository WaterEntries { get; }
     public ISettingsRepository Settings { get; }
 
     public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);

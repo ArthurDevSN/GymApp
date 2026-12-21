@@ -77,6 +77,9 @@ public static class OverviewText
         if (counts.ProgressPhotos > 0) parts.Add(Labels.Count(counts.ProgressPhotos, "foto de evolução", "fotos de evolução"));
         if (counts.ActivityDays > 0) parts.Add(Labels.Count(counts.ActivityDays, "dia de atividade", "dias de atividade"));
         if (counts.ActivitySessions > 0) parts.Add(Labels.Count(counts.ActivitySessions, "atividade física", "atividades físicas"));
+        if (counts.FoodDays > 0) parts.Add(Labels.Count(counts.FoodDays, "dia de alimentação", "dias de alimentação"));
+        if (counts.CustomFoods > 0) parts.Add(Labels.Count(counts.CustomFoods, "alimento personalizado", "alimentos personalizados"));
+        if (counts.WaterDays > 0) parts.Add(Labels.Count(counts.WaterDays, "dia de hidratação", "dias de hidratação"));
         var list = string.Join(", ", parts[..^1]) + " e " + parts[^1];
         return $"Serão apagados para sempre {list}, além de recordes, fotos e preferências deste perfil. " +
                $"Nenhuma cópia fica guardada no {device}.";

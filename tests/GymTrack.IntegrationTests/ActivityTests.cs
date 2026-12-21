@@ -487,7 +487,7 @@ public class ActivityTests
         var backup = app.Get<IBackupService>();
         var path = await backup.CreateBackupAsync(Path.Combine(app.Root, "export"));
         var info = await backup.InspectAsync(path);
-        Assert.Equal((6, 2, 2), (info.FormatVersion, info.ActivityDays, info.ActivitySessions));
+        Assert.Equal((BackupService.CurrentFormatVersion, 2, 2), (info.FormatVersion, info.ActivityDays, info.ActivitySessions));
 
         Assert.Equal(2, await sync.DisconnectAsync(deleteImported: true));
         await activity.DeleteSessionAsync(walk);

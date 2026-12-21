@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Balanço energético estimado do dia e dos 14 dias até ele, com o que faltou para calcular e como o cálculo é feito. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.EnergyBalancePage"
+            x:DataType="vm:EnergyBalanceViewModel"
+            Title="Balanço energético">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="10">
+            <!-- Dia -->
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                <Button Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronLeft}" Command="{Binding PreviousDayCommand}"
+                        SemanticProperties.Description="Dia anterior" VerticalOptions="Center" />
+                <Border Grid.Column="1" Style="{StaticResource Field}">
+                    <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                </Border>
+                <Button Grid.Column="2" Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronRight}" Command="{Binding NextDayCommand}"
+                        SemanticProperties.Description="Dia seguinte" VerticalOptions="Center" />
+                <Button Grid.Column="3" Text="Hoje" Style="{StaticResource GhostButton}" Command="{Binding GoToTodayCommand}"
+                        IsVisible="{Binding IsToday, Converter={StaticResource Not}}" VerticalOptions="Center" />
+            </Grid>
+            <Label Text="{Binding DayTitle}" Style="{StaticResource Caption}" />
+
+            <!-- Saldo -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Saldo do dia" Style="{StaticResource Overline}" />
+                    <Label Text="{Binding BalanceValue}" Style="{StaticResource StatValue}" FontSize="30" IsVisible="{Binding HasBalance}" />
+                    <Label Text="{Binding BalanceMeaning}" Style="{StaticResource Secondary}" IsVisible="{Binding HasBalance}" />
+                    <Label Text="{Binding NoBalanceText}" Style="{StaticResource Secondary}" IsVisible="{Binding HasBalance, Converter={StaticResource Not}}" />
+                    <Label Text="Saldo = calorias consumidas − gasto total estimado." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Consumido -->
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenDiaryCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Food}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Consumido" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding ConsumedValue}" FontFamily="InterSemiBold" FontSize="17" />
+                        <Label Text="Soma das calorias registradas no diário." Style="{StaticResource Caption}" FontSize="11" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Gasto total -->
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Sigma}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Gasto total estimado" Style="{StaticResource Caption}" />
+                        <Label Text="{Binding TotalValue}" FontFamily="InterSemiBold" FontSize="17" />
+                        <Label Text="Metabolismo basal + energia ativa." Style="{StaticResource Caption}" FontSize="11" />
+                        <Label Text="{Binding NoActivityNote}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasNoActivity}" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+
+            <!-- Metabolismo basal -->
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Label Text="{x:Static h:Icons.Heart}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Metabolismo basal" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding BasalValue}" FontFamily="InterSemiBold" FontSize="17" />
+                            <Label Text="{Binding WeightUsed}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasWeightUsed}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Label Text="{Binding BasalGaps}" Style="{StaticResource Secondary}" IsVisible="{Binding HasBasalGaps}" />
+                    <Button Text="Registrar peso" Style="{StaticResource SecondaryButton}" Command="{Binding RegisterWeightCommand}" IsVisible="{Binding ShowWeightLink}" />
+                    <Button Text="Completar o perfil" Style="{StaticResource SecondaryButton}" Command="{Binding EditProfileCommand}" IsVisible="{Binding ShowProfileLink}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Energia ativa -->
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Label Text="{x:Static h:Icons.Fire}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Energia ativa" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding ActiveValue}" FontFamily="InterSemiBold" FontSize="17" />
+                            <Label Text="{Binding ActiveMethod}" Style="{StaticResource Caption}" FontSize="11" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <VerticalStackLayout Spacing="4" IsVisible="{Binding HasActiveDetails}" BindableLayout.ItemsSource="{Binding ActiveDetails}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" Style="{StaticResource Caption}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button Text="Atividade do dia" Style="{StaticResource SecondaryButton}" Command="{Binding OpenActivityDayCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Média e meta -->
+            <Label Text="Últimos 14 dias" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <Label Text="{Binding PeriodTitle}" Style="{StaticResource Caption}" Margin="0,-6,0,0" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="{Binding AverageText}" FontFamily="InterSemiBold" />
+                    <Label Text="{Binding GoalText}" Style="{StaticResource Secondary}" />
+                    <Label Text="{Binding AverageNote}" Style="{StaticResource Caption}" />
+                    <Button Text="Metas diárias" Style="{StaticResource SecondaryButton}" Command="{Binding OpenGoalsCommand}" />
+                </VerticalStackLayout>
+            </Border>
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Days}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NutritionDayRow">
+                        <Border Style="{StaticResource Card}" Padding="12" Margin="0,0,0,8">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenDayCommand, Source={RelativeSource AncestorType={x:Type vm:EnergyBalanceViewModel}}, x:DataType=vm:EnergyBalanceViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Border Style="{StaticResource CardAlt}" Padding="8,6" WidthRequest="54" VerticalOptions="Center">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Day}" FontFamily="InterExtraBold" FontSize="19" HorizontalOptions="Center" />
+                                        <Label Text="{Binding Month}" Style="{StaticResource Caption}" FontSize="11" HorizontalOptions="Center" />
+                                    </VerticalStackLayout>
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{Binding Main}" FontFamily="InterSemiBold" FontSize="15" />
+                                    <Label Text="{Binding Details}" Style="{StaticResource Caption}" IsVisible="{Binding HasDetails}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <!-- Como calculamos -->
+            <Button Text="Como o GymTrack estima" Style="{StaticResource GhostButton}" Command="{Binding ToggleHowItWorksCommand}" HorizontalOptions="Start" />
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowHowItWorks}">
+                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding HowItWorks}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Label Text="{Binding .}" Style="{StaticResource Secondary}" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Label Text="Referências" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding References}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Label Text="{Binding .}" Style="{StaticResource Caption}" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+            <Label Text="{Binding EstimateNote}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

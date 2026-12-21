@@ -281,3 +281,73 @@ public enum ImportStatus
 
     Failed = 3
 }
+
+/// <summary>Refeição do diário alimentar, na ordem do dia. Os valores são gravados no banco: não renumere.</summary>
+public enum MealType
+{
+    Breakfast = 1,
+    MorningSnack = 2,
+    Lunch = 3,
+    AfternoonSnack = 4,
+    PreWorkout = 5,
+    PostWorkout = 6,
+    Dinner = 7,
+    Supper = 8
+}
+
+/// <summary>Unidade da quantidade de um alimento. Os valores são gravados no banco: não renumere.</summary>
+public enum FoodUnit
+{
+    Gram = 1,
+    Milliliter = 2,
+
+    /// <summary>Unidade ou porção contável (1 ovo, 1 fatia, 1 pote).</summary>
+    Unit = 3
+}
+
+/// <summary>
+/// Grupo de um alimento: os 15 grupos da Tabela Brasileira de Composição de Alimentos (TACO), mais suplementos e outros.
+/// Os valores são gravados no banco: não renumere.
+/// </summary>
+public enum FoodCategory
+{
+    Cereals = 1,
+    Vegetables = 2,
+    Fruits = 3,
+    FatsAndOils = 4,
+    Seafood = 5,
+    Meats = 6,
+    Dairy = 7,
+    Beverages = 8,
+    Eggs = 9,
+    Sugary = 10,
+    Miscellaneous = 11,
+    Industrialized = 12,
+    PreparedFoods = 13,
+    Legumes = 14,
+    NutsAndSeeds = 15,
+    Supplements = 16,
+    Other = 99
+}
+
+/// <summary>
+/// Nutriente acompanhado pelo diário. Micronutrientes entram como novos valores (com tabela própria), sem mudar os cinco
+/// primeiros, que têm colunas fixas nos alimentos e nos registros.
+/// </summary>
+public enum Nutrient
+{
+    /// <summary>Energia, em kcal.</summary>
+    Energy = 1,
+
+    /// <summary>Proteínas, em g.</summary>
+    Protein = 2,
+
+    /// <summary>Carboidratos, em g.</summary>
+    Carbohydrate = 3,
+
+    /// <summary>Gorduras totais, em g.</summary>
+    Fat = 4,
+
+    /// <summary>Fibras alimentares, em g.</summary>
+    Fiber = 5
+}

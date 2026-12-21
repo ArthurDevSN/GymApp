@@ -139,7 +139,10 @@ public sealed record BackupInfo(
     int MeasurementDays = 0,
     int ProgressPhotos = 0,
     int ActivityDays = 0,
-    int ActivitySessions = 0);
+    int ActivitySessions = 0,
+    int FoodDays = 0,
+    int CustomFoods = 0,
+    int WaterDays = 0);
 
 // ---------- Perfis ----------
 
@@ -187,7 +190,7 @@ public sealed record ProfileOverview(
 
 /// <summary>Dados de um perfil que a exclusão apagaria (mostrados na confirmação).</summary>
 public sealed record ProfileDataCounts(int Programs, int Sessions, int CustomExercises, int BodyMeasurements, int MeasurementDays, int ProgressPhotos,
-    int ActivityDays = 0, int ActivitySessions = 0);
+    int ActivityDays = 0, int ActivitySessions = 0, int FoodDays = 0, int CustomFoods = 0, int WaterDays = 0);
 
 /// <summary>PIN definido: o código de recuperação aparece uma única vez e não fica guardado.</summary>
 public sealed record PinSetupResult(string RecoveryCode);

@@ -10,6 +10,7 @@ using GymTrack.Application.Models;
 using GymTrack.Application.Services;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
+using GymTrack.Domain.Services;
 using GymTrack.Infrastructure.Media;
 using GymTrack.Infrastructure.Persistence;
 using GymTrack.Infrastructure.Seed;
@@ -83,6 +84,23 @@ internal sealed class BackupData
     /// </summary>
     public List<HealthConnection> HealthConnections { get; set; } = [];
 
+    /// <summary>Alimentos: os personalizados de cada perfil e os da biblioteca (formato 7 em diante).</summary>
+    public List<Food> Foods { get; set; } = [];
+
+    /// <summary>Favoritos e arquivados de alimentos de cada perfil (formato 7 em diante).</summary>
+    public List<ProfileFoodState> ProfileFoodStates { get; set; } = [];
+
+    /// <summary>Diário alimentar, com a cópia dos valores de cada alimento (formato 7 em diante).</summary>
+    public List<FoodEntry> FoodEntries { get; set; } = [];
+
+    /// <summary>Refeições favoritas (formato 7 em diante).</summary>
+    public List<FavoriteMeal> FavoriteMeals { get; set; } = [];
+
+    public List<FavoriteMealItem> FavoriteMealItems { get; set; } = [];
+
+    /// <summary>Hidratação (formato 7 em diante).</summary>
+    public List<WaterEntry> WaterEntries { get; set; } = [];
+
     /// <summary>Estado do aparelho (no formato 1, a linha única de configurações com as preferências).</summary>
     public DeviceSettings? Settings { get; set; }
 }
@@ -148,10 +166,11 @@ public sealed class BackupService(
     /// <summary>
     /// 1: antes dos perfis · 2: perfis · 3: peso e gordura · 4: experiência e metas diárias do perfil ·
     /// 5: medidas corporais, fotos de evolução, composição corporal e observações do peso ·
-    /// 6: atividade diária, atividades físicas, registro de importações e ligações com plataformas de saúde.
+    /// 6: atividade diária, atividades físicas, registro de importações e ligações com plataformas de saúde ·
+    /// 7: alimentos, diário alimentar, refeições favoritas e hidratação.
     /// Um app mais antigo recusa backups de formato mais novo (não descarta em silêncio os dados que não conhece).
     /// </summary>
-    public const int CurrentFormatVersion = 6;
+    public const int CurrentFormatVersion = 7;
 
     /// <summary>Nome do perfil que recebe os dados de antes dos perfis (igual ao da migração AddProfiles).</summary>
     public const string MainProfileName = "Perfil principal";
@@ -197,6 +216,12 @@ public sealed class BackupService(
             ActivitySessions = await db.ActivitySessions.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             ImportBatches = await db.ImportBatches.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             HealthConnections = await db.HealthConnections.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            Foods = await db.Foods.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            ProfileFoodStates = await db.ProfileFoodStates.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            FoodEntries = await db.FoodEntries.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            FavoriteMeals = await db.FavoriteMeals.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            FavoriteMealItems = await db.FavoriteMealItems.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            WaterEntries = await db.WaterEntries.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             Settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct)
         };
 
@@ -253,7 +278,10 @@ public sealed class BackupService(
             data.BodyCircumferences.Select(c => (c.ProfileId, c.MeasuredOn)).Distinct().Count(),
             data.ProgressPhotos.Count,
             data.DailyHealthValues.Select(v => (v.ProfileId, v.Date)).Distinct().Count(),
-            data.ActivitySessions.Count);
+            data.ActivitySessions.Count,
+            data.FoodEntries.Select(e => (e.ProfileId, e.Date)).Distinct().Count(),
+            data.Foods.Count(f => f.OwnerProfileId is not null),
+            data.WaterEntries.Select(e => (e.ProfileId, e.Date)).Distinct().Count());
     }
 
     public async Task RestoreAsync(string filePath, CancellationToken ct = default)
@@ -286,6 +314,12 @@ public sealed class BackupService(
                 await db.ActivitySessions.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.ImportBatches.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.HealthConnections.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.FoodEntries.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.FavoriteMealItems.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.FavoriteMeals.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.WaterEntries.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.ProfileFoodStates.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.Foods.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.SessionSets.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.SessionExercises.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.Sessions.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
@@ -322,6 +356,12 @@ public sealed class BackupService(
                 db.ImportBatches.AddRange(data.ImportBatches);
                 db.HealthConnections.AddRange(data.HealthConnections);
                 db.ProfileExerciseStates.AddRange(data.ProfileExerciseStates);
+                db.Foods.AddRange(data.Foods);
+                db.ProfileFoodStates.AddRange(data.ProfileFoodStates);
+                db.FavoriteMeals.AddRange(data.FavoriteMeals);
+                db.FavoriteMealItems.AddRange(data.FavoriteMealItems);
+                db.FoodEntries.AddRange(data.FoodEntries);
+                db.WaterEntries.AddRange(data.WaterEntries);
                 if (data.Settings is not null) db.Settings.Add(data.Settings);
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
@@ -523,6 +563,12 @@ public sealed class BackupService(
         Ids(d.ActivitySessions, x => x.Id, "atividades físicas");
         Ids(d.ImportBatches, x => x.Id, "registro de importações");
         Ids(d.HealthConnections, x => x.Id, "ligações com plataformas de saúde");
+        var foods = Ids(d.Foods, x => x.Id, "alimentos");
+        Ids(d.ProfileFoodStates, x => x.Id, "dados pessoais dos alimentos");
+        Ids(d.FoodEntries, x => x.Id, "diário alimentar");
+        var favoriteMeals = Ids(d.FavoriteMeals, x => x.Id, "refeições favoritas");
+        Ids(d.FavoriteMealItems, x => x.Id, "itens das refeições favoritas");
+        Ids(d.WaterEntries, x => x.Id, "hidratação");
         Require(d.Exercises.All(e => !string.IsNullOrWhiteSpace(e.Name) && groups.Contains(e.PrimaryMuscleGroupId)), "exercício sem nome ou grupo muscular");
         Require(d.ExerciseSecondaryMuscles.All(s => exercises.Contains(s.ExerciseId) && groups.Contains(s.MuscleGroupId)), "grupo muscular secundário inconsistente");
         Require(d.ExerciseMedia.All(m => exercises.Contains(m.ExerciseId) && !string.IsNullOrWhiteSpace(m.Path)), "mídia sem exercício");
@@ -581,6 +627,29 @@ public sealed class BackupService(
                 && d.HealthConnections.GroupBy(c => (c.Provider, c.DeviceInstallationId)).All(g => g.Count() == 1),
             "ligação com plataforma de saúde inválida");
 
+        // Mesmas regras das restrições de Foods, FoodEntries, FavoriteMealItems e WaterEntries (e de FoodRules).
+        static bool Nutrients(decimal energy, decimal? protein, decimal? carbs, decimal? fat, decimal? fiber) =>
+            FoodRules.IsValidEnergy(energy) && FoodRules.IsValidNutrient(protein) && FoodRules.IsValidNutrient(carbs)
+            && FoodRules.IsValidNutrient(fat) && FoodRules.IsValidNutrient(fiber);
+        Require(d.Foods.All(f => !string.IsNullOrWhiteSpace(f.Name) && f.Name.Length <= Food.NameMaxLength
+                                 && (f.Description is null || f.Description.Length <= Food.DescriptionMaxLength)
+                                 && (f.SeedKey is null || f.SeedKey.Length <= Food.SeedKeyMaxLength)
+                                 && (f.OwnerProfileId is null) != (f.SeedKey is null)
+                                 && Enum.IsDefined(f.Unit) && Enum.IsDefined(f.Category) && FoodRules.IsValidAmount(f.ReferenceAmount)
+                                 && Nutrients(f.EnergyKcal, f.ProteinG, f.CarbsG, f.FatG, f.FiberG)), "alimento inválido");
+        Require(d.Foods.Where(f => f.SeedKey is not null).GroupBy(f => f.SeedKey).All(g => g.Count() == 1), "alimento da biblioteca em duplicidade");
+        Require(d.FoodEntries.All(e => foods.Contains(e.FoodId) && Enum.IsDefined(e.Meal) && Enum.IsDefined(e.Unit)
+                                       && !string.IsNullOrWhiteSpace(e.FoodName) && e.FoodName.Length <= Food.NameMaxLength
+                                       && FoodRules.IsValidAmount(e.Quantity) && FoodRules.IsValidAmount(e.ReferenceAmount)
+                                       && Nutrients(e.ReferenceEnergyKcal, e.ReferenceProteinG, e.ReferenceCarbsG, e.ReferenceFatG, e.ReferenceFiberG)),
+            "registro do diário alimentar inválido");
+        Require(d.FavoriteMeals.All(m => !string.IsNullOrWhiteSpace(m.Name) && m.Name.Length <= FavoriteMeal.NameMaxLength && Enum.IsDefined(m.Meal))
+                && d.FavoriteMealItems.All(i => favoriteMeals.Contains(i.FavoriteMealId) && foods.Contains(i.FoodId) && FoodRules.IsValidAmount(i.Quantity)),
+            "refeição favorita inválida");
+        Require(d.WaterEntries.All(w => HydrationRules.IsValidAmount(w.AmountMl)), "registro de hidratação inválido");
+        Require(d.ProfileFoodStates.All(s => foods.Contains(s.FoodId))
+                && d.ProfileFoodStates.GroupBy(s => (s.ProfileId, s.FoodId)).All(g => g.Count() == 1), "dados pessoais de alimento inconsistentes");
+
         // Perfis: cada linha pessoal tem um dono existente, e os filhos ficam no perfil do pai.
         static bool Owned<T>(IEnumerable<T> rows, HashSet<Guid> profiles) where T : IProfileOwned => rows.All(r => profiles.Contains(r.ProfileId));
         Require(Owned(d.Programs, profiles) && Owned(d.Templates, profiles) && Owned(d.TemplateVersions, profiles)
@@ -590,9 +659,12 @@ public sealed class BackupService(
                 && Owned(d.BodyMeasurements, profiles) && Owned(d.BodyCircumferences, profiles)
                 && Owned(d.ProgressPhotos, profiles) && Owned(d.DailyHealthValues, profiles)
                 && Owned(d.ActivitySessions, profiles) && Owned(d.ImportBatches, profiles)
-                && Owned(d.HealthConnections, profiles), "registro sem perfil");
+                && Owned(d.HealthConnections, profiles) && Owned(d.ProfileFoodStates, profiles)
+                && Owned(d.FoodEntries, profiles) && Owned(d.FavoriteMeals, profiles)
+                && Owned(d.FavoriteMealItems, profiles) && Owned(d.WaterEntries, profiles), "registro sem perfil");
         Require(d.Exercises.All(e => e.OwnerProfileId is null || profiles.Contains(e.OwnerProfileId.Value))
-                && d.ExerciseMedia.All(m => m.OwnerProfileId is null || profiles.Contains(m.OwnerProfileId.Value)), "exercício ou mídia de perfil inexistente");
+                && d.ExerciseMedia.All(m => m.OwnerProfileId is null || profiles.Contains(m.OwnerProfileId.Value))
+                && d.Foods.All(f => f.OwnerProfileId is null || profiles.Contains(f.OwnerProfileId.Value)), "exercício, mídia ou alimento de perfil inexistente");
         Require(d.ProfileSettings.GroupBy(s => s.ProfileId).All(g => g.Count() == 1), "configurações duplicadas de um perfil");
         Require(d.ProfileExerciseStates.All(s => exercises.Contains(s.ExerciseId))
                 && d.ProfileExerciseStates.GroupBy(s => (s.ProfileId, s.ExerciseId)).All(g => g.Count() == 1), "dados pessoais de exercício inconsistentes");
@@ -605,6 +677,9 @@ public sealed class BackupService(
         var mediaById = d.ExerciseMedia.ToDictionary(x => x.Id);
         var exerciseOwner = d.Exercises.ToDictionary(x => x.Id, x => x.OwnerProfileId);
         bool Visible(Guid exerciseId, Guid profileId) => exerciseOwner[exerciseId] is not { } owner || owner == profileId;
+        var foodOwner = d.Foods.ToDictionary(x => x.Id, x => x.OwnerProfileId);
+        var favoriteMealProfile = d.FavoriteMeals.ToDictionary(x => x.Id, x => x.ProfileId);
+        bool FoodVisible(Guid foodId, Guid profileId) => foodOwner[foodId] is not { } owner || owner == profileId;
         Require(d.Templates.All(t => programProfile[t.ProgramId] == t.ProfileId)
                 && d.TemplateVersions.All(v => templateProfile[v.TemplateId] == v.ProfileId)
                 && d.TemplateExercises.All(e => versionProfile[e.TemplateVersionId] == e.ProfileId && Visible(e.ExerciseId, e.ProfileId))
@@ -616,7 +691,10 @@ public sealed class BackupService(
                 && d.PersonalRecords.All(r => sessionProfile[r.SessionId] == r.ProfileId && Visible(r.ExerciseId, r.ProfileId))
                 && d.ProfileExerciseStates.All(s => Visible(s.ExerciseId, s.ProfileId)
                                                     && (s.PreferredMediaId is not { } m || (mediaById.TryGetValue(m, out var pm)
-                                                        && pm.ExerciseId == s.ExerciseId && (pm.OwnerProfileId is null || pm.OwnerProfileId == s.ProfileId)))),
+                                                        && pm.ExerciseId == s.ExerciseId && (pm.OwnerProfileId is null || pm.OwnerProfileId == s.ProfileId))))
+                && d.ProfileFoodStates.All(s => FoodVisible(s.FoodId, s.ProfileId))
+                && d.FoodEntries.All(e => FoodVisible(e.FoodId, e.ProfileId))
+                && d.FavoriteMealItems.All(i => favoriteMealProfile[i.FavoriteMealId] == i.ProfileId && FoodVisible(i.FoodId, i.ProfileId)),
             "dados misturados entre perfis");
     }
 
@@ -684,6 +762,10 @@ public sealed class BackupService(
         ["activitySessions"] = d.ActivitySessions.Count,
         ["importBatches"] = d.ImportBatches.Count,
         ["healthConnections"] = d.HealthConnections.Count,
+        ["foods"] = d.Foods.Count,
+        ["foodEntries"] = d.FoodEntries.Count,
+        ["favoriteMeals"] = d.FavoriteMeals.Count,
+        ["waterEntries"] = d.WaterEntries.Count,
         ["media"] = media
     };
 

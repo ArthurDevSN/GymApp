@@ -70,7 +70,8 @@ public sealed class BackupFlow(
                 $"• {info.Sessions} treino(s) e {info.Sets} série(s)\n" +
                 $"• {info.Exercises} exercício(s) e {info.MediaFiles} imagem(ns)\n" +
                 $"• {info.BodyMeasurements} registro(s) de peso, {info.MeasurementDays} dia(s) de medidas e {info.ProgressPhotos} foto(s) de evolução\n" +
-                $"• {info.ActivityDays} dia(s) de atividade e {info.ActivitySessions} atividade(s) física(s)\n\n" +
+                $"• {info.ActivityDays} dia(s) de atividade e {info.ActivitySessions} atividade(s) física(s)\n" +
+                $"• {info.FoodDays} dia(s) de alimentação, {info.CustomFoods} alimento(s) personalizado(s) e {info.WaterDays} dia(s) de hidratação\n\n" +
                 replaced;
             if (!await dialogs.ConfirmAsync("Restaurar backup?", message, current.Count == 0 ? "Restaurar" : "Substituir dados", "Cancelar"))
                 return false;

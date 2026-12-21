@@ -280,8 +280,9 @@ public static class HealthPrivacyText
          "exercícios (caminhadas, corridas, pedaladas…), peso, gordura corporal, massa magra e frequência cardíaca. " +
          $"O app não grava nem altera nada no {platform}."),
         ("Para que os dados são usados",
-         "Para mostrar a sua atividade diária, as metas de passos, a evolução do peso e da composição corporal e o histórico " +
-         "de atividades físicas no perfil que você ligou. Nada é usado para publicidade, venda de dados ou perfis de consumo."),
+         "Para mostrar a sua atividade diária, as metas de passos, a evolução do peso e da composição corporal, o histórico " +
+         "de atividades físicas e o gasto de energia estimado no balanço energético, no perfil que você ligou. " +
+         "Nada é usado para publicidade, venda de dados ou perfis de consumo."),
         ("Onde os dados ficam",
          "Os dados importados ficam só no banco de dados do GymTrack neste aparelho, no perfil ligado. O app não tem servidor, " +
          "conta online, anúncios nem telemetria, e não pede acesso à internet. Os dados só saem do aparelho nos backups e " +

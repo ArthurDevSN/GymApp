@@ -169,6 +169,33 @@ public static class NumberParser
         return rounded >= int.MinValue && rounded <= int.MaxValue ? (int)rounded : null;
     }
 
+    /// <summary>
+    /// Quantidade ou valor com casas decimais (alimentos): "37,5" e "37.5" valem 37,5; o ponto seguido de grupos de 3 dígitos
+    /// é separador de milhar, como se escreve em português ("1.250" vale 1250 e "1.250,5" vale 1250,5). Com zero à esquerda,
+    /// o ponto volta a ser decimal ("0.125" vale 0,125).
+    /// </summary>
+    public static decimal? ParseAmount(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var compact = text.Trim().Replace(" ", "");
+        if (!IsDotGrouped(compact)) return ParseDecimal(compact);
+        return decimal.TryParse(compact.Replace(".", "").Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : null;
+    }
+
+    // "1.250", "12.000.000" ou "1.250,75": de 1 a 3 dígitos (sem zero à esquerda), grupos de 3 dígitos depois de cada ponto
+    // e, opcionalmente, a parte decimal depois de uma vírgula.
+    private static bool IsDotGrouped(string text)
+    {
+        var comma = text.IndexOf(',');
+        if (comma >= 0 && (comma == text.Length - 1 || !text[(comma + 1)..].All(char.IsAsciiDigit))) return false;
+        var groups = (comma < 0 ? text : text[..comma]).Split('.');
+        return groups.Length >= 2 && groups[0].Length is >= 1 and <= 3 && groups[0][0] != '0'
+               && groups.All(g => g.Length > 0 && g.All(char.IsAsciiDigit))
+               && groups.Skip(1).All(g => g.Length == 3);
+    }
+
     /// <summary>"9.500" ou "1,250,000": de 1 a 3 dígitos e depois só grupos de 3 dígitos, com um único tipo de separador.</summary>
     private static bool IsGroupedInteger(string text)
     {
@@ -196,6 +223,9 @@ public static class NumberParser
     }
 
     public static string Format(decimal? value) => value?.ToString("0.##", CultureInfo.GetCultureInfo("pt-BR")) ?? "";
+
+    /// <summary>Valor para editar sem perder casas decimais (o que foi digitado volta igual).</summary>
+    public static string FormatExact(decimal? value) => value?.ToString("0.##########", CultureInfo.GetCultureInfo("pt-BR")) ?? "";
 
     public static string FormatWeight(decimal? kg, WeightUnit unit) => kg is null ? "" : Format(UnitConverter.ToDisplay(kg.Value, unit));
 

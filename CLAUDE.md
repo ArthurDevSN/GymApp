@@ -20,6 +20,7 @@ Leia também [ARCHITECTURE.md](ARCHITECTURE.md) e [DATABASE.md](DATABASE.md).
 dotnet test tests/GymTrack.UnitTests                     # regras puras (rápido)
 dotnet test tests/GymTrack.IntegrationTests              # SQLite real + DI completa
 dotnet build src/GymTrack.Mobile -f net10.0-android      # app (requer workload maui-android, Android SDK 36, JDK 17/21)
+dotnet build src/GymTrack.Mobile -f net10.0-android -p:MauiXamlInflator=XamlC   # também valida os bindings do XAML
 dotnet build src/GymTrack.Mobile -f net10.0-ios          # só no macOS (ou Windows com Mac pareado e -p:GymTrackIncludeIos=true)
 dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android   # instala e abre no aparelho/emulador
 dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release   # APK em bin/Release/net10.0-android/publish/
@@ -54,6 +55,8 @@ Regras práticas:
 ## Invariantes do histórico (não quebre)
 
 1. Sessões guardam snapshot (nomes, versão, imagem, planejamento). Telas de histórico leem o snapshot, nunca a ficha/exercício atual.
+   Registros do diário alimentar também: guardam os valores do alimento no momento do registro (`FoodEntry.CopyFrom`);
+   corrigir o alimento só os altera quando a pessoa pede.
 2. Alterar a estrutura de uma ficha já usada cria nova `WorkoutTemplateVersion` (`TemplateVersioningPolicy`). Não edite versões usadas.
 3. Exercícios/fichas referenciados são arquivados, não apagados. Exclusão definitiva exige confirmação explícita.
 4. Recordes (`PersonalRecords`) são derivados: após corrigir/excluir sessões ou restaurar backup, recalcule (`PersonalRecordService`).
@@ -71,11 +74,15 @@ Regras práticas:
    plataforma de saúde são espelho da origem: não são editados nem excluídos um a um (saem por "Apagar dados importados").
 9. Medição ≠ estimativa: grave só o que foi medido ou informado; valores calculados (composição, tendência, gasto energético)
    são derivados na exibição e identificados como cálculo/estimativa. Arquivos do usuário (fotos) saem só quando nenhuma linha
-   de nenhum perfil os usa (`MediaCleanup`).
+   de nenhum perfil os usa (`MediaCleanup`). **Vazio não é zero**: nutriente não informado é nulo; totais e médias o tratam
+   como desconhecido ("—", `NutritionTotals.IsUnknown`), dia sem registro não entra em média nem em saldo, e nenhuma meta é
+   definida automaticamente. Nada de energia estimada (basal, ativa, total, saldo) é gravado.
 
 ## XAML e MAUI
 
-- **Bindings compilados** em tudo: `x:DataType` na página e em cada `DataTemplate`.
+- **Bindings compilados** em tudo: `x:DataType` na página e em cada `DataTemplate`. No Debug do .NET 10 o XAML é inflado em tempo
+  de execução e um binding inválido não falha o build: valide com `-p:MauiXamlInflator=XamlC` (erro XC0045; o aviso MAUI1001
+  dessa opção é esperado). O Release já compila com XamlC.
   Binding com `RelativeSource AncestorType` precisa de `x:DataType` explícito no próprio binding:
   `Command="{Binding XCommand, Source={RelativeSource AncestorType={x:Type vm:MyViewModel}}, x:DataType=vm:MyViewModel}"`.
 - Use `Microsoft.Maui.Controls.Application` por extenso (o namespace `GymTrack.Application` colide com o tipo).
@@ -113,7 +120,8 @@ Regras práticas:
   e repetidas em `Helpers/Palette`, iguais às do celular. Não use a classe `accent` em `Button` (já é do tema Fluent);
   para ícone dourado em botão use `gold`.
 - O computador não lê plataformas de saúde: dados importados no celular chegam pelo backup e aparecem só leitura.
-  Campos inteiros usam `NumberParser.ParseInt` (igual nos dois apps): "9.500" é 9500, nunca 9,5.
+  Campos inteiros usam `NumberParser.ParseInt` (igual nos dois apps): "9.500" é 9500, nunca 9,5. Quantidades de alimento
+  usam `NumberParser.ParseAmount` (também igual): "37,5" e "37.5" são 37,5; "1.500" é 1500.
 - Telas: `UserControl` em `Views/` com o mesmo nome da página do celular, `x:DataType` em tudo, cabeçalho `c:PageHeader`
   e registro em `Composition.Pages()`. Navegação por `INavigationService` com as rotas do Shell (veja ARCHITECTURE.md);
   o treino abre sempre em `//home/SessionPage`. Sem perfil ativo, a janela mostra só a tela de abertura (`ProfileFlow.Gate`).

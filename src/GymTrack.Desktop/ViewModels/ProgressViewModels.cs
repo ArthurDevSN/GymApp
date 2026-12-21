@@ -34,14 +34,17 @@ internal static class RangeChips
 
 /// <summary>
 /// Evolução: segmentos Treino (volume, frequência, grupos e exercícios), Corpo (peso, tendência, composição, medidas e
-/// fotos) e Atividade (passos, distância, energia ativa e atividades físicas dos últimos 30 dias).
+/// fotos), Atividade (passos, distância, energia ativa e atividades físicas dos últimos 30 dias) e Nutrição (consumo, água e
+/// balanço de hoje e dos últimos 30 dias).
 /// </summary>
-public sealed partial class ProgressViewModel(AppServices services, ProgressService progress, BodyMeasurementService body, ActivityService activity)
+public sealed partial class ProgressViewModel(
+    AppServices services, ProgressService progress, BodyMeasurementService body, ActivityService activity, NutritionService nutrition)
     : BaseViewModel(services)
 {
     private const int TrainingSegment = 0;
     private const int BodySegment = 1;
     private const int ActivitySegment = 2;
+    private const int NutritionSegment = 3;
 
     private ObservableCollection<ChipItem>? _segments;
     private ObservableCollection<ChipItem>? _ranges;
@@ -50,27 +53,47 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
     private IReadOnlyList<ExerciseUsage> _usage = [];
 
     public ObservableCollection<ChipItem> Segments => _segments ??= ChipItem.Create(SelectSegmentCommand,
-        ("Treino", TrainingSegment, true), ("Corpo", BodySegment, false), ("Atividade", ActivitySegment, false));
+        ("Treino", TrainingSegment, true), ("Corpo", BodySegment, false), ("Atividade", ActivitySegment, false),
+        ("Nutrição", NutritionSegment, false));
     public ObservableCollection<ChipItem> Ranges => _ranges ??= RangeChips.Create(SelectRangeCommand, ProgressRange.Days90);
     public ObservableCollection<ChipItem> Modes => _modes ??= ChipItem.Create(SelectModeCommand, ("Semanal", 0, true), ("Mensal", 1, false));
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTraining), nameof(IsBody), nameof(IsActivity), nameof(ShowRanges), nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(IsTraining), nameof(IsBody), nameof(IsActivity), nameof(IsNutrition), nameof(ShowRanges), nameof(Subtitle))]
     public partial int Segment { get; set; }
 
     public bool IsTraining => Segment == TrainingSegment;
     public bool IsBody => Segment == BodySegment;
     public bool IsActivity => Segment == ActivitySegment;
+    public bool IsNutrition => Segment == NutritionSegment;
 
-    /// <summary>A atividade mostra sempre os últimos 30 dias; o período vale para Treino e Corpo.</summary>
-    public bool ShowRanges => !IsActivity;
+    /// <summary>Atividade e Nutrição mostram sempre os últimos 30 dias; o período vale para Treino e Corpo.</summary>
+    public bool ShowRanges => IsTraining || IsBody;
 
     public string Subtitle => Segment switch
     {
         BodySegment => "Peso, tendência, composição, medidas e fotos ao longo do tempo",
         ActivitySegment => "Passos, distância, energia ativa e atividades físicas dos últimos 30 dias",
+        NutritionSegment => "Calorias, macronutrientes, água e balanço energético de hoje e dos últimos 30 dias",
         _ => "Volume, frequência, grupos musculares e cargas ao longo do tempo"
     };
+
+    // ---------- Nutrição ----------
+    [ObservableProperty] public partial bool HasNutrition { get; set; }
+    [ObservableProperty] public partial bool ShowNoNutrition { get; set; }
+    [ObservableProperty] public partial string TodayCalories { get; set; } = "—";
+    [ObservableProperty] public partial string TodayCaloriesGoal { get; set; } = "";
+    [ObservableProperty] public partial bool HasCalorieGoal { get; set; }
+    [ObservableProperty] public partial double CaloriesFraction { get; set; }
+    [ObservableProperty] public partial string TodayMacros { get; set; } = "";
+    [ObservableProperty] public partial string TodayWater { get; set; } = "";
+    [ObservableProperty] public partial string TodayBalance { get; set; } = "";
+    [ObservableProperty] public partial IReadOnlyList<StatItem> NutritionStats { get; set; } = [];
+    [ObservableProperty] public partial bool HasCaloriesChart { get; set; }
+    [ObservableProperty] public partial ISeries[] CaloriesSeries { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] CaloriesX { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] CaloriesY { get; set; } = [];
+    public string LibraryNote => NutritionText.LibraryNote;
 
     // ---------- Atividade ----------
     [ObservableProperty] public partial bool HasActivity { get; set; }
@@ -143,8 +166,43 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
     {
         BodySegment => LoadBodyAsync(),
         ActivitySegment => LoadActivityAsync(),
+        NutritionSegment => LoadNutritionAsync(),
         _ => LoadTrainingAsync()
     };
+
+    private async Task LoadNutritionAsync()
+    {
+        var o = await nutrition.GetOverviewAsync();
+        HasNutrition = o.HasData;
+        ShowNoNutrition = !o.HasData;
+        var calories = o.Today.Progress(Nutrient.Energy);
+        TodayCalories = NutritionText.Kcal(calories.Consumed);
+        TodayCaloriesGoal = NutritionText.GoalLine(Nutrient.Energy, calories);
+        HasCalorieGoal = calories.Goal is > 0;
+        CaloriesFraction = NutrientRow.FractionOf(calories);
+        TodayMacros = o.Today.HasEntries ? NutritionText.MacroTotals(o.Today.Totals) : "Nenhum alimento registrado hoje";
+        TodayWater = $"Água: {NutritionText.WaterProgress(o.TodayWater)}";
+        TodayBalance = o.TodayEnergy.BalanceKcal is { } balance
+            ? $"Saldo estimado: {EnergyText.Balance(balance)} · {EnergyText.BalanceMeaning(balance)}"
+            : EnergyText.NoBalance(o.TodayEnergy);
+
+        string Average(Nutrient nutrient) => o.History.Average(nutrient) is { } avg ? NutritionText.Value(nutrient, avg) : "—";
+        var water = o.Water.Count == 0 ? (decimal?)null : o.Water.Average(d => d.Value);
+        var (total, _) = EnergyBalanceCalculator.AverageTotal(o.EnergyDays);
+        NutritionStats =
+        [
+            new StatItem("Dias com refeições (30 dias)", o.History.DaysWithEntries.ToString(Labels.Culture), Icons.CalendarCheck),
+            new StatItem("Média de calorias", Average(Nutrient.Energy), Icons.Fire),
+            new StatItem("Média de proteínas", Average(Nutrient.Protein), Icons.ArmFlex),
+            new StatItem("Água por dia registrado", water is { } ml ? NutritionText.Water(ml) : "—", Icons.Water),
+            new StatItem("Gasto total estimado (média)", total is { } kcal ? NutritionText.Kcal(kcal) : "—", Icons.Scale),
+            new StatItem("Alimentos cadastrados", o.CustomFoods.ToString(Labels.Culture), Icons.Food)
+        ];
+        HasCaloriesChart = o.History.Days.Count > 0;
+        CaloriesSeries = ChartFactory.Columns(o.History.Days.Select(d => (double)d.Totals.Energy.Amount), "Calorias", v => NutritionText.Kcal((decimal)v));
+        CaloriesX = ChartFactory.LabelAxis(o.History.Days.Select(d => d.Date.ToString("dd/MM", Labels.Culture)).ToList());
+        CaloriesY = ChartFactory.ValueAxis(v => $"{v:0}");
+    }
 
     private async Task LoadActivityAsync()
     {
@@ -327,6 +385,30 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
 
     [RelayCommand]
     private Task OpenIntegrations() => Navigation.GoToAsync(nameof(HealthIntegrationPage));
+
+    [RelayCommand]
+    private Task OpenFoodDiary() => Navigation.GoToAsync(nameof(FoodDiaryPage));
+
+    [RelayCommand]
+    private Task OpenHydration() => Navigation.GoToAsync(nameof(HydrationPage));
+
+    [RelayCommand]
+    private Task OpenEnergyBalance() => Navigation.GoToAsync(nameof(EnergyBalancePage));
+
+    [RelayCommand]
+    private Task OpenNutritionDetails() => Navigation.GoToAsync(nameof(NutritionDetailsPage));
+
+    [RelayCommand]
+    private Task OpenFoods() => Navigation.GoToAsync(nameof(FoodsPage));
+
+    [RelayCommand]
+    private Task CreateFood() => Navigation.GoToAsync(nameof(FoodEditPage));
+
+    [RelayCommand]
+    private Task OpenFavoriteMeals() => Navigation.GoToAsync(nameof(MealsPage));
+
+    [RelayCommand]
+    private Task OpenDailyGoals() => Navigation.GoToAsync(nameof(DailyGoalsPage));
 
     [RelayCommand]
     private Task SelectRange(ChipItem chip)

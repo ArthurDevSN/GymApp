@@ -530,6 +530,230 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.ToTable("ExerciseSecondaryMuscles", (string)null);
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.FavoriteMeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Meal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
+
+                    b.ToTable("FavoriteMeals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FavoriteMeals_Meal", "\"Meal\" BETWEEN 1 AND 8");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.FavoriteMealItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FavoriteMealId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FoodId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Quantity")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FoodId");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("FavoriteMealId", "SortOrder");
+
+                    b.ToTable("FavoriteMealItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FavoriteMealItems_Quantity", "\"Quantity\" > 0 AND \"Quantity\" <= 5000");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.Food", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("CarbsG")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("EnergyKcal")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("FatG")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("FiberG")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OwnerProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("ProteinG")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("ReferenceAmount")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("SeedKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Unit")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name");
+
+                    b.HasIndex("OwnerProfileId");
+
+                    b.HasIndex("SeedKey")
+                        .IsUnique()
+                        .HasFilter("\"SeedKey\" IS NOT NULL");
+
+                    b.ToTable("Foods", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Foods_Category", "\"Category\" BETWEEN 1 AND 16 OR \"Category\" = 99");
+
+                            t.HasCheckConstraint("CK_Foods_Energy", "\"EnergyKcal\" BETWEEN 0 AND 20000");
+
+                            t.HasCheckConstraint("CK_Foods_Nutrients", "(\"ProteinG\" IS NULL OR \"ProteinG\" BETWEEN 0 AND 5000) AND (\"CarbsG\" IS NULL OR \"CarbsG\" BETWEEN 0 AND 5000) AND (\"FatG\" IS NULL OR \"FatG\" BETWEEN 0 AND 5000) AND (\"FiberG\" IS NULL OR \"FiberG\" BETWEEN 0 AND 5000)");
+
+                            t.HasCheckConstraint("CK_Foods_Origin", "(\"OwnerProfileId\" IS NULL) <> (\"SeedKey\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Foods_Reference", "\"ReferenceAmount\" > 0 AND \"ReferenceAmount\" <= 5000");
+
+                            t.HasCheckConstraint("CK_Foods_Unit", "\"Unit\" BETWEEN 1 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.FoodEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FoodId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FoodName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Meal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Quantity")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("ReferenceAmount")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("ReferenceCarbsG")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("ReferenceEnergyKcal")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("ReferenceFatG")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("ReferenceFiberG")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("ReferenceProteinG")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Unit")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FoodId");
+
+                    b.HasIndex("ProfileId", "Date", "Meal", "SortOrder");
+
+                    b.ToTable("FoodEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FoodEntries_Energy", "\"ReferenceEnergyKcal\" BETWEEN 0 AND 20000");
+
+                            t.HasCheckConstraint("CK_FoodEntries_Meal", "\"Meal\" BETWEEN 1 AND 8");
+
+                            t.HasCheckConstraint("CK_FoodEntries_Nutrients", "(\"ReferenceProteinG\" IS NULL OR \"ReferenceProteinG\" BETWEEN 0 AND 5000) AND (\"ReferenceCarbsG\" IS NULL OR \"ReferenceCarbsG\" BETWEEN 0 AND 5000) AND (\"ReferenceFatG\" IS NULL OR \"ReferenceFatG\" BETWEEN 0 AND 5000) AND (\"ReferenceFiberG\" IS NULL OR \"ReferenceFiberG\" BETWEEN 0 AND 5000)");
+
+                            t.HasCheckConstraint("CK_FoodEntries_Quantity", "\"Quantity\" > 0 AND \"Quantity\" <= 5000");
+
+                            t.HasCheckConstraint("CK_FoodEntries_Reference", "\"ReferenceAmount\" > 0 AND \"ReferenceAmount\" <= 5000");
+
+                            t.HasCheckConstraint("CK_FoodEntries_Unit", "\"Unit\" BETWEEN 1 AND 3");
+                        });
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.HealthConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -931,6 +1155,37 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.ProfileFoodState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FoodId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsFavorite")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FoodId");
+
+                    b.HasIndex("ProfileId", "FoodId")
+                        .IsUnique();
+
+                    b.ToTable("ProfileFoodStates", (string)null);
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.ProfileSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1111,6 +1366,45 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.ToTable("TrainingPrograms", null, t =>
                         {
                             t.HasCheckConstraint("CK_TrainingPrograms_Dates", "\"StartDate\" IS NULL OR \"EndDate\" IS NULL OR \"EndDate\" >= \"StartDate\"");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.WaterEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AmountMl")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("LoggedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsSample");
+
+                    b.HasIndex("ProfileId", "Date");
+
+                    b.ToTable("WaterEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WaterEntries_Amount", "\"AmountMl\" BETWEEN 10 AND 5000");
                         });
                 });
 
@@ -1588,6 +1882,61 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.FavoriteMeal", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.FavoriteMealItem", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.FavoriteMeal", null)
+                        .WithMany("Items")
+                        .HasForeignKey("FavoriteMealId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTrack.Domain.Entities.Food", "Food")
+                        .WithMany()
+                        .HasForeignKey("FoodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Food");
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.Food", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.FoodEntry", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Food", null)
+                        .WithMany()
+                        .HasForeignKey("FoodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.HealthConnection", b =>
                 {
                     b.HasOne("GymTrack.Domain.Entities.Profile", null)
@@ -1647,6 +1996,21 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.ProfileFoodState", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Food", null)
+                        .WithMany("ProfileStates")
+                        .HasForeignKey("FoodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.ProfileSettings", b =>
                 {
                     b.HasOne("GymTrack.Domain.Entities.Profile", null)
@@ -1666,6 +2030,15 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.TrainingProgram", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.WaterEntry", b =>
                 {
                     b.HasOne("GymTrack.Domain.Entities.Profile", null)
                         .WithMany()
@@ -1798,6 +2171,16 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Navigation("ProfileStates");
 
                     b.Navigation("SecondaryMuscles");
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.FavoriteMeal", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.Food", b =>
+                {
+                    b.Navigation("ProfileStates");
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.TrainingProgram", b =>

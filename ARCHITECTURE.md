@@ -207,6 +207,50 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
 - **Dados de exemplo**: 30 dias de atividade digitada e 3 atividades no perfil de exemplo, removíveis com ele. O CSV exportado
   (`CsvExportService.BuildActivityCsvAsync`) usa as mesmas colunas da importação.
 
+### Alimentação, água e balanço energético (GymTrack 2.0, fase 4)
+- **Dados** (veja DATABASE.md): alimentos (`Foods`, no modelo de `Exercises`: personalizados com `OwnerProfileId`, biblioteca
+  versionada por `SeedKey` preparada mas vazia) com a camada pessoal `ProfileFoodStates` (favorito, arquivado), diário
+  (`FoodEntries`, com o snapshot dos valores da referência), refeições favoritas (`FavoriteMeals`, `FavoriteMealItems`) e água
+  (`WaterEntries`). As tabelas pessoais implementam `IProfileOwned` (filtro, carimbo, backup formato 7 e exclusão de perfil).
+  As metas são as de `ProfileSettings` (fase 1), sempre definidas pela pessoa.
+- **Regras** (Domain, `Services/Nutrition.cs`): `NutritionCalculator.ForQuantity` (valor × quantidade ÷ referência, em
+  `decimal`) e `Sum` (soma os valores sem arredondar as parcelas; arredonda-se só na exibição). `NutrientTotal` guarda o total
+  dos valores informados e quantos registros não informaram o nutriente; `NutritionTotals.IsUnknown` marca o nutriente que
+  nenhum registro informou — a exibição mostra "—", não "0 g", e as médias de 30 dias ignoram esses dias (**vazio não é zero**).
+  `GoalProgress` compara consumo e meta sem inventar meta; `FoodRules` (faixas e `FitsMass`, que pega valores impossíveis para a
+  quantidade) e `HydrationRules` (10–5.000 ml; atalhos de 200, 300 e 500 ml).
+- **Casos de uso** (Application): `FoodService` (busca sem acentos, categorias, favoritos, recentes, criar, corrigir — e, se
+  pedido, os registros já feitos —, excluir o que nunca foi usado ou arquivar, restaurar), `NutritionService` (dia com as 8
+  refeições, registrar, corrigir quantidade, refeição e dia, excluir, copiar refeição, refeições favoritas, refeições dos últimos
+  30 dias para reutilizar, histórico de 30 dias e a visão de Evolução › Nutrição), `HydrationService` (dia, 30 dias, registrar,
+  corrigir e excluir) e `EnergyService` (dia e últimos 14 dias). Textos em `NutritionText` e `EnergyText`.
+- **Balanço energético** (Domain, `Services/Energy.cs`; tudo é calculado na exibição e apresentado como estimativa):
+  - Metabolismo basal pela equação de Mifflin–St Jeor (Mifflin et al., 1990) com o último peso registrado até o dia (sem nenhum
+    antes, o primeiro depois), a altura, a idade e o sexo biológico do perfil; só a partir de 18 anos. Faltando um dado,
+    `EnergyDataGap` diz qual, e a tela pede esse dado em vez de supor um valor.
+  - Energia ativa: a registrada no dia (uma fonte por dia, `ActivitySourcePolicy`) é usada **sozinha**, porque já inclui as
+    caminhadas e os treinos medidos pelo aparelho. Sem ela, estimativa local em que **cada minuto conta uma vez**: onde
+    atividades e treinos se sobrepõem (o mesmo treino no GymTrack e no relógio, a mesma caminhada vinda de dois apps) vale um
+    só registro — o com energia registrada, depois o treino do GymTrack, depois a fonte de maior prioridade. Atividades sem
+    energia e treinos de musculação usam (MET − 1) × peso × horas com os METs do Compêndio de Atividades Físicas de 2024
+    (Herrmann et al.), sem as pausas do treino; tipos sem valor genérico (dança, esportes, outra) ficam de fora e são listados.
+    Passos fora das atividades: passos × peso ÷ 3.000 kcal (CADENCE-Adults: cerca de 100 passos por minuto ≈ 3 METs); os
+    passos dados durante uma atividade que já entrou saem da conta.
+  - Gasto total = basal + energia ativa (sem o basal não há total); saldo = consumido − gasto total, só nos dias com alimentos
+    registrados. A média do gasto usa só os dias estimados e é mostrada como referência: o app não define a meta de calorias.
+    O GymTrack não importa "calorias totais" de plataformas de saúde, só a energia ativa, para o basal nunca entrar duas vezes.
+- **Telas** (celular e computador): `FoodDiaryPage` (8 refeições; opções de cada uma: adicionar alimento, reutilizar uma refeição
+  anterior, aplicar uma favorita, salvar como favorita e copiar para outra refeição), `FoodsPage` (busca; com destino, escolher o
+  alimento a registrar), `FoodEditPage`, `FoodEntryPage` (registrar ou corrigir, com a prévia da quantidade), `MealsPage`
+  (favoritas e anteriores), `NutritionDetailsPage`, `HydrationPage` e `EnergyBalancePage`, além do segmento Nutrição de
+  Evolução. As telas de um dia herdam de `NutritionDayViewModel` (dia escolhido, anterior e seguinte, sem dias futuros; a carga
+  atrasada de um dia trocado é descartada). Dia e refeição viajam na rota (`NutritionQuery`: `date=aaaa-mm-dd`, `meal=1..8`).
+  No computador, `Controls/NutritionDayBar` é a barra do dia no cabeçalho, e `FoodEditPage` e `FoodEntryPage` salvam com Ctrl+S.
+- **Quantidades** digitadas com `NumberParser.ParseAmount` (igual nos dois apps): "37,5" e "37.5" são 37,5; "1.500" e
+  "1.250,75" usam o ponto como separador de milhar. Campos inteiros continuam com `ParseInt`.
+- **Dados de exemplo**: 14 dias de água no perfil de exemplo (`IsSample`) e nenhum alimento — valores nutricionais de exemplo
+  pareceriam reais. CSVs do diário (`BuildFoodCsvAsync`, nutrientes consumidos por registro) e da água (`BuildWaterCsvAsync`).
+
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
 (maior carga, maior 1RM estimado — Epley até 12 repetições —, maior volume na sessão, mais repetições por carga,
@@ -284,7 +328,7 @@ da última série. A duração desconta o tempo pausado.
 - `ExerciseMedia.MediaType` já prevê GIF e vídeo (os GIFs da biblioteca não são registros próprios: acompanham a imagem pelo manifesto).
 
 ### Backup
-- `.zip` com **todos os perfis** (formato 6): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
+- `.zip` com **todos os perfis** (formato 7): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
   `data.json` (todas as tabelas, serializadas com *source generation* — sem navegações) e `media/user/*` (imagens importadas,
   fotos de perfil e fotos de evolução). PINs e códigos de recuperação viajam como hash.
 - Restauração: valida formato, versão (rejeita backups de versões mais novas), integridade (hash) e consistência referencial —
@@ -296,7 +340,7 @@ da última série. A duração desconta o tempo pausado.
   (tudo vai para o "Perfil principal"). Os do formato 2 (perfis, antes do peso) restauram sem registros de peso;
   os do formato 3 (antes das metas), com experiência "não informada" e sem metas; os do formato 4 (antes da evolução corporal),
   sem medidas, fotos, composição nem observações; os do formato 5 (antes da atividade), sem atividade, importações e ligações
-  com plataformas de saúde. Uma ligação restaurada em outro aparelho fica inativa até ser refeita (o identificador da
+  com plataformas de saúde; os do formato 6 (antes da alimentação), sem alimentos, diário, refeições favoritas e água. Uma ligação restaurada em outro aparelho fica inativa até ser refeita (o identificador da
   instalação não confere e as permissões do sistema não vão no backup). Cada fase que acrescenta dados ao backup sobe
   o `CurrentFormatVersion`, para que uma versão antiga do app recuse um backup que não saberia restaurar por inteiro.
   A criptografia opcional do backup com senha está prevista para antes da etapa 4.
@@ -372,6 +416,8 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
 - **Saúde**: o computador não lê plataformas de saúde (`UnavailableHealthDataProvider` em `Composition`); os dados importados
   no celular chegam pelo backup e aparecem como lá, só leitura. `DesktopInstallation` guarda o identificador da instalação.
   CSV de atividade: `FileDialogService.ReadPickedAsync` (importar) e `BackupFlow.SaveCsvAsync` (exportar, com BOM UTF-8).
+- **Alimentação**: as mesmas telas do celular, com a barra do dia (`Controls/NutritionDayBar`: dia anterior, calendário, dia
+  seguinte e "Hoje") no cabeçalho e o diário, os detalhes, a água e o balanço em duas colunas.
 - **Fechar a janela**: grava as edições ainda no atraso de 0,7 s do treino (`FlushPendingAsync`) e pergunta sobre fichas
   não salvas; o treino em andamento continua salvo e é retomado na próxima abertura (mesma recuperação do celular).
 - **Visual**: as cores de `Styles/Colors.axaml` repetem as do celular (escuro e claro) e `Helpers/Palette` as repete para
@@ -422,6 +468,14 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   inconsistentes), exclusão de perfil, dados de exemplo e plataforma indisponível nunca lida. Nos testes de unidade
   (`ActivityRulesTests`): política de fontes, médias e metas, validação do dia, CSV no formato do Excel pt-BR e em inglês,
   linhas inválidas, CSV exportado lido de volta, blocos de sincronização e textos.
+  Alimentação e energia (`NutritionTests`): alimento personalizado (validação, nome repetido, valores impossíveis), registro
+  com quantidades fracionadas, snapshot que não muda ao corrigir o alimento (e muda quando pedido), arquivar o que tem registro e
+  excluir o que não tem, refeições copiadas, favoritas e reutilizadas, metas × consumo, água (registro, correção, exclusão e
+  histórico), balanço energético sem dupla contagem, isolamento entre perfis, backup do formato 7 (ida e volta e recusa de linhas
+  inconsistentes), exclusão de perfil, dados de exemplo e CSV. Nos testes de unidade: `NutritionRulesTests` (quantidades
+  fracionadas, somas sem arredondamento acumulado, nutriente não informado, metas, água), `EnergyRulesTests` (Mifflin–St Jeor,
+  energia registrada usada sozinha, METs, passos sem contar duas vezes, sobreposição entre fontes, saldo, peso do dia, média) e
+  `NutritionTextTests` (traço para nutriente não informado, metas, água, saldo com sinal e o que falta para estimar).
 - **Desktop.Tests**: o app de computador real (mesmo `App.axaml`, DI e SQLite) renderizado sem janela (Avalonia Headless):
   cria o primeiro perfil pela tela de abertura, percorre todas as telas com dados de exemplo (no perfil de exemplo), as de peso
   e evolução corporal (Evolução › Corpo com tendência e composição, histórico, registro e correção, medidas, fotos e comparação)
@@ -434,6 +488,9 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   objetivo e unidade, e que fechar a janela grava séries recém-digitadas e pergunta sobre fichas não salvas.
   Atividade (`ActivityTests`): registrar, corrigir e excluir o dia e atividades pelas telas ("9.500" passos = 9.500), dados
   vindos do celular só leitura (atividade e peso), textos da tela de integrações, importar e apagar CSV e apagar importados.
+  Alimentação (no percurso de telas): Evolução › Nutrição, diário, escolha de alimento com destino, registro e correção,
+  alimentos, cadastro e edição, refeições favoritas, opções de uma refeição, reutilizar uma refeição anterior, detalhes, água
+  (dia anterior e correção de um registro) e balanço energético com a explicação do cálculo.
   `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
 
 ## Pontos de extensão (preparados)
@@ -443,9 +500,13 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
 - `IRestTimerPlatform`, `IFileExporter` têm implementações para Android e iOS e versões nulas para outras plataformas
   (Windows/Mac Catalyst: adicionar o TFM e implementar as duas interfaces).
 - `ExerciseMedia` preparado para GIF/vídeo; `ProfileSettings`, `DeviceSettings` e o schema aceitam novas colunas via migrações.
-- Perfis com `ProfileId` em toda tabela pessoal: as próximas fases (alimentação, hidratação e energia) entram como novas tabelas
-  pessoais (`IProfileOwned`), já cobertas por filtro, backup e exclusão, como o peso (`BodyMeasurements`) entrou na etapa 2, as
-  medidas e fotos na fase 2 e a atividade (`DailyHealthValues`, `ActivitySessions`, `ImportBatches`, `HealthConnections`) na fase 3.
+- Perfis com `ProfileId` em toda tabela pessoal: dados novos entram como tabelas pessoais (`IProfileOwned`), já cobertas por
+  filtro, backup e exclusão, como o peso (`BodyMeasurements`) entrou na etapa 2, as medidas e fotos na fase 2, a atividade
+  (`DailyHealthValues`, `ActivitySessions`, `ImportBatches`, `HealthConnections`) na fase 3 e a alimentação e a água
+  (`ProfileFoodStates`, `FoodEntries`, `FavoriteMeals`, `FavoriteMealItems`, `WaterEntries`) na fase 4.
+- Biblioteca de alimentos: `Foods` com `OwnerProfileId` nulo e `SeedKey` já aceita itens versionados, como a biblioteca de
+  exercícios (seeder por `SeedKey`, sem tocar na camada pessoal). Falta só a fonte de dados com licença compatível.
+  Micronutrientes: colunas anuláveis novas em `Foods` e `FoodEntries` e um valor novo em `Nutrient`.
 - `DataSource`, `ExternalId` e o índice único por origem garantem as importações sem dupla contagem (reimportar o mesmo
   registro atualiza, não duplica). HealthKit: implementar `IHealthDataProvider` em `Platforms/iOS` e registrá-lo no lugar do
   provedor indisponível (veja docs/integracoes-saude.md); as regras de sincronização já são as mesmas.

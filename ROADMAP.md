@@ -88,7 +88,7 @@ backup, telas nos dois apps, documentação e os três projetos de teste passand
 | 1 — Perfis | Experiência, objetivos (com ganho de peso), unidade na criação, metas diárias (passos, kcal, macros, fibras, água), resumo do perfil | **Entregue** (migração `AddProfileDetails`, backup formato 4) |
 | 2 — Evolução corporal | Observações e tendência do peso, comparação de períodos, medidas corporais, fotos de evolução, composição corporal | **Entregue** (migração `AddBodyEvolution`, backup formato 5) |
 | 3 — Saúde | Atividade diária e atividades físicas (manual, CSV, Health Connect), Evolução › Atividade, integrações nos dois apps | **Entregue com pendências externas** (migração `AddDailyActivity`, backup formato 6): Health Connect compilado, ainda não executado num aparelho; HealthKit não implementado (exige Mac) |
-| 4 — Nutrição, hidratação e energia | Alimentos, refeições, metas × consumo, água, gasto basal e balanço energético | Pendente |
+| 4 — Nutrição, hidratação e energia | Alimentos, refeições, metas × consumo, água, gasto basal e balanço energético | **Entregue** (migração `AddNutrition`, backup formato 7), sem biblioteca de alimentos pré-carregada até a decisão D9; telas do celular ainda não abertas num aparelho |
 | 5 — Inteligência de treinamento | Recuperação estimada por grupo muscular, platôs, deload opcional, progressão com RPE/RIR | Pendente |
 | 6 — Recursos avançados | Supersets/bi-sets, substituição temporária, aquecimento, anilhas, periodização | Pendente |
 | 7 — Experiência final | Cartões configuráveis no Início, relatórios PDF/CSV, avaliação de lembretes locais | Pendente |
@@ -146,6 +146,36 @@ backup, telas nos dois apps, documentação e os três projetos de teste passand
 - Não incluído: Android 10 a 13 (a biblioteca Jetpack do Health Connect conflita com as dependências do MAUI; esses aparelhos usam
   o CSV), leitura em segundo plano, espelho de remoções com mais de 30 dias e arquivo exportado do app Saúde do iPhone.
 
+### Fase 4 — nutrição, hidratação e energia (entregue; biblioteca de alimentos aguarda D9)
+
+- **Alimentos** (`Foods` + camada pessoal `ProfileFoodStates`): personalizados por perfil, com nome, categoria (os grupos da
+  TACO, suplementos e outros), descrição, unidade (g, ml ou unidade), quantidade de referência, calorias (obrigatórias) e
+  proteínas, carboidratos, gorduras e fibras opcionais — vazio é "não informado", nunca zero. Busca sem acentos, categorias,
+  favoritos e recentes; o alimento usado é arquivado, não apagado. Estrutura pronta para uma biblioteca versionada (`SeedKey`) e
+  para micronutrientes (colunas anuláveis novas).
+- **Diário** (`FoodEntries`): 8 refeições, quantidades fracionadas, snapshot dos valores em cada registro, correção da
+  quantidade, da refeição e do dia, exclusão. Nutrientes = valor × quantidade ÷ referência, somados sem arredondar as parcelas;
+  itens sem um nutriente aparecem à parte, e o nutriente que nenhum item informou aparece como "—".
+- **Refeições**: copiar para outra refeição, refeições favoritas (salvar, aplicar com os valores atuais, renomear e excluir) e
+  reutilizar as refeições dos últimos 30 dias.
+- **Metas × consumo**: calorias, proteínas, carboidratos, gorduras, fibras e água (as metas da fase 1, sempre definidas pela
+  pessoa); detalhes nutricionais com a distribuição das calorias (fatores de Atwater) e médias de 30 dias só dos dias registrados.
+- **Água** (`WaterEntries`): meta em ml, atalhos de 200, 300 e 500 ml, outra quantidade, correção, exclusão, progresso e 30 dias.
+- **Balanço energético** (calculado, nada gravado): metabolismo basal (Mifflin–St Jeor), energia ativa registrada ou estimada
+  (Compêndio de 2024 e CADENCE-Adults), gasto total, consumo e saldo do dia e de 14 dias. Cada minuto conta uma vez entre
+  treinos, atividades e passos; a tela diz o que falta (peso, altura, nascimento, sexo, idade abaixo de 18 anos) e marca tudo
+  como estimativa. Fórmulas e referências em ARCHITECTURE.md e na própria tela.
+- **Telas** nos dois apps: diário, alimentos, cadastro, registro, refeições, detalhes, água, balanço e Evolução › Nutrição. CSV do
+  diário e da água. Perfil de exemplo com 14 dias de água e nenhum alimento (valores nutricionais de exemplo pareceriam reais).
+- Migração `AddNutrition` (só cria as seis tabelas); backup formato 7 (formatos 1 a 6 continuam aceitos).
+- **Decisão pendente (D9)**: biblioteca de alimentos pré-carregada. A TACO (4ª edição, NEPA/Unicamp, 597 alimentos) permite a
+  reprodução com citação da fonte; incluí-la exige aprovação, conferência da licença, importação com `SeedKey` e a atribuição em
+  `docs/licenses`. Até lá, o diário usa só os alimentos cadastrados pela pessoa.
+- **Não verificado**: as telas do celular compilam com a validação de bindings (XamlC), mas não foram abertas num aparelho ou
+  emulador; as do computador foram percorridas nos dois temas pelo teste de telas.
+- Não incluído: leitura de código de barras, micronutrientes, importação de alimentos ou de nutrição de outros apps e
+  plataformas de saúde.
+
 ## Próximas etapas da evolução (plano aprovado)
 
 Cada etapa termina com os três projetos de teste passando e uma versão utilizável. Depois da etapa 1, as etapas 2, 3 e 6 podem
@@ -157,8 +187,8 @@ andar em paralelo.
 | ~~3 — Passos manuais e por arquivo~~ | Entregue na fase 3 do 2.0: atividade diária digitada e por CSV, Evolução › Atividade | 1; D15 |
 | ~~4 — Health Connect~~ | Entregue na fase 3 do 2.0 (Android 14+; falta executar num aparelho real e publicar a política de privacidade, D16) | 3; D6, D7, D12, D13, D16 |
 | 5 — HealthKit | Leitura no iPhone (exige Mac, iPhone e conta Apple); contrato e regras já prontos | 4 |
-| 6 — Alimentação | Diário alimentar offline com a TACO e alimentos próprios | 1; D9 |
-| 7 — Energia e balanço | Gasto basal estimado + calorias ativas, sem dupla contagem, sempre marcado como estimativa | 2, 3 e 6; D14 |
+| ~~6 — Alimentação~~ | Entregue na fase 4 do 2.0 com alimentos próprios; a TACO depende da decisão D9 | 1; D9 |
+| ~~7 — Energia e balanço~~ | Entregue na fase 4 do 2.0: gasto basal estimado + energia ativa, sem dupla contagem, marcado como estimativa | 2, 3 e 6; D14 |
 | 8 — Atividades importadas | Health Connect e sobreposição com treinos entregues na fase 3; faltam HealthKit e o arquivo do app Saúde | 4 ou 5, e 7 |
 | 9 — Samsung Health Data SDK (condicional) | Só com parceria aprovada e necessidade não coberta pelo Health Connect | D8 |
 
@@ -166,7 +196,8 @@ andar em paralelo.
 
 1. **Testar em um celular real** (Android 10+). A interface foi conferida em emulador Android 12 com CPU emulada por software
    (lento, mas fiel ao layout); desempenho e cronômetro com tela bloqueada devem ser validados no aparelho. Num Android 14+,
-   conferir também o Health Connect: pedido de permissões, tela de privacidade, atualização, histórico e dados do Samsung Health.
+   conferir também o Health Connect: pedido de permissões, tela de privacidade, atualização, histórico e dados do Samsung Health,
+   e abrir as telas de alimentação, água e balanço (fase 4), que ainda não foram vistas num aparelho.
 2. **Chave de assinatura própria** antes de usar o app no dia a dia (atualizações exigem a mesma chave — ver README).
 3. **Imagens reais dos exercícios** com licença verificável (domínio público, CC0/CC BY com atribuição real ou fotos próprias):
    arquivos em `Resources/Raw/media/bundled/exercises/` + entradas em `Seed/media-manifest.json` (incrementar `version`).

@@ -1,0 +1,111 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             x:Class="GymTrack.Desktop.Views.NutritionDetailsPage"
+             x:DataType="vm:NutritionDetailsViewModel">
+    <!-- Detalhes nutricionais do dia (todos os nutrientes, distribuição e refeições) e os 30 dias até ele. -->
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <c:PageHeader Title="Detalhes nutricionais" Subtitle="{Binding DayTitle}" BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <c:NutritionDayBar />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <TextBlock Classes="body secondary" Text="Nenhum alimento registrado neste dia." IsVisible="{Binding !HasEntries}" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
+                <!-- Nutrientes -->
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                        <TextBlock Classes="section" Text="Nutrientes do dia" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="outline" Content="Metas diárias" Command="{Binding OpenGoalsCommand}" />
+                    </Grid>
+                    <Border Classes="card" Padding="20,16">
+                        <ItemsControl ItemsSource="{Binding Nutrients}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="12" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NutrientRow">
+                                    <StackPanel Spacing="4">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <TextBlock Classes="body secondary" Text="{Binding Name}" />
+                                            <TextBlock Grid.Column="1" Classes="body semibold num" Text="{Binding Value}" />
+                                        </Grid>
+                                        <ProgressBar Value="{Binding Fraction}" Maximum="1" IsVisible="{Binding ShowProgress}" />
+                                        <TextBlock Classes="small wrap" FontSize="11" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+
+                    <!-- Distribuição das calorias -->
+                    <StackPanel Spacing="10" Margin="0,8,0,0" IsVisible="{Binding HasMacroShare}">
+                        <TextBlock Classes="section" Text="Distribuição das calorias" />
+                        <Border Classes="card" Padding="20,16">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="body semibold wrap" Text="{Binding MacroShare}" />
+                                <TextBlock Classes="small wrap" Text="{Binding MacroShareNote}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Por refeição -->
+                <StackPanel Grid.Column="1" Spacing="12" IsVisible="{Binding HasEntries}">
+                    <Grid MinHeight="36">
+                        <TextBlock Classes="section" Text="Por refeição" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Classes="card" Padding="20,8">
+                        <ItemsControl ItemsSource="{Binding Meals}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MealDetailRow">
+                                    <StackPanel Spacing="1" Margin="0,8">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <TextBlock Classes="body semibold trim" Text="{Binding Name}" />
+                                            <TextBlock Grid.Column="1" Classes="body secondary num" Text="{Binding Energy}" />
+                                        </Grid>
+                                        <TextBlock Classes="small wrap" FontSize="11" Text="{Binding Macros}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Últimos 30 dias -->
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="section" Text="Últimos 30 dias" />
+                    <TextBlock Classes="caption" Text="{Binding HistoryTitle}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding HistoryStats}" ItemTemplate="{StaticResource StatTemplate}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="3" ColumnSpacing="12" RowSpacing="12" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <Border Classes="card" Padding="12,16">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="overline" Text="CALORIAS POR DIA REGISTRADO" Margin="8,0" />
+                        <lvc:CartesianChart Height="220" Series="{Binding CaloriesSeries}" XAxes="{Binding CaloriesX}" YAxes="{Binding CaloriesY}"
+                                            TooltipPosition="Top" IsVisible="{Binding HasHistoryChart}" />
+                        <TextBlock Classes="caption wrap" Margin="8,0" IsVisible="{Binding !HasHistoryChart}"
+                                   Text="Nenhum dia com alimentos registrados no período." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <TextBlock Classes="small wrap" Text="{Binding CalculationNote}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

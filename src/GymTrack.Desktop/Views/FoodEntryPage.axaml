@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.FoodEntryPage"
+             x:DataType="vm:FoodEntryViewModel">
+    <!-- Registro de um alimento no diário: quantidade, refeição e dia, com os nutrientes da quantidade calculados na hora. -->
+    <ScrollViewer>
+        <StackPanel Classes="page narrow">
+            <c:PageHeader Title="{Binding PageTitle}" Subtitle="{Binding FoodName}" BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" ToolTip.Tip="Salvar (Ctrl+S)" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Border Classes="card" Padding="24">
+                <StackPanel Spacing="18">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="h3 wrap" Text="{Binding FoodName}" />
+                        <TextBlock Classes="small wrap" Text="{Binding FoodDetails}" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="6">
+                        <TextBlock Classes="overline" Text="{Binding QuantityLabel}" />
+                        <TextBlock Grid.Column="1" Classes="overline" Text="REFEIÇÃO" />
+                        <TextBlock Grid.Column="2" Classes="overline" Text="DIA" />
+                        <TextBox Grid.Row="1" Text="{Binding QuantityText}" PlaceholderText="Ex.: 150" MaxLength="9" />
+                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding MealNames}" SelectedIndex="{Binding MealIndex}"
+                                  HorizontalAlignment="Stretch" />
+                        <CalendarDatePicker Grid.Row="1" Grid.Column="2" SelectedDate="{Binding Date}" DisplayDateStart="{Binding MinDate}"
+                                            DisplayDateEnd="{Binding MaxDate}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" />
+                    </Grid>
+
+                    <Border Classes="soft" Padding="20,8" IsVisible="{Binding HasPreview}">
+                        <StackPanel>
+                            <TextBlock Classes="overline" Text="{Binding PreviewTitle}" Margin="0,8,0,0" />
+                            <ItemsControl ItemsSource="{Binding Preview}" ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Classes="small wrap" Text="{Binding Note}"
+                               IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
+                        <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" MinWidth="140" />
+                        <Button Classes="outline" Content="Abrir alimento" Command="{Binding OpenFoodCommand}" IsVisible="{Binding IsEditing}" />
+                        <Button Classes="danger" Content="Excluir registro" Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditing}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

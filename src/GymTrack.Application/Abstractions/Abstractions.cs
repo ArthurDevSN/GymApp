@@ -81,6 +81,10 @@ public interface IUnitOfWork : IAsyncDisposable
     IActivitySessionRepository ActivitySessions { get; }
     IImportBatchRepository ImportBatches { get; }
     IHealthConnectionRepository HealthConnections { get; }
+    IFoodRepository Foods { get; }
+    IFoodEntryRepository FoodEntries { get; }
+    IFavoriteMealRepository FavoriteMeals { get; }
+    IWaterEntryRepository WaterEntries { get; }
     ISettingsRepository Settings { get; }
 
     Task SaveChangesAsync(CancellationToken ct = default);
@@ -341,6 +345,106 @@ public interface IHealthConnectionRepository
 
     void Add(HealthConnection connection);
     void Remove(HealthConnection connection);
+}
+
+public sealed record FoodFilter(
+    string? Search = null,
+    FoodCategory? Category = null,
+    bool FavoritesOnly = false,
+    bool IncludeArchived = false,
+    bool? CustomOnly = null);
+
+public interface IFoodRepository
+{
+    /// <summary>Alimento visível ao perfil (biblioteca ou personalizado dele), rastreado.</summary>
+    Task<Food?> GetAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Busca sem acentos e sem diferenciar maiúsculas; favoritos primeiro, depois por nome.</summary>
+    Task<IReadOnlyList<Food>> SearchAsync(FoodFilter filter, CancellationToken ct = default);
+
+    /// <summary>Alimentos visíveis ao perfil com estes identificadores, sem rastreamento.</summary>
+    Task<IReadOnlyList<Food>> GetManyAsync(IEnumerable<Guid> ids, CancellationToken ct = default);
+
+    /// <summary>Nome em uso entre os alimentos personalizados do perfil, exceto os arquivados.</summary>
+    Task<bool> CustomNameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    /// <summary>Usado no diário ou numa refeição favorita de qualquer perfil (só devolve sim/não).</summary>
+    Task<bool> IsReferencedAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Alimentos registrados por último no diário (identificadores, do mais recente ao mais antigo).</summary>
+    Task<IReadOnlyList<Guid>> GetRecentIdsAsync(int take, CancellationToken ct = default);
+
+    Task<int> CountCustomAsync(CancellationToken ct = default);
+    void Add(Food food);
+    void Remove(Food food);
+    void AddState(ProfileFoodState state);
+    void RemoveState(ProfileFoodState state);
+}
+
+public interface IFoodEntryRepository
+{
+    /// <summary>Registro do perfil, rastreado.</summary>
+    Task<FoodEntry?> GetAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Registros entre as datas (inclusivas), sem rastreamento, por data, refeição e ordem.</summary>
+    Task<IReadOnlyList<FoodEntry>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+
+    /// <summary>Registros de uma refeição de um dia, rastreados, na ordem.</summary>
+    Task<IReadOnlyList<FoodEntry>> ListMealAsync(DateOnly date, MealType meal, CancellationToken ct = default);
+
+    /// <summary>Maior ordem usada numa refeição de um dia (−1 se vazia).</summary>
+    Task<int> GetLastSortOrderAsync(DateOnly date, MealType meal, CancellationToken ct = default);
+
+    /// <summary>Registros de uma refeição de um dia.</summary>
+    Task<int> CountMealAsync(DateOnly date, MealType meal, CancellationToken ct = default);
+
+    /// <summary>Registros do perfil feitos com um alimento.</summary>
+    Task<int> CountByFoodAsync(Guid foodId, CancellationToken ct = default);
+
+    /// <summary>Registros do perfil feitos com um alimento, rastreados (para corrigir os valores copiados).</summary>
+    Task<IReadOnlyList<FoodEntry>> ListByFoodTrackedAsync(Guid foodId, CancellationToken ct = default);
+
+    /// <summary>Primeiro dia com algum registro.</summary>
+    Task<DateOnly?> GetFirstDateAsync(CancellationToken ct = default);
+
+    /// <summary>Quantidade de dias com algum registro.</summary>
+    Task<int> CountDaysAsync(CancellationToken ct = default);
+
+    void Add(FoodEntry entry);
+    void Remove(FoodEntry entry);
+}
+
+public interface IFavoriteMealRepository
+{
+    /// <summary>Refeições favoritas do perfil com itens e alimentos, sem rastreamento, por nome.</summary>
+    Task<IReadOnlyList<FavoriteMeal>> ListAsync(CancellationToken ct = default);
+
+    /// <summary>Refeição favorita com itens e alimentos, rastreada.</summary>
+    Task<FavoriteMeal?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    /// <summary>Alguma refeição favorita do perfil usa o alimento.</summary>
+    Task<bool> UsesFoodAsync(Guid foodId, CancellationToken ct = default);
+
+    void Add(FavoriteMeal meal);
+    void Remove(FavoriteMeal meal);
+}
+
+public interface IWaterEntryRepository
+{
+    /// <summary>Registro do perfil, rastreado.</summary>
+    Task<WaterEntry?> GetAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Registros entre as datas (inclusivas), sem rastreamento, por horário.</summary>
+    Task<IReadOnlyList<WaterEntry>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+
+    /// <summary>Quantidade de dias com algum registro.</summary>
+    Task<int> CountDaysAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<WaterEntry>> GetSamplesAsync(CancellationToken ct = default);
+    void Add(WaterEntry entry);
+    void Remove(WaterEntry entry);
 }
 
 public interface ISettingsRepository

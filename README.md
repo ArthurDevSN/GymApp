@@ -37,9 +37,10 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 - **Histórico**: lista cronológica e calendário, filtros por período, programa, ficha, exercício e grupo muscular,
   detalhes completos de cada sessão, correção de registros (recalcula totais e recordes), exclusão com confirmação explícita,
   **comparação entre duas sessões** (inclusive de programas diferentes).
-- **Evolução**: segmentos **Treino**, **Corpo** e **Atividade**. Por exercício — carga máxima, 1RM estimado, repetições, volume por
+- **Evolução**: segmentos **Treino**, **Corpo**, **Atividade** e **Nutrição**. Por exercício — carga máxima, 1RM estimado, repetições, volume por
   sessão/semana/mês, frequência, recordes; visão geral — volume, frequência, heatmap anual, séries por grupo muscular e sequências.
   Intervalos de 7 e 30 dias, 90 dias, 6 meses, 1 ano e todo o histórico. Métricas incompatíveis com o tipo de exercício não são exibidas.
+  Em Nutrição: consumo de hoje com a meta, médias dos últimos 30 dias, água, gasto estimado e calorias por dia registrado.
 - **Corpo e peso**: registro do peso (kg ou lb, conforme as preferências) com gordura corporal, composição (massa magra, massa de
   gordura, massa muscular) e observações opcionais, data e hora; correção e exclusão; em Evolução › Corpo, último peso, variação,
   menor e maior peso do período, gordura corporal, gráficos de peso (com a **tendência** que suaviza a oscilação diária) e de
@@ -65,10 +66,28 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
   Galaxy Watch chegam pelo Health Connect, quando o app da Samsung está configurado para enviá-los. Um perfil por aparelho.
   No iPhone (HealthKit) e no computador a integração não está disponível: use o CSV (no computador, os dados importados
   no celular chegam pelo backup). Detalhes em [docs/integracoes-saude.md](docs/integracoes-saude.md).
-- **Backup**: exportação completa com **todos os perfis** (.zip com dados, versões, peso, medidas, fotos de evolução, atividade, configurações, fotos e imagens), salvamento no aparelho
+- **Alimentação**: cadastro dos seus alimentos (nome, categoria, descrição, unidade — g, ml ou unidade —, quantidade de
+  referência, calorias e, opcionais, proteínas, carboidratos, gorduras e fibras: campo vazio é "não informado", nunca zero), busca
+  sem acentos, filtros por categoria, favoritos e recentes; alimento já usado é arquivado, não apagado. **Diário alimentar** com
+  8 refeições (café da manhã, lanche da manhã, almoço, lanche da tarde, pré-treino, pós-treino, jantar e ceia): quantidades
+  fracionadas (37,5 g, 1,5 un.), correção da quantidade, da refeição e do dia, exclusão, cópia para outra refeição,
+  **refeições favoritas** (salvar, aplicar, renomear e excluir) e reutilização das refeições dos últimos 30 dias. Cada registro
+  guarda uma cópia dos valores do alimento: corrigir o alimento só muda os registros já feitos se você pedir. Totais calculados
+  sobre as quantidades consumidas, sem arredondar as parcelas; itens sem um nutriente informado aparecem à parte ("1 item sem
+  valor") e, se nenhum informou, o total é "—". **Detalhes nutricionais**: nutrientes do dia comparados com as metas, por
+  refeição, distribuição das calorias entre os macronutrientes e médias dos últimos 30 dias. Não há banco de alimentos
+  pré-carregado: o app não inventa valores nutricionais (a estrutura para uma tabela de composição licenciada já existe).
+- **Água**: registro rápido (+200, +300 e +500 ml) ou de outra quantidade, correção da quantidade e do horário, exclusão, meta
+  diária em ml (em Metas diárias), progresso do dia e histórico de 30 dias (dias com registro, média por dia registrado, dias na meta).
+- **Balanço energético** (estimativa): metabolismo basal pela equação de Mifflin–St Jeor (peso, altura, idade e sexo do perfil;
+  só adultos), energia ativa registrada (relógio, Health Connect, arquivo ou digitada) ou estimada pelo app (treinos e atividades
+  pelo Compêndio de Atividades Físicas de 2024; passos fora das atividades pelo estudo CADENCE-Adults), gasto total, consumo e
+  saldo do dia e dos últimos 14 dias. Nada é contado duas vezes (o mesmo treino no GymTrack e no relógio entra uma vez; os passos
+  de uma caminhada já contada saem da conta) e, quando falta um dado, o app diz qual. A meta de calorias é sempre definida por você.
+- **Backup**: exportação completa com **todos os perfis** (.zip com dados, versões, peso, medidas, fotos de evolução, atividade, alimentos, diário alimentar, refeições favoritas, água, configurações, fotos e imagens), salvamento no aparelho
   (Android: `Downloads/GymTrack`; iOS: app Arquivos › No meu iPhone › GymTrack) ou compartilhamento (nuvem, e-mail...),
   restauração validada e **atômica** (com backup de segurança automático antes; aceita também backups de antes dos perfis),
-  exportação CSV dos treinos, do peso e da atividade diária do perfil em uso.
+  exportação CSV dos treinos, do peso, da atividade diária, do diário alimentar e da água do perfil em uso.
 - **Configurações** (de cada perfil): tema dourado em modo escuro (padrão), claro ou seguindo o sistema, kg ou lb, descanso padrão, incremento de carga, início da semana,
   RPE/RIR, tela ligada, cronômetro, som, vibração, notificações, feedback tátil; dados de exemplo num perfil de exemplo próprio, removível por inteiro.
 - **Privacidade**: sem cadastro, login, internet, telemetria ou publicidade — o APK nem solicita permissão de internet;
@@ -240,10 +259,14 @@ entra direto no **Perfil principal**, com todos os dados de antes; dê a ele seu
    nas mesmas condições, por exemplo ao acordar). Em **Medidas** e **Fotos**, registre as circunferências e as fotos de evolução.
 6. **Evolução › Atividade** — registre os passos do dia e atividades físicas, ou ligue o Health Connect em
    **Integrações e importação** (no computador: importe um CSV ou restaure um backup do celular).
-7. **Configurações › Exportar backup completo** — guarde uma cópia fora do aparelho periodicamente.
+7. **Evolução › Nutrição › Abrir o diário de hoje** — cadastre os alimentos que você come (valores do rótulo ou de uma tabela de
+   composição) e registre as refeições; a água e o balanço energético ficam na mesma seção. As metas de calorias,
+   macronutrientes, fibras e água são opcionais e definidas por você em **Metas diárias**.
+8. **Configurações › Exportar backup completo** — guarde uma cópia fora do aparelho periodicamente.
 
 Para conhecer o app com dados, use **Carregar exemplo**: é criado um **perfil de exemplo** separado do seu (programa ABC +
-8 semanas fictícias de treinos, pesagens e medidas, 30 dias de atividade digitada e 3 atividades físicas), que pode ser removido
+8 semanas fictícias de treinos, pesagens e medidas, 30 dias de atividade digitada, 3 atividades físicas e 14 dias de água; nenhum
+alimento, porque o app não inventa valores nutricionais), que pode ser removido
 por inteiro em Configurações › Dados de exemplo.
 
 ## Licenças de terceiros

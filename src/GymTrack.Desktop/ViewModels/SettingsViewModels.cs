@@ -146,6 +146,20 @@ public sealed partial class SettingsViewModel(
             await Dialogs.ToastAsync("Peso exportado em CSV", longDuration: true);
     });
 
+    [RelayCommand]
+    private Task ExportFoodCsv() => RunAsync(async () =>
+    {
+        if (await SaveCsvAsync("gymtrack-alimentacao", "Exportar alimentação (CSV)", () => csv.BuildFoodCsvAsync()))
+            await Dialogs.ToastAsync("Diário alimentar exportado em CSV", longDuration: true);
+    });
+
+    [RelayCommand]
+    private Task ExportWaterCsv() => RunAsync(async () =>
+    {
+        if (await SaveCsvAsync("gymtrack-agua", "Exportar água (CSV)", () => csv.BuildWaterCsvAsync()))
+            await Dialogs.ToastAsync("Registros de água exportados em CSV", longDuration: true);
+    });
+
     private Task<bool> SaveCsvAsync(string name, string title, Func<Task<string>> build) => backups.SaveCsvAsync(name, title, build);
 
     /// <summary>A restauração troca todos os perfis: a abertura do app recomeça (perfil, PIN, tema e cronômetro).</summary>

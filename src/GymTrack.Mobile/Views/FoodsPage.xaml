@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Alimentos cadastrados: cuidar da lista ou, com uma refeição de destino, escolher o que registrar. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.FoodsPage"
+            x:DataType="vm:FoodsViewModel"
+            Title="{Binding PageTitle}">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+        <!-- Refeição de destino -->
+        <Border Style="{StaticResource CardAlt}" Margin="16,6,16,4" Padding="14,8,6,8" IsVisible="{Binding IsPicking}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Label Text="{x:Static h:Icons.Meal}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                    <Label Text="{Binding TargetTitle}" FontFamily="InterSemiBold" />
+                    <Label Text="{Binding TargetSummary}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Button Grid.Column="2" Text="Concluir" Style="{StaticResource GhostButton}" Command="{Binding DoneCommand}" VerticalOptions="Center" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource Field}" Margin="16,4,16,8" Padding="4,0">
+            <SearchBar Text="{Binding SearchText}" Placeholder="Buscar alimento" />
+        </Border>
+
+        <ScrollView Grid.Row="2" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="16,0,16,6">
+            <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Filters}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+        </ScrollView>
+
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="16,0,16,8">
+            <Border Style="{StaticResource Field}">
+                <Picker ItemsSource="{Binding CategoryNames}" SelectedIndex="{Binding CategoryIndex}" Title="Categoria" />
+            </Border>
+            <Label Grid.Column="1" Text="{Binding CountText}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+        </Grid>
+
+        <CollectionView Grid.Row="4" ItemsSource="{Binding Items}" SelectionMode="None" Margin="16,0">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="12,32" Spacing="10">
+                    <Label Text="{x:Static h:Icons.Food}" Style="{StaticResource IconMuted}" FontSize="44" />
+                    <Label Text="{Binding EmptyText}" Style="{StaticResource Secondary}" HorizontalTextAlignment="Center" />
+                    <Label Text="{Binding LibraryNote}" Style="{StaticResource Caption}" HorizontalTextAlignment="Center"
+                           IsVisible="{Binding HasAnyFood, Converter={StaticResource Not}}" />
+                    <Button Text="Cadastrar alimento" Style="{StaticResource SecondaryButton}" Command="{Binding CreateCommand}" HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.Footer>
+                <VerticalStackLayout Padding="0,8,0,96">
+                    <Button Text="Refeições favoritas" Style="{StaticResource SecondaryButton}" Command="{Binding OpenFavoriteMealsCommand}" />
+                </VerticalStackLayout>
+            </CollectionView.Footer>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:FoodRow">
+                    <Border Style="{StaticResource Card}" Padding="14,8,6,8">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:FoodsViewModel}}, x:DataType=vm:FoodsViewModel}"
+                                                  CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
+                                <HorizontalStackLayout Spacing="6">
+                                    <Label Text="{Binding Category}" Style="{StaticResource Caption}" FontSize="11" VerticalOptions="Center" />
+                                    <Border Style="{StaticResource AccentChip}" Padding="6,1" IsVisible="{Binding IsCustom}">
+                                        <Label Text="Personalizado" FontSize="10" FontFamily="InterBold" />
+                                    </Border>
+                                    <Border Style="{StaticResource Chip}" Padding="6,1" IsVisible="{Binding IsArchived}">
+                                        <Label Text="Arquivado" FontSize="10" FontFamily="InterBold" />
+                                    </Border>
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Style="{StaticResource IconButton}" Text="{x:Static h:Icons.StarOutline}"
+                                    SemanticProperties.Description="Favoritar"
+                                    Command="{Binding ToggleFavoriteCommand, Source={RelativeSource AncestorType={x:Type vm:FoodsViewModel}}, x:DataType=vm:FoodsViewModel}"
+                                    CommandParameter="{Binding .}" VerticalOptions="Center">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsFavorite}" Value="True">
+                                        <Setter Property="Text" Value="{x:Static h:Icons.Star}" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccentText}, Dark={StaticResource Accent}}" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Button Grid.Row="4" Text="{x:Static h:Icons.Plus}" Style="{StaticResource Fab}" Command="{Binding CreateCommand}"
+                SemanticProperties.Description="Novo alimento" />
+    </Grid>
+</c:BasePage>

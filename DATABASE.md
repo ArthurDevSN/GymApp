@@ -64,6 +64,15 @@ erDiagram
     Profiles ||--o{ ActivitySessions : "ProfileId"
     Profiles ||--o{ ImportBatches : "ProfileId"
     Profiles ||--o{ HealthConnections : "ProfileId"
+    Profiles |o--o{ Foods : "personalizados (OwnerProfileId)"
+    Foods ||--o{ ProfileFoodStates : ""
+    Profiles ||--o{ ProfileFoodStates : "ProfileId"
+    Profiles ||--o{ FoodEntries : "ProfileId"
+    Foods ||--o{ FoodEntries : "RESTRICT"
+    Profiles ||--o{ FavoriteMeals : "ProfileId"
+    FavoriteMeals ||--o{ FavoriteMealItems : "CASCADE"
+    Foods ||--o{ FavoriteMealItems : "RESTRICT"
+    Profiles ||--o{ WaterEntries : "ProfileId"
 ```
 
 ## Tabelas
@@ -253,6 +262,54 @@ As medições corporais da plataforma (peso, gordura, massa magra) entram em `Bo
 `weight:`/`bodyfat:`/`lean:` + identificador do registro no Health Connect; não podem ser editadas nem excluídas uma a uma.
 As importadas de arquivo podem ser excluídas, mas não editadas.
 
+### Alimentação e hidratação
+
+**`Foods`** — alimentos, com os valores da **quantidade de referência** (100 g, 200 ml, 1 unidade, uma porção de rótulo de 30 g…).
+`Id`, `Name` (120), `Category` (1 cereais, 2 verduras e hortaliças, 3 frutas, 4 gorduras e óleos, 5 pescados, 6 carnes, 7 leite,
+8 bebidas, 9 ovos, 10 açucarados, 11 miscelâneas, 12 industrializados, 13 preparados, 14 leguminosas, 15 nozes e sementes,
+16 suplementos, 99 outros — os 15 primeiros são os grupos da Tabela Brasileira de Composição de Alimentos, TACO), `Description` (500),
+`Unit` (1 g, 2 ml, 3 unidade), `ReferenceAmount`, `EnergyKcal` (obrigatório), `ProteinG`, `CarbsG`, `FatG`, `FiberG` (anuláveis:
+**vazio é "não informado", nunca zero**), `OwnerProfileId`, `SeedKey` (80), `CreatedAt`, `UpdatedAt`.
+- Como os exercícios: `OwnerProfileId` preenchido = alimento personalizado do perfil; nulo com `SeedKey` = item de uma biblioteca
+  versionada (`CK_Foods_Origin`: exatamente um dos dois). **Nenhuma biblioteca é distribuída ainda**: o app não inventa valores
+  nutricionais, e a inclusão de uma tabela de composição depende da decisão sobre a licença (veja ROADMAP.md).
+- `CK_Foods_Unit`, `CK_Foods_Category`, `CK_Foods_Reference` (0 < referência ≤ 5.000), `CK_Foods_Energy` (0–20.000 kcal) e
+  `CK_Foods_Nutrients` (0–5.000 g ou nulo). A aplicação também recusa valores impossíveis para a massa (`FoodRules.FitsMass`:
+  proteínas + carboidratos + gorduras acima da quantidade em gramas, ou mais de 9,5 kcal por grama ou ml) e nome repetido entre
+  os personalizados do perfil. Índices: `Name`, `OwnerProfileId` e o único filtrado `SeedKey`.
+- Para incluir micronutrientes depois: colunas novas anuláveis em `Foods` e `FoodEntries` (nova migração) e um valor novo em
+  `Nutrient`; os cálculos já tratam cada nutriente como "informado ou não".
+
+**`ProfileFoodStates`** — camada pessoal do alimento (como `ProfileExerciseStates`): `Id`, `ProfileId`, `FoodId`, `IsFavorite`,
+`IsArchived`, `UpdatedAt`. Único (`ProfileId`, `FoodId`); apaga junto com o alimento (`CASCADE`). Alimento usado em algum registro
+ou refeição favorita é **arquivado**, não apagado; sem uso, é excluído de verdade.
+
+**`FoodEntries`** — diário alimentar: `Id`, `ProfileId`, `Date` (dia local), `Meal` (1 café da manhã, 2 lanche da manhã, 3 almoço,
+4 lanche da tarde, 5 pré-treino, 6 pós-treino, 7 jantar, 8 ceia), `SortOrder`, `FoodId`, `Quantity` (consumida, na unidade do
+alimento) e o **snapshot** do alimento no momento do registro: `FoodName`, `Unit`, `ReferenceAmount`, `ReferenceEnergyKcal`,
+`ReferenceProteinG`, `ReferenceCarbsG`, `ReferenceFatG`, `ReferenceFiberG`; `CreatedAt`, `UpdatedAt`.
+- Grava-se a quantidade consumida e os valores da referência, **nunca os nutrientes já calculados**: o consumo é
+  valor × quantidade ÷ referência, em `decimal`, e os totais somam os valores sem arredondar (arredonda-se só na exibição).
+- Corrigir o alimento não muda os registros já feitos, a não ser que a pessoa peça ("corrigir também os registros já feitos",
+  que reescreve o snapshot dos registros daquele alimento no perfil). Cada registro guarda a própria unidade, então trocar a
+  unidade do alimento não muda os registros antigos; a troca é recusada se o alimento estiver numa refeição favorita (que guarda
+  só a quantidade) ou junto com a correção dos registros (a quantidade deles está na unidade antiga).
+- `CK_FoodEntries_Meal`, `CK_FoodEntries_Unit`, `CK_FoodEntries_Quantity` (0 < quantidade ≤ 5.000), `CK_FoodEntries_Reference`,
+  `CK_FoodEntries_Energy`, `CK_FoodEntries_Nutrients`. FK `RESTRICT` para `Foods` (o banco recusa apagar um alimento com
+  registros) e para `Profiles`. Índices (`ProfileId`, `Date`, `Meal`, `SortOrder`) e `FoodId`.
+
+**`FavoriteMeals`** e **`FavoriteMealItems`** — refeições favoritas: `FavoriteMeals` (`Id`, `ProfileId`, `Name` (80), `Meal`
+sugerida, `CreatedAt`, `UpdatedAt`; `CK_FavoriteMeals_Meal`) e itens (`Id`, `ProfileId`, `FavoriteMealId` com `CASCADE`, `FoodId` com
+`RESTRICT`, `Quantity`, `SortOrder`; até 50 por refeição). Guardam só o alimento e a quantidade: aplicar a favorita registra cada item
+com os valores **atuais** do alimento (o snapshot nasce no registro, como num registro avulso).
+
+**`WaterEntries`** — água: `Id`, `ProfileId`, `Date` (dia local), `LoggedAt` (UTC), `AmountMl` (`CK_WaterEntries_Amount`: 10–5.000 ml),
+`IsSample`, `CreatedAt`, `UpdatedAt`. Índices (`ProfileId`, `Date`) e `IsSample`. A meta diária é `ProfileSettings.DailyWaterGoalMl`.
+
+Nada de energia é gravado: metabolismo basal, energia ativa estimada, gasto total e saldo são **calculados na exibição**
+(`EnergyBalanceCalculator`, veja "Balanço energético" em ARCHITECTURE.md), a partir do peso (`BodyMeasurements`), do perfil
+(altura, nascimento, sexo), da atividade (`DailyHealthValues`, `ActivitySessions`), dos treinos concluídos e do diário alimentar.
+
 ### Aparelho
 
 **`UserSettings`** — linha única do aparelho (`DeviceSettings` no código): `LibraryVersion`, `LastBackupAt`, `ActiveProfileId`
@@ -281,7 +338,8 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   inicial explica o problema e oferece restaurar a cópia de antes da atualização (o banco que falhou é guardado ao lado, como
   `.falhou`, para análise); a próxima abertura tenta atualizar de novo.
 - Migrações: `20261205124209_InitialCreate`, `20261218191126_AddProfiles`, `20261219130722_AddBodyMeasurements`,
-  `20261220084147_AddProfileDetails`, `20261220090627_AddBodyEvolution` e `20261220095213_AddDailyActivity`.
+  `20261220084147_AddProfileDetails`, `20261220090627_AddBodyEvolution`, `20261220095213_AddDailyActivity` e
+  `20261221115522_AddNutrition`.
 - **`AddProfiles`** (perfis locais): cria `Profiles`, `ProfileSettings` e `ProfileExerciseStates`, acrescenta `ProfileId` às 8 tabelas
   do treino e `OwnerProfileId` a exercícios e imagens, e refaz os índices por perfil. Num banco já usado, tudo o que existe vai para
   um **"Perfil principal"**: preferências copiadas de `UserSettings`, camada pessoal do catálogo copiada de `Exercises` (a imagem
@@ -304,6 +362,10 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
 - **`AddDailyActivity`** (GymTrack 2.0, fase 3): só cria `DailyHealthValues`, `ActivitySessions`, `ImportBatches` e
   `HealthConnections`, com os índices e as verificações acima e FK `RESTRICT` para `Profiles`. Nenhuma tabela existente muda e
   nenhum dado é copiado; o `Down` só apaga as quatro tabelas.
+- **`AddNutrition`** (GymTrack 2.0, fase 4): só cria `Foods`, `ProfileFoodStates`, `FoodEntries`, `FavoriteMeals`,
+  `FavoriteMealItems` e `WaterEntries`, com os índices e as verificações acima. Nenhuma tabela existente muda e nenhum dado é
+  copiado; as metas de calorias, macronutrientes, fibras e água já existiam em `ProfileSettings` (fase 1). O `Down` só apaga as
+  seis tabelas.
 - Criar uma nova migração (sem perda de dados):
 
   ```bash
@@ -327,8 +389,8 @@ Arquivo `.zip`:
 
 | Entrada | Conteúdo |
 |---|---|
-| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 6, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
-| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e composição corporal, medidas, fotos de evolução, atividade diária por fonte, atividades físicas, registro de importações, ligações com plataformas de saúde, estado do aparelho) |
+| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 7, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
+| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e composição corporal, medidas, fotos de evolução, atividade diária por fonte, atividades físicas, registro de importações, ligações com plataformas de saúde, alimentos e a camada pessoal deles, diário alimentar, refeições favoritas, água, estado do aparelho) |
 | `media/user/*` | imagens importadas, fotos de perfil e fotos de evolução |
 
 A restauração valida formato, versão, hash e consistência referencial (inclusive que nenhuma linha aponte para dados de outro perfil)
@@ -337,16 +399,22 @@ transação (falha = nada muda); depois recalcula os recordes de cada perfil. Ba
 com as mesmas regras da migração `AddProfiles` (tudo vai para o "Perfil principal"); os do **formato 2** (antes do peso) restauram
 sem registros de peso; os do **formato 3** (antes das metas) restauram com experiência "não informada" e sem metas diárias; os do
 **formato 4** (antes da evolução corporal) restauram sem medidas, sem fotos de evolução e sem composição/observações nos pesos; os do
-**formato 5** (antes da atividade) restauram sem atividade diária, atividades físicas, importações e ligações.
+**formato 5** (antes da atividade) restauram sem atividade diária, atividades físicas, importações e ligações; os do **formato 6**
+(antes da alimentação) restauram sem alimentos, diário alimentar, refeições favoritas e água.
 Ligações com plataformas de saúde restauradas em outro aparelho (ou depois de reinstalar o app) ficam inativas até serem refeitas:
 as permissões do sistema não vão no backup.
 Medições sem valor, fora das faixas do banco, com origem desconhecida ou importadas em duplicidade no mesmo perfil são recusadas na
 validação, assim como medidas com local ou valor inválido, duas medidas manuais do mesmo local no mesmo dia e fotos com ângulo
 inválido ou caminho fora de `media/user/`, atividade diária ou física fora das faixas do banco ou repetida (dia, métrica e fonte;
 origem e identificador externo), importações com tipo ou situação desconhecidos e ligações com plataforma desconhecida, sem
-identificador do aparelho ou repetidas (perfil e plataforma; plataforma e aparelho).
+identificador do aparelho ou repetidas (perfil e plataforma; plataforma e aparelho), alimentos fora das faixas do banco, sem
+origem ou com item de biblioteca repetido, registros do diário e itens de refeição favorita que apontem para um alimento
+inexistente ou personalizado de outro perfil, refeição favorita de outro perfil, água fora da faixa e camada pessoal de alimento
+repetida.
 
 As exportações CSV trazem os treinos (`gymtrack-historico-….csv`), o peso (`gymtrack-peso-….csv`: data, hora, peso em kg, gordura, origem, massa magra, massa de gordura, massa muscular e observações — só os
 valores gravados, sem os calculados) e a atividade diária (`gymtrack-atividade-….csv`: data, passos, distância em km, energia ativa,
-FC de repouso, FC média e fontes — um valor por dia e métrica, como exibido) do perfil em uso, com `;` e decimais com vírgula
-(Excel pt-BR). O CSV de atividade tem as mesmas colunas aceitas pela importação de atividade.
+FC de repouso, FC média e fontes — um valor por dia e métrica, como exibido), o diário alimentar (`gymtrack-alimentacao-….csv`:
+data, refeição, alimento, quantidade, unidade, calorias, proteínas, carboidratos, gorduras e fibras consumidas — vazio quando o
+alimento não informava o nutriente) e a água (`gymtrack-agua-….csv`: data, hora e ml) do perfil em uso, com `;` e decimais com
+vírgula (Excel pt-BR). O CSV de atividade tem as mesmas colunas aceitas pela importação de atividade.

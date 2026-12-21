@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Diário alimentar de um dia: consumo e metas, as oito refeições, água e atalhos. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.FoodDiaryPage"
+            x:DataType="vm:FoodDiaryViewModel"
+            Title="Diário alimentar">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="10">
+            <!-- Dia -->
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                <Button Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronLeft}" Command="{Binding PreviousDayCommand}"
+                        SemanticProperties.Description="Dia anterior" VerticalOptions="Center" />
+                <Border Grid.Column="1" Style="{StaticResource Field}">
+                    <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                </Border>
+                <Button Grid.Column="2" Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronRight}" Command="{Binding NextDayCommand}"
+                        SemanticProperties.Description="Dia seguinte" VerticalOptions="Center" />
+                <Button Grid.Column="3" Text="Hoje" Style="{StaticResource GhostButton}" Command="{Binding GoToTodayCommand}"
+                        IsVisible="{Binding IsToday, Converter={StaticResource Not}}" VerticalOptions="Center" />
+            </Grid>
+            <Label Text="{Binding DayTitle}" Style="{StaticResource Caption}" />
+
+            <!-- Consumo do dia -->
+            <Border Style="{StaticResource Card}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenDetailsCommand}" />
+                </Border.GestureRecognizers>
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Label Text="{x:Static h:Icons.Fire}" Style="{StaticResource IconAccent}" FontSize="26" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding CaloriesText}" Style="{StaticResource StatValue}" FontSize="28" VerticalOptions="Center" />
+                        <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                    </Grid>
+                    <Label Text="{Binding CaloriesGoalText}" Style="{StaticResource Secondary}" />
+                    <ProgressBar Progress="{Binding CaloriesFraction}" HeightRequest="6" IsVisible="{Binding HasCalorieGoal}" />
+                    <VerticalStackLayout Spacing="8" Margin="0,6,0,0" BindableLayout.ItemsSource="{Binding Nutrients}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NutrientRow">
+                                <VerticalStackLayout Spacing="3">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <Label Text="{Binding Name}" Style="{StaticResource Secondary}" />
+                                        <Label Grid.Column="1" Text="{Binding Value}" FontFamily="InterSemiBold" />
+                                    </Grid>
+                                    <ProgressBar Progress="{Binding Fraction}" HeightRequest="4" IsVisible="{Binding ShowProgress}" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasDetail}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Primeiro uso: ainda sem alimentos cadastrados -->
+            <Border Style="{StaticResource CardAlt}" Padding="14,12" IsVisible="{Binding ShowLibraryNote}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="{x:Static h:Icons.Lightbulb}" Style="{StaticResource IconAccent}" VerticalOptions="Start" />
+                        <Label Grid.Column="1" Text="{Binding LibraryNote}" Style="{StaticResource Caption}" />
+                    </Grid>
+                    <Button Text="Cadastrar alimento" Style="{StaticResource SecondaryButton}" Command="{Binding CreateFoodCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Refeições -->
+            <Label Text="Refeições" Style="{StaticResource SectionTitle}" Margin="0,4,0,0" />
+            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Meals}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MealRow">
+                        <Border Style="{StaticResource Card}" Padding="14,8,6,8">
+                            <VerticalStackLayout Spacing="2">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
+                                    <VerticalStackLayout VerticalOptions="Center">
+                                        <Label Text="{Binding Name}" Style="{StaticResource H3}" />
+                                        <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Style="{StaticResource IconButton}" Text="{x:Static h:Icons.Dots}"
+                                            SemanticProperties.Description="Opções da refeição"
+                                            Command="{Binding MealOptionsCommand, Source={RelativeSource AncestorType={x:Type vm:FoodDiaryViewModel}}, x:DataType=vm:FoodDiaryViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                    <Button Grid.Column="2" Style="{StaticResource IconButtonAccent}" Text="{x:Static h:Icons.Plus}"
+                                            SemanticProperties.Description="Adicionar alimento"
+                                            Command="{Binding AddFoodCommand, Source={RelativeSource AncestorType={x:Type vm:FoodDiaryViewModel}}, x:DataType=vm:FoodDiaryViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                                <VerticalStackLayout Margin="0,0,8,0" IsVisible="{Binding HasEntries}" BindableLayout.ItemsSource="{Binding Entries}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FoodEntryRow">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="0,7">
+                                                <Grid.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding OpenEntryCommand, Source={RelativeSource AncestorType={x:Type vm:FoodDiaryViewModel}}, x:DataType=vm:FoodDiaryViewModel}"
+                                                                          CommandParameter="{Binding .}" />
+                                                </Grid.GestureRecognizers>
+                                                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                                    <Label Text="{Binding Macros}" Style="{StaticResource Caption}" FontSize="11" />
+                                                </VerticalStackLayout>
+                                                <Label Grid.Column="1" Text="{Binding Summary}" Style="{StaticResource Secondary}" VerticalOptions="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <!-- Atalhos -->
+            <Label Text="Mais" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenWaterCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Water}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Água" FontFamily="InterSemiBold" />
+                        <Label Text="{Binding WaterText}" Style="{StaticResource Secondary}" />
+                        <Label Text="{Binding WaterGoalText}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenEnergyCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Scale}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Balanço energético" FontFamily="InterSemiBold" />
+                        <Label Text="Gasto estimado, consumo e saldo do dia" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenDetailsCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Sigma}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Detalhes nutricionais" FontFamily="InterSemiBold" />
+                        <Label Text="Todos os nutrientes, distribuição das calorias e últimos 30 dias" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenFoodsCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Food}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Alimentos" FontFamily="InterSemiBold" />
+                        <Label Text="Cadastrar, corrigir, favoritar e arquivar" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenFavoriteMealsCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Meal}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Refeições favoritas" FontFamily="InterSemiBold" />
+                        <Label Text="Registrar de uma vez, renomear e excluir" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenGoalsCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Target}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Metas diárias" FontFamily="InterSemiBold" />
+                        <Label Text="Calorias, macronutrientes, fibras e água (definidas por você)" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

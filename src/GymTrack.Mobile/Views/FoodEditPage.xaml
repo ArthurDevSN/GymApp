@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Alimento personalizado (cadastro e edição) ou da biblioteca (só consulta). Vazio = não informado, diferente de zero. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            xmlns:e="clr-namespace:GymTrack.Domain.Entities;assembly=GymTrack.Domain"
+            x:Class="GymTrack.Mobile.Views.FoodEditPage"
+            x:DataType="vm:FoodEditViewModel"
+            Title="{Binding PageTitle}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
+            <!-- Arquivado -->
+            <Border Style="{StaticResource CardAlt}" Padding="14,10" IsVisible="{Binding IsArchived}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Label Text="{x:Static h:Icons.Archive}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="Alimento arquivado: fora das listas, com os registros mantidos no diário." Style="{StaticResource Caption}" VerticalOptions="Center" />
+                    <Button Grid.Column="2" Text="Restaurar" Style="{StaticResource GhostButton}" Command="{Binding RestoreCommand}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Biblioteca: só consulta -->
+            <VerticalStackLayout Spacing="10" IsVisible="{Binding IsReadOnly}">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{Binding NameText}" Style="{StaticResource H3}" />
+                        <Label Text="{Binding ReadOnlySummary}" Style="{StaticResource Secondary}" />
+                        <Label Text="{Binding ReadOnlyDetails}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Alimentos da biblioteca não podem ser alterados. Se precisar de outros valores, cadastre um alimento personalizado."
+                       Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+
+            <!-- Personalizado -->
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding CanEdit}">
+                <Label Text="Nome" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding NameText}" Placeholder="Ex.: Arroz branco cozido" MaxLength="{x:Static e:Food.NameMaxLength}" />
+                </Border>
+                <Label Text="Categoria" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Field}">
+                    <Picker ItemsSource="{Binding CategoryNames}" SelectedIndex="{Binding CategoryIndex}" Title="Categoria" />
+                </Border>
+                <Label Text="Descrição" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding DescriptionText}" Placeholder="Opcional (ex.: marca, preparo)" MaxLength="{x:Static e:Food.DescriptionMaxLength}" />
+                </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="8" Margin="0,6,0,0">
+                    <Label Text="Unidade" Style="{StaticResource Overline}" />
+                    <Label Grid.Column="1" Text="Quantidade de referência" Style="{StaticResource Overline}" />
+                    <Border Grid.Row="1" Style="{StaticResource Field}">
+                        <Picker ItemsSource="{Binding UnitNames}" SelectedIndex="{Binding UnitIndex}" Title="Unidade" />
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding ReferenceText}" Placeholder="Ex.: 100" Keyboard="Numeric" MaxLength="9" />
+                    </Border>
+                </Grid>
+
+                <Label Text="Valores nutricionais" Style="{StaticResource Overline}" Margin="0,10,0,0" />
+                <Label Text="{Binding ValuesCaption}" Style="{StaticResource Caption}" />
+                <Grid ColumnDefinitions="*,140" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                    <Label Text="Calorias (kcal)" VerticalOptions="Center" />
+                    <Border Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding EnergyText}" Placeholder="Obrigatório" Keyboard="Numeric" MaxLength="9" HorizontalTextAlignment="End" />
+                    </Border>
+                    <Label Grid.Row="1" Text="Proteínas (g)" VerticalOptions="Center" />
+                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding ProteinText}" Placeholder="Não informado" Keyboard="Numeric" MaxLength="9" HorizontalTextAlignment="End" />
+                    </Border>
+                    <Label Grid.Row="2" Text="Carboidratos (g)" VerticalOptions="Center" />
+                    <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding CarbsText}" Placeholder="Não informado" Keyboard="Numeric" MaxLength="9" HorizontalTextAlignment="End" />
+                    </Border>
+                    <Label Grid.Row="3" Text="Gorduras (g)" VerticalOptions="Center" />
+                    <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding FatText}" Placeholder="Não informado" Keyboard="Numeric" MaxLength="9" HorizontalTextAlignment="End" />
+                    </Border>
+                    <Label Grid.Row="4" Text="Fibras (g)" VerticalOptions="Center" />
+                    <Border Grid.Row="4" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding FiberText}" Placeholder="Não informado" Keyboard="Numeric" MaxLength="9" HorizontalTextAlignment="End" />
+                    </Border>
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,8,0,0" IsVisible="{Binding HasEntries}">
+                    <CheckBox IsChecked="{Binding UpdateEntries}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="{Binding UpdateEntriesText}" VerticalOptions="Center" />
+                </Grid>
+                <Label Text="Sem marcar, os registros já feitos continuam com os valores da época em que foram registrados (o histórico não muda sozinho)."
+                       Style="{StaticResource Caption}" IsVisible="{Binding HasEntries}" />
+
+                <Border Style="{StaticResource CardAlt}" Padding="14,10" Margin="0,8,0,0" IsVisible="{Binding IsEditing, Converter={StaticResource Not}}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="{x:Static h:Icons.Info}" Style="{StaticResource IconMuted}" VerticalOptions="Start" />
+                        <Label Grid.Column="1" Text="{Binding LibraryNote}" Style="{StaticResource Caption}" />
+                    </Grid>
+                </Border>
+
+                <Button Text="Salvar" Command="{Binding SaveCommand}" Margin="0,14,0,0" />
+            </VerticalStackLayout>
+
+            <Button Text="{Binding RemoveText}" Style="{StaticResource DangerButton}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

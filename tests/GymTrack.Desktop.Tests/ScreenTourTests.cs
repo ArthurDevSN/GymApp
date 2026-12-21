@@ -4,6 +4,7 @@ using Avalonia.VisualTree;
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
+using GymTrack.Application.Text;
 using GymTrack.Desktop.Helpers;
 using GymTrack.Desktop.Services;
 using GymTrack.Desktop.ViewModels;
@@ -247,6 +248,167 @@ public sealed class ScreenTourTests
         Ui.Capture($"18n-integracoes-{theme}");
         await nav.GoBackAsync();
         await Ui.SettleAsync();
+
+        // Evolução › Nutrição e as telas de alimentação. O exemplo não traz alimentos (o app não inventa valores nutricionais):
+        // o tour cadastra um alimento de teste, registra no almoço, salva a refeição favorita e apaga tudo no fim.
+        var foodService = Ui.Get<FoodService>();
+        var nutritionService = Ui.Get<NutritionService>();
+        var foodId = await foodService.CreateAsync(new FoodInput("Alimento de teste do tour", FoodCategory.Cereals, "Só para percorrer as telas",
+            FoodUnit.Gram, 100m, 130m, 2.5m, 28m, 0.3m, null));
+        var entryId = await nutritionService.AddEntryAsync(new FoodEntryInput(today, MealType.Lunch, foodId, 150m));
+        var favoriteId = await nutritionService.SaveFavoriteMealAsync(today, MealType.Lunch, "Almoço de teste");
+        await progressView.SelectSegmentCommand.ExecuteAsync(progressView.Segments.First(c => c.Label == "Nutrição"));
+        await Ui.SettleAsync(1500); // gráfico de colunas
+        Assert.True(progressView.IsNutrition);
+        Assert.True(progressView.HasNutrition);
+        Assert.False(progressView.ShowRanges);
+        Ui.Capture($"18o-evolucao-nutricao-{theme}");
+
+        // Diário de hoje: as oito refeições, o almoço com o registro de teste.
+        await progressView.OpenFoodDiaryCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.Equal("FoodDiaryPage", nav.Current!.Route);
+        var diary = (FoodDiaryViewModel)nav.Current.ViewModel;
+        Assert.Equal(8, diary.Meals.Count);
+        var lunch = diary.Meals.First(m => m.Meal == MealType.Lunch);
+        Assert.True(lunch.HasEntries);
+        Assert.False(diary.ShowLibraryNote);
+        Ui.Capture($"18p-diario-{theme}");
+
+        // Adicionar no almoço: alimentos em modo de escolha e o registro da quantidade.
+        await diary.AddFoodCommand.ExecuteAsync(lunch);
+        await Ui.SettleAsync();
+        Assert.Equal("FoodsPage", nav.Current!.Route);
+        var picking = (FoodsViewModel)nav.Current.ViewModel;
+        Assert.True(picking.IsPicking);
+        Assert.DoesNotContain(picking.Filters, f => f.Label == "Arquivados");
+        Ui.Capture($"18q-alimentos-escolher-{theme}");
+        await picking.OpenCommand.ExecuteAsync(picking.Items.First(i => i.Id == foodId));
+        await Ui.SettleAsync();
+        Assert.Equal("FoodEntryPage", nav.Current!.Route);
+        var newEntry = (FoodEntryViewModel)nav.Current.ViewModel;
+        Assert.False(newEntry.IsEditing);
+        Assert.True(newEntry.HasPreview);
+        Ui.Capture($"18q2-registrar-alimento-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
+        // Corrigir o registro do almoço.
+        await diary.OpenEntryCommand.ExecuteAsync(diary.Meals.First(m => m.Meal == MealType.Lunch).Entries[0]);
+        await Ui.SettleAsync();
+        Assert.Equal("FoodEntryPage", nav.Current!.Route);
+        Assert.True(((FoodEntryViewModel)nav.Current.ViewModel).IsEditing);
+        Ui.Capture($"18q3-corrigir-registro-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
+        // Alimentos (cuidar da lista), edição do alimento usado e cadastro novo.
+        await diary.OpenFoodsCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.Equal("FoodsPage", nav.Current!.Route);
+        var foodList = (FoodsViewModel)nav.Current.ViewModel;
+        Assert.False(foodList.IsPicking);
+        Assert.Contains(foodList.Items, i => i.Id == foodId);
+        Ui.Capture($"18r-alimentos-{theme}");
+        await foodList.OpenCommand.ExecuteAsync(foodList.Items.First(i => i.Id == foodId));
+        await Ui.SettleAsync();
+        Assert.Equal("FoodEditPage", nav.Current!.Route);
+        var foodEdit = (FoodEditViewModel)nav.Current.ViewModel;
+        Assert.True(foodEdit.IsEditing);
+        Assert.True(foodEdit.HasEntries);
+        Ui.Capture($"18r2-alimento-editar-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        await foodList.CreateCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.Equal("FoodEditPage", nav.Current!.Route);
+        Assert.False(((FoodEditViewModel)nav.Current.ViewModel).IsEditing);
+        Ui.Capture($"18r3-alimento-novo-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
+        // Refeições favoritas e, pelas opções do jantar, as refeições anteriores para reutilizar.
+        await diary.OpenFavoriteMealsCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.Equal("MealsPage", nav.Current!.Route);
+        Assert.True(((MealsViewModel)nav.Current.ViewModel).HasFavorites);
+        Ui.Capture($"18s-refeicoes-favoritas-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        var mealOptions = diary.MealOptionsCommand.ExecuteAsync(diary.Meals.First(m => m.Meal == MealType.Dinner));
+        await Ui.WaitAsync(() => dialogs.Current is not null);
+        Assert.Equal("Jantar", dialogs.Current!.Title);
+        Ui.Capture($"18s2-opcoes-refeicao-{theme}");
+        dialogs.Current.Choose(dialogs.Current.Options.First(o => o.Text == "Reutilizar refeição anterior"));
+        await mealOptions;
+        await Ui.SettleAsync();
+        Assert.Equal("MealsPage", nav.Current!.Route);
+        var reuse = (MealsViewModel)nav.Current.ViewModel;
+        Assert.True(reuse.IsPast);
+        Assert.Contains(reuse.PastMeals, m => m.Meal == MealType.Lunch && m.Date == today);
+        Ui.Capture($"18s3-reutilizar-refeicao-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
+        // Detalhes nutricionais do dia e dos últimos 30 dias.
+        await diary.OpenDetailsCommand.ExecuteAsync(null);
+        await Ui.SettleAsync(1500); // gráfico de colunas
+        Assert.Equal("NutritionDetailsPage", nav.Current!.Route);
+        Assert.True(((NutritionDetailsViewModel)nav.Current.ViewModel).HasEntries);
+        Ui.Capture($"18t-nutricao-detalhes-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
+        // Água: ontem sempre tem registros de exemplo (hoje, só depois das 8h); o editor de um registro.
+        await diary.OpenWaterCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.Equal("HydrationPage", nav.Current!.Route);
+        var water = (HydrationViewModel)nav.Current.ViewModel;
+        Assert.True(water.HasHistory);
+        water.PreviousDayCommand.Execute(null);
+        // O período termina no dia escolhido: quando mostra ontem, a carga de ontem terminou.
+        var yesterday = Labels.DateShort(today.AddDays(-1));
+        await Ui.WaitAsync(() => water.HistoryTitle.EndsWith(yesterday, StringComparison.Ordinal));
+        await Ui.SettleAsync();
+        Assert.True(water.HasEntries);
+        Assert.True(water.HasSamples);
+        Ui.Capture($"18u-agua-{theme}");
+        water.EditEntryCommand.Execute(water.Entries[0]);
+        await Ui.SettleAsync();
+        Assert.True(water.IsEditingEntry);
+        Ui.Capture($"18u2-agua-corrigir-{theme}");
+        water.CancelEditCommand.Execute(null);
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
+        // Balanço energético do dia, com a explicação do cálculo aberta.
+        await diary.OpenEnergyCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.Equal("EnergyBalancePage", nav.Current!.Route);
+        var energyView = (EnergyBalanceViewModel)nav.Current.ViewModel;
+        Assert.True(energyView.HasConsumed);
+        Ui.Capture($"18v-balanco-{theme}");
+        energyView.ToggleHowItWorksCommand.Execute(null);
+        await Ui.SettleAsync();
+        // A explicação do cálculo fica no fim da página: rola até ela para a captura.
+        var energyScroll = nav.Current!.View.GetVisualDescendants().OfType<ScrollViewer>().First();
+        energyScroll.Offset = new Avalonia.Vector(0, energyScroll.Extent.Height);
+        await Ui.SettleAsync(300);
+        Ui.Capture($"18v2-balanco-calculo-{theme}");
+        energyScroll.Offset = default;
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
+        // Limpeza para o outro tema: sem registro nem favorita, o alimento nunca usado é apagado (não arquivado).
+        await nutritionService.DeleteFavoriteMealAsync(favoriteId);
+        await nutritionService.DeleteEntryAsync(entryId);
+        Assert.Equal(FoodRemoval.Deleted, await foodService.DeleteOrArchiveAsync(foodId));
 
         // A Evolução volta ao segmento Treino para o tour do outro tema.
         await progressView.SelectSegmentCommand.ExecuteAsync(progressView.Segments.First(c => c.Label == "Treino"));

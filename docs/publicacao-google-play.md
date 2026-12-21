@@ -78,18 +78,19 @@ Na Play Console, em **Ficha da loja principal** e **Conteúdo do app**:
   contam como coletados; o GymTrack não envia nada a servidores (não tem internet). Exportações que a própria pessoa faz para um
   app que ela escolhe (backup, CSV) são ação dela; confira as definições de "coleta" e "compartilhamento" na página oficial antes
   de responder. <https://support.google.com/googleplay/android-developer/answer/10787469>
-- **Apps de saúde** (declaração exigida de quem lê o Health Connect): categoria de atividade e condicionamento físico e a
-  justificativa de cada permissão. Refaça a declaração sempre que mudar os tipos de dados.
+- **Apps de saúde** (declaração exigida de quem lê o Health Connect): categorias de atividade e condicionamento físico e, desde a
+  fase 4 (diário alimentar, água e balanço energético), de nutrição e controle de peso — confira os nomes exatos no formulário —,
+  e a justificativa de cada permissão. Refaça a declaração sempre que mudar os tipos de dados ou o uso deles.
   <https://support.google.com/googleplay/android-developer/answer/14738291> ·
   <https://developer.android.com/health-and-fitness/guides/health-connect/publish/request-access>
 
   | Permissão | Justificativa sugerida |
   |---|---|
-  | `READ_STEPS` | Mostrar os passos de cada dia, as médias e os dias em que a meta pessoal de passos foi alcançada |
+  | `READ_STEPS` | Mostrar os passos de cada dia, as médias e os dias em que a meta pessoal de passos foi alcançada, e estimar a energia gasta caminhando no balanço energético |
   | `READ_DISTANCE` | Mostrar a distância percorrida no dia e em cada atividade física |
-  | `READ_ACTIVE_CALORIES_BURNED` | Mostrar a energia ativa do dia e de cada atividade física |
-  | `READ_EXERCISE` | Listar as atividades físicas registradas em outros apps e sinalizar as que coincidem com um treino do GymTrack |
-  | `READ_WEIGHT` | Incluir as pesagens no histórico de peso e na tendência |
+  | `READ_ACTIVE_CALORIES_BURNED` | Mostrar a energia ativa do dia e de cada atividade física e usá-la no gasto estimado do balanço energético |
+  | `READ_EXERCISE` | Listar as atividades físicas registradas em outros apps, sinalizar as que coincidem com um treino do GymTrack e contá-las uma vez só no balanço energético |
+  | `READ_WEIGHT` | Incluir as pesagens no histórico de peso e na tendência e estimar o metabolismo basal |
   | `READ_BODY_FAT`, `READ_LEAN_BODY_MASS` | Mostrar a composição corporal no histórico do corpo |
   | `READ_HEART_RATE`, `READ_RESTING_HEART_RATE` | Mostrar a frequência cardíaca média e de repouso de cada dia |
   | `READ_HEALTH_DATA_HISTORY` | Importar o histórico anterior, só quando a pessoa pede em "Importar histórico" (exigência específica desta permissão ainda não conferida) |

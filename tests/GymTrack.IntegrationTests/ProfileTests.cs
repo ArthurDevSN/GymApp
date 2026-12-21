@@ -195,7 +195,8 @@ public class ProfileIsolationTests
             .ToList();
         // 8 tabelas do treino + preferências + camada pessoal dos exercícios + peso + medidas + fotos de evolução
         // + atividade diária, atividades físicas, registro de importações e ligações com plataformas de saúde
-        Assert.Equal(17, personal.Count);
+        // + camada pessoal dos alimentos, diário alimentar, refeições favoritas (e itens) e hidratação
+        Assert.Equal(22, personal.Count);
 
         foreach (var type in personal)
         {
@@ -213,7 +214,7 @@ public class ProfileIsolationTests
         // Toda tabela que aponta para Profiles tem filtro (as do treino e as linhas com dono da biblioteca).
         foreach (var entity in db.Model.GetEntityTypes().Where(t => t.GetForeignKeys().Any(fk => fk.PrincipalEntityType.ClrType == typeof(Profile))))
             Assert.True(entity.GetDeclaredQueryFilters().Any(), $"{entity.ClrType.Name} aponta para Profiles sem filtro global.");
-        Assert.Equal(19, Profiles.ProfileColumns(db.Model).Count); // 17 pessoais + dono de exercícios e de mídias
+        Assert.Equal(25, Profiles.ProfileColumns(db.Model).Count); // 22 pessoais + dono de exercícios, de mídias e de alimentos
     }
 
     [Fact]

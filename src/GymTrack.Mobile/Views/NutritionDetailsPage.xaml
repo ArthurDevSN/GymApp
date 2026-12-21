@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Detalhes nutricionais do dia (todos os nutrientes, distribuição e refeições) e os 30 dias até ele. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
+            x:Class="GymTrack.Mobile.Views.NutritionDetailsPage"
+            x:DataType="vm:NutritionDetailsViewModel"
+            Title="Detalhes nutricionais">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="10">
+            <!-- Dia -->
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                <Button Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronLeft}" Command="{Binding PreviousDayCommand}"
+                        SemanticProperties.Description="Dia anterior" VerticalOptions="Center" />
+                <Border Grid.Column="1" Style="{StaticResource Field}">
+                    <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                </Border>
+                <Button Grid.Column="2" Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronRight}" Command="{Binding NextDayCommand}"
+                        SemanticProperties.Description="Dia seguinte" VerticalOptions="Center" />
+                <Button Grid.Column="3" Text="Hoje" Style="{StaticResource GhostButton}" Command="{Binding GoToTodayCommand}"
+                        IsVisible="{Binding IsToday, Converter={StaticResource Not}}" VerticalOptions="Center" />
+            </Grid>
+            <Label Text="{Binding DayTitle}" Style="{StaticResource Caption}" />
+
+            <Label Text="Nenhum alimento registrado neste dia." Style="{StaticResource Secondary}" IsVisible="{Binding HasEntries, Converter={StaticResource Not}}" />
+
+            <!-- Nutrientes -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Nutrients}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:NutrientRow">
+                            <VerticalStackLayout Spacing="3">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <Label Text="{Binding Name}" Style="{StaticResource Secondary}" />
+                                    <Label Grid.Column="1" Text="{Binding Value}" FontFamily="InterSemiBold" />
+                                </Grid>
+                                <ProgressBar Progress="{Binding Fraction}" HeightRequest="4" IsVisible="{Binding ShowProgress}" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasDetail}" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </Border>
+            <Button Text="Metas diárias" Style="{StaticResource SecondaryButton}" Command="{Binding OpenGoalsCommand}" />
+
+            <!-- Distribuição das calorias -->
+            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasMacroShare}">
+                <Label Text="Distribuição das calorias" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{Binding MacroShare}" FontFamily="InterSemiBold" />
+                        <Label Text="{Binding MacroShareNote}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Por refeição -->
+            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasEntries}">
+                <Label Text="Por refeição" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Card}" Padding="14,6">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Meals}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MealDetailRow">
+                                <VerticalStackLayout Padding="0,7" Spacing="1">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <Label Text="{Binding Name}" FontFamily="InterSemiBold" />
+                                        <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Secondary}" />
+                                    </Grid>
+                                    <Label Text="{Binding Macros}" Style="{StaticResource Caption}" FontSize="11" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Últimos 30 dias -->
+            <Label Text="Últimos 30 dias" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <Label Text="{Binding HistoryTitle}" Style="{StaticResource Caption}" Margin="0,-6,0,0" />
+            <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding HistoryStats}" BindableLayout.ItemTemplate="{StaticResource StatTemplate}" Margin="0,0,0,-10" />
+            <Border Style="{StaticResource Card}" Padding="10,14">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Calorias por dia registrado" Style="{StaticResource Overline}" Margin="6,0" />
+                    <lvc:CartesianChart HeightRequest="190" Series="{Binding CaloriesSeries}" XAxes="{Binding CaloriesX}" YAxes="{Binding CaloriesY}"
+                                        TooltipPosition="Top" IsVisible="{Binding HasHistoryChart}" />
+                    <Label Text="Nenhum dia com alimentos registrados no período." Style="{StaticResource Caption}" Margin="6,4"
+                           IsVisible="{Binding HasHistoryChart, Converter={StaticResource Not}}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="{Binding CalculationNote}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

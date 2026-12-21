@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             xmlns:e="using:GymTrack.Domain.Entities"
+             x:Class="GymTrack.Desktop.Views.FoodEditPage"
+             x:DataType="vm:FoodEditViewModel">
+    <!-- Alimento personalizado (cadastro e edição) ou da biblioteca (só consulta). Vazio = não informado, diferente de zero. -->
+    <ScrollViewer>
+        <StackPanel Classes="page narrow">
+            <c:PageHeader Title="{Binding PageTitle}" Subtitle="Valores do rótulo ou da tabela de composição, na quantidade de referência"
+                          BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" ToolTip.Tip="Salvar (Ctrl+S)" IsVisible="{Binding CanEdit}" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <!-- Arquivado -->
+            <Border Classes="soft" Padding="16,12" IsVisible="{Binding IsArchived}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <TextBlock Classes="icon" Text="{x:Static h:Icons.Archive}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="small wrap" VerticalAlignment="Center"
+                               Text="Alimento arquivado: fora das listas, com os registros mantidos no diário." />
+                    <Button Grid.Column="2" Classes="outline" Content="Restaurar" Command="{Binding RestoreCommand}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Biblioteca: só consulta -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsReadOnly}">
+                <Border Classes="card" Padding="24">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="h3 wrap" Text="{Binding NameText}" />
+                        <TextBlock Classes="body secondary wrap" Text="{Binding ReadOnlySummary}" />
+                        <TextBlock Classes="body wrap" Text="{Binding ReadOnlyDetails}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Classes="small wrap"
+                           Text="Alimentos da biblioteca não podem ser alterados. Se precisar de outros valores, cadastre um alimento personalizado." />
+                <!-- Arquivar tira o alimento das listas deste perfil -->
+                <Button Classes="danger" Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}"
+                        HorizontalAlignment="Left" />
+            </StackPanel>
+
+            <!-- Personalizado -->
+            <Border Classes="card" Padding="24" IsVisible="{Binding CanEdit}">
+                <StackPanel Spacing="18">
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="16">
+                        <StackPanel Grid.ColumnSpan="2" Spacing="6">
+                            <TextBlock Classes="overline" Text="NOME" />
+                            <TextBox Text="{Binding NameText}" PlaceholderText="Ex.: Arroz branco cozido" MaxLength="{x:Static e:Food.NameMaxLength}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="CATEGORIA" />
+                            <ComboBox ItemsSource="{Binding CategoryNames}" SelectedIndex="{Binding CategoryIndex}" HorizontalAlignment="Stretch"
+                                      PlaceholderText="Escolha a categoria" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="DESCRIÇÃO" />
+                            <TextBox Text="{Binding DescriptionText}" PlaceholderText="Opcional (ex.: marca, preparo)"
+                                     MaxLength="{x:Static e:Food.DescriptionMaxLength}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Spacing="6">
+                            <TextBlock Classes="overline" Text="UNIDADE" />
+                            <ComboBox ItemsSource="{Binding UnitNames}" SelectedIndex="{Binding UnitIndex}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="QUANTIDADE DE REFERÊNCIA" />
+                            <TextBox Text="{Binding ReferenceText}" PlaceholderText="Ex.: 100" MaxLength="9" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="overline" Text="VALORES NUTRICIONAIS" />
+                        <TextBlock Classes="small wrap" Text="{Binding ValuesCaption}" />
+                        <Grid ColumnDefinitions="*,*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6" Margin="0,4,0,0">
+                            <TextBlock Classes="small" Text="Calorias (kcal)" />
+                            <TextBlock Grid.Column="1" Classes="small" Text="Proteínas (g)" />
+                            <TextBlock Grid.Column="2" Classes="small" Text="Carboidratos (g)" />
+                            <TextBlock Grid.Column="3" Classes="small" Text="Gorduras (g)" />
+                            <TextBlock Grid.Column="4" Classes="small" Text="Fibras (g)" />
+                            <TextBox Grid.Row="1" Text="{Binding EnergyText}" PlaceholderText="Obrigatório" MaxLength="9" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ProteinText}" PlaceholderText="Não informado" MaxLength="9" />
+                            <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding CarbsText}" PlaceholderText="Não informado" MaxLength="9" />
+                            <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding FatText}" PlaceholderText="Não informado" MaxLength="9" />
+                            <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding FiberText}" PlaceholderText="Não informado" MaxLength="9" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding HasEntries}">
+                        <CheckBox IsChecked="{Binding UpdateEntries}" Padding="6,0,0,0" MinHeight="0">
+                            <TextBlock Classes="body wrap" Text="{Binding UpdateEntriesText}" />
+                        </CheckBox>
+                        <TextBlock Classes="small wrap"
+                                   Text="Sem marcar, os registros já feitos continuam com os valores da época em que foram registrados (o histórico não muda sozinho)." />
+                    </StackPanel>
+
+                    <Border Classes="soft" Padding="16,12" IsVisible="{Binding !IsEditing}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <TextBlock Classes="icon" Text="{x:Static h:Icons.Info}" VerticalAlignment="Top" />
+                            <TextBlock Grid.Column="1" Classes="small wrap" Text="{Binding LibraryNote}" />
+                        </Grid>
+                    </Border>
+
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
+                        <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" MinWidth="140" />
+                        <Button Classes="danger" Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

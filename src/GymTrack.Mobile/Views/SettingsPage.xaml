@@ -140,7 +140,9 @@
                     <Button Text="Restaurar backup" Style="{StaticResource SecondaryButton}" Command="{Binding RestoreBackupCommand}" />
                     <Button Text="Exportar histórico (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCsvCommand}" />
                     <Button Text="Exportar peso (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ExportWeightCsvCommand}" />
-                    <Label Text="O backup (.zip) inclui todos os perfis, com programas, versões das fichas, treinos, recordes, peso, configurações, fotos e imagens personalizadas. Os arquivos CSV trazem os treinos e o peso do perfil em uso. Salve uma cópia no aparelho e outra fora dele (nuvem, e-mail ou computador)."
+                    <Button Text="Exportar alimentação (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ExportFoodCsvCommand}" />
+                    <Button Text="Exportar água (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ExportWaterCsvCommand}" />
+                    <Label Text="O backup (.zip) inclui todos os perfis, com programas, versões das fichas, treinos, recordes, peso, medidas, atividade, alimentação, água, configurações, fotos e imagens personalizadas. Os arquivos CSV trazem os treinos, o peso, a alimentação e a água do perfil em uso. Salve uma cópia no aparelho e outra fora dele (nuvem, e-mail ou computador)."
                            Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
             </Border>

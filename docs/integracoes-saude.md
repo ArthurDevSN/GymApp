@@ -59,6 +59,10 @@ GymTrack não pede.
   horário dela, proporcionais à sobreposição.
 - **Treino do GymTrack**: uma atividade importada no mesmo horário de um treino concluído é só sinalizada ("o mesmo esforço visto
   por dois apps"); o volume e as séries do treino não mudam.
+- **Balanço energético** (fase 4): a energia ativa do dia importada é usada sozinha no gasto estimado, porque já inclui as
+  caminhadas e os treinos que o aparelho mediu. Sem ela, o GymTrack estima minuto a minuto: o treino do GymTrack e a mesma
+  atividade vinda do relógio contam uma vez, e os passos dados durante uma atividade já contada saem da conta. O GymTrack não
+  lê "calorias totais" (`TotalCaloriesBurnedRecord`): o metabolismo basal é estimado pelo próprio app e nunca entra duas vezes.
 
 ## O que acontece quando algo muda
 

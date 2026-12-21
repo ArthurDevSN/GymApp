@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Registro de um alimento no diário: quantidade, refeição e dia, com os nutrientes da quantidade calculados na hora. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.FoodEntryPage"
+            x:DataType="vm:FoodEntryViewModel"
+            Title="{Binding PageTitle}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="{Binding FoodName}" Style="{StaticResource H3}" />
+                    <Label Text="{Binding FoodDetails}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="{Binding QuantityLabel}" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Field}">
+                <Entry Text="{Binding QuantityText}" Placeholder="Ex.: 150" Keyboard="Numeric" MaxLength="9" />
+            </Border>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="8" Margin="0,6,0,0">
+                <Label Text="Refeição" Style="{StaticResource Overline}" />
+                <Label Grid.Column="1" Text="Dia" Style="{StaticResource Overline}" />
+                <Border Grid.Row="1" Style="{StaticResource Field}">
+                    <Picker ItemsSource="{Binding MealNames}" SelectedIndex="{Binding MealIndex}" Title="Refeição" />
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
+                    <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource Card}" Padding="14,8" Margin="0,8,0,0" IsVisible="{Binding HasPreview}">
+                <VerticalStackLayout>
+                    <Label Text="{Binding PreviewTitle}" Style="{StaticResource Overline}" Margin="0,4,0,0" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Preview}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="{Binding Note}" Style="{StaticResource Caption}" IsVisible="{Binding Note, Converter={StaticResource HasText}}" />
+
+            <Button Text="Salvar" Command="{Binding SaveCommand}" Margin="0,14,0,0" />
+            <Button Text="Abrir alimento" Style="{StaticResource SecondaryButton}" Command="{Binding OpenFoodCommand}" IsVisible="{Binding IsEditing}" />
+            <Button Text="Excluir registro" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditing}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

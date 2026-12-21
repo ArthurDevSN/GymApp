@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.MealsPage"
+             x:DataType="vm:MealsViewModel">
+    <!-- Refeições favoritas e anteriores: registrar de uma vez numa refeição de destino, ou cuidar das favoritas. -->
+    <ScrollViewer>
+        <StackPanel Classes="page narrow">
+            <c:PageHeader Title="{Binding PageTitle}" Subtitle="Vários alimentos registrados de uma vez, de uma refeição favorita ou anterior"
+                          BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <ItemsControl ItemsSource="{Binding Segments}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}"
+                                  IsVisible="{Binding HasTarget}" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Border Classes="soft" Padding="16,12" IsVisible="{Binding HasTarget}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Meal}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="body semibold wrap" Text="{Binding TargetTitle}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Favoritas -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsFavorites}">
+                <Border Classes="card" Padding="24" IsVisible="{Binding !HasFavorites}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="icon" Text="{x:Static h:Icons.Star}" FontSize="40" HorizontalAlignment="Left" />
+                        <TextBlock Classes="h3" Text="Nenhuma refeição favorita" />
+                        <TextBlock Classes="body secondary wrap"
+                                   Text="No diário, abra as opções de uma refeição com alimentos registrados e escolha &quot;Salvar como refeição favorita&quot; para registrá-la de novo de uma vez." />
+                    </StackPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Favorites}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="10" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FavoriteMealRow">
+                            <Button Classes="item" Padding="16,10"
+                                    Command="{Binding $parent[ItemsControl].((vm:MealsViewModel)DataContext).UseFavoriteCommand}"
+                                    CommandParameter="{Binding}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Star}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Classes="body semibold trim" Text="{Binding Name}" />
+                                        <TextBlock Classes="small trim" FontSize="11" Text="{Binding MealName}" />
+                                        <TextBlock Classes="small wrap" Text="{Binding Details}" />
+                                        <TextBlock Classes="small wrap" FontSize="11" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Classes="icon" Content="{x:Static h:Icons.Dots}" ToolTip.Tip="Opções da refeição favorita"
+                                            Command="{Binding $parent[ItemsControl].((vm:MealsViewModel)DataContext).FavoriteOptionsCommand}"
+                                            CommandParameter="{Binding}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="small wrap" Text="Ao registrar, cada alimento entra com os valores atuais dele." IsVisible="{Binding HasFavorites}" />
+            </StackPanel>
+
+            <!-- Anteriores (só com refeição de destino) -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsPast}">
+                <TextBlock Classes="body secondary" Text="Nenhuma refeição registrada nos últimos 30 dias." IsVisible="{Binding !HasPastMeals}" />
+                <ItemsControl ItemsSource="{Binding PastMeals}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="10" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PastMealRow">
+                            <Button Classes="item" Padding="16,10" ToolTip.Tip="Clique para copiar estes alimentos para a refeição de destino"
+                                    Command="{Binding $parent[ItemsControl].((vm:MealsViewModel)DataContext).UsePastMealCommand}"
+                                    CommandParameter="{Binding}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Classes="body semibold trim" Text="{Binding Title}" />
+                                        <TextBlock Classes="small wrap" Text="{Binding Details}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Classes="icon" Text="{x:Static h:Icons.Copy}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="small wrap" IsVisible="{Binding HasPastMeals}"
+                           Text="Ao reutilizar, os alimentos entram com os valores atuais; se um alimento mudou de unidade, a cópia mantém os valores do registro original." />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -25,7 +25,7 @@ public enum DataScope
 
 /// <summary>
 /// Banco do app. Toda tabela pessoal (<see cref="IProfileOwned"/>) tem filtro global pelo perfil do contexto;
-/// exercícios e mídias da biblioteca são compartilhados e os personalizados/importados têm dono.
+/// exercícios, mídias e alimentos da biblioteca são compartilhados e os personalizados/importados têm dono.
 /// </summary>
 public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> options) : DbContext(options)
 {
@@ -84,6 +84,12 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
     public DbSet<ActivitySession> ActivitySessions => Set<ActivitySession>();
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<HealthConnection> HealthConnections => Set<HealthConnection>();
+    public DbSet<Food> Foods => Set<Food>();
+    public DbSet<ProfileFoodState> ProfileFoodStates => Set<ProfileFoodState>();
+    public DbSet<FoodEntry> FoodEntries => Set<FoodEntry>();
+    public DbSet<FavoriteMeal> FavoriteMeals => Set<FavoriteMeal>();
+    public DbSet<FavoriteMealItem> FavoriteMealItems => Set<FavoriteMealItem>();
+    public DbSet<WaterEntry> WaterEntries => Set<WaterEntry>();
     public DbSet<DeviceSettings> Settings => Set<DeviceSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -391,6 +397,93 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.HasIndex(x => new { x.Provider, x.DeviceInstallationId }).IsUnique();
         });
 
+        // Faixas iguais às de FoodRules e HydrationRules (o serviço recusa antes, com mensagem).
+        const string nutrients = "(\"{0}ProteinG\" IS NULL OR \"{0}ProteinG\" BETWEEN 0 AND 5000) AND (\"{0}CarbsG\" IS NULL OR \"{0}CarbsG\" BETWEEN 0 AND 5000) "
+                                 + "AND (\"{0}FatG\" IS NULL OR \"{0}FatG\" BETWEEN 0 AND 5000) AND (\"{0}FiberG\" IS NULL OR \"{0}FiberG\" BETWEEN 0 AND 5000)";
+
+        m.Entity<Food>(e =>
+        {
+            e.ToTable("Foods", t =>
+            {
+                t.HasCheckConstraint("CK_Foods_Unit", "\"Unit\" BETWEEN 1 AND 3");
+                t.HasCheckConstraint("CK_Foods_Category", "\"Category\" BETWEEN 1 AND 16 OR \"Category\" = 99");
+                t.HasCheckConstraint("CK_Foods_Reference", "\"ReferenceAmount\" > 0 AND \"ReferenceAmount\" <= 5000");
+                t.HasCheckConstraint("CK_Foods_Energy", "\"EnergyKcal\" BETWEEN 0 AND 20000");
+                t.HasCheckConstraint("CK_Foods_Nutrients", string.Format(nutrients, ""));
+                // Biblioteca (chave estável, sem dono) ou personalizado (com dono, sem chave): nunca os dois.
+                t.HasCheckConstraint("CK_Foods_Origin", "(\"OwnerProfileId\" IS NULL) <> (\"SeedKey\" IS NULL)");
+            });
+            e.Property(x => x.Name).HasMaxLength(Food.NameMaxLength).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(Food.DescriptionMaxLength);
+            e.Property(x => x.SeedKey).HasMaxLength(Food.SeedKeyMaxLength);
+            e.HasMany(x => x.ProfileStates).WithOne().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Cascade);
+            // A camada pessoal acompanha o alimento em toda consulta (o filtro traz só a do perfil).
+            e.Navigation(x => x.ProfileStates).AutoInclude();
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.OwnerProfileId).OnDelete(DeleteBehavior.Restrict);
+            e.Ignore(x => x.PersonalState);
+            e.Ignore(x => x.IsFavorite);
+            e.Ignore(x => x.IsArchived);
+            e.Ignore(x => x.IsCustom);
+            e.Ignore(x => x.Nutrients);
+            e.HasIndex(x => x.SeedKey).IsUnique().HasFilter("\"SeedKey\" IS NOT NULL");
+            e.HasIndex(x => x.Name);
+            // Biblioteca para todos; personalizados só para o dono.
+            e.HasQueryFilter(x => x.OwnerProfileId == null || x.OwnerProfileId == _profileFilter);
+        });
+
+        m.Entity<ProfileFoodState>(e =>
+        {
+            e.ToTable("ProfileFoodStates");
+            e.Ignore(x => x.IsEmpty);
+            OwnedByProfile(e, indexed: false);
+            e.HasIndex(x => new { x.ProfileId, x.FoodId }).IsUnique();
+        });
+
+        m.Entity<FoodEntry>(e =>
+        {
+            e.ToTable("FoodEntries", t =>
+            {
+                t.HasCheckConstraint("CK_FoodEntries_Meal", "\"Meal\" BETWEEN 1 AND 8");
+                t.HasCheckConstraint("CK_FoodEntries_Unit", "\"Unit\" BETWEEN 1 AND 3");
+                t.HasCheckConstraint("CK_FoodEntries_Quantity", "\"Quantity\" > 0 AND \"Quantity\" <= 5000");
+                t.HasCheckConstraint("CK_FoodEntries_Reference", "\"ReferenceAmount\" > 0 AND \"ReferenceAmount\" <= 5000");
+                t.HasCheckConstraint("CK_FoodEntries_Energy", "\"ReferenceEnergyKcal\" BETWEEN 0 AND 20000");
+                t.HasCheckConstraint("CK_FoodEntries_Nutrients", string.Format(nutrients, "Reference"));
+            });
+            e.Property(x => x.FoodName).HasMaxLength(Food.NameMaxLength).IsRequired();
+            e.Ignore(x => x.ReferenceNutrients);
+            e.Ignore(x => x.Nutrients);
+            // O registro guarda a cópia do alimento; o alimento usado é arquivado, nunca apagado.
+            e.HasOne<Food>().WithMany().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Restrict);
+            OwnedByProfile(e, indexed: false); // o índice abaixo começa por ProfileId
+            e.HasIndex(x => new { x.ProfileId, x.Date, x.Meal, x.SortOrder });
+        });
+
+        m.Entity<FavoriteMeal>(e =>
+        {
+            e.ToTable("FavoriteMeals", t => t.HasCheckConstraint("CK_FavoriteMeals_Meal", "\"Meal\" BETWEEN 1 AND 8"));
+            e.Property(x => x.Name).HasMaxLength(FavoriteMeal.NameMaxLength).IsRequired();
+            e.Ignore(x => x.OrderedItems);
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.FavoriteMealId).OnDelete(DeleteBehavior.Cascade);
+            OwnedByProfile(e);
+        });
+
+        m.Entity<FavoriteMealItem>(e =>
+        {
+            e.ToTable("FavoriteMealItems", t => t.HasCheckConstraint("CK_FavoriteMealItems_Quantity", "\"Quantity\" > 0 AND \"Quantity\" <= 5000"));
+            e.HasOne(x => x.Food).WithMany().HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Restrict);
+            OwnedByProfile(e);
+            e.HasIndex(x => new { x.FavoriteMealId, x.SortOrder });
+        });
+
+        m.Entity<WaterEntry>(e =>
+        {
+            e.ToTable("WaterEntries", t => t.HasCheckConstraint("CK_WaterEntries_Amount", "\"AmountMl\" BETWEEN 10 AND 5000"));
+            OwnedByProfile(e, indexed: false); // o índice abaixo começa por ProfileId
+            e.HasIndex(x => new { x.ProfileId, x.Date });
+            e.HasIndex(x => x.IsSample);
+        });
+
         m.Entity<Profile>(e =>
         {
             e.ToTable("Profiles", t => t.HasCheckConstraint("CK_Profiles_Height", "\"HeightCm\" IS NULL OR \"HeightCm\" BETWEEN 50 AND 260"));
@@ -496,6 +589,13 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
                         && (media.Source == MediaSource.UserImported || exercises.GetValueOrDefault(media.ExerciseId)?.IsCustom == true))
                         media.OwnerProfileId = ProfileId ?? throw NoActiveProfile();
                     RequireOwner(entry, nameof(Domain.Entities.ExerciseMedia.OwnerProfileId), media.OwnerProfileId);
+                    break;
+
+                case Food food:
+                    // Alimento novo sem chave da biblioteca é personalizado: recebe o perfil como dono.
+                    if (entry.State == EntityState.Added && food.OwnerProfileId is null && food.SeedKey is null)
+                        food.OwnerProfileId = ProfileId ?? throw NoActiveProfile();
+                    RequireOwner(entry, nameof(Food.OwnerProfileId), food.OwnerProfileId);
                     break;
 
                 case ExerciseSecondaryMuscle muscle:

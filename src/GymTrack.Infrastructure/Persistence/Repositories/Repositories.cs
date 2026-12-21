@@ -556,6 +556,172 @@ internal sealed class HealthConnectionRepository(GymTrackDbContext db) : IHealth
     public void Remove(HealthConnection connection) => db.HealthConnections.Remove(connection);
 }
 
+internal sealed class FoodRepository(GymTrackDbContext db) : IFoodRepository
+{
+    private static readonly StringComparer NameComparer = StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), ignoreCase: true);
+
+    public Task<Food?> GetAsync(Guid id, CancellationToken ct = default) =>
+        db.Foods.FirstOrDefaultAsync(f => f.Id == id, ct);
+
+    public async Task<IReadOnlyList<Food>> SearchAsync(FoodFilter filter, CancellationToken ct = default)
+    {
+        IQueryable<Food> query = db.Foods.AsNoTracking();
+        // Arquivado e favorito vêm da camada pessoal (o filtro do banco limita a subconsulta ao perfil).
+        if (!filter.IncludeArchived) query = query.Where(f => !f.ProfileStates.Any(s => s.IsArchived));
+        if (filter.Category is { } category) query = query.Where(f => f.Category == category);
+        if (filter.FavoritesOnly) query = query.Where(f => f.ProfileStates.Any(s => s.IsFavorite));
+        if (filter.CustomOnly is { } custom) query = query.Where(f => (f.OwnerProfileId != null) == custom);
+
+        var list = await query.ToListAsync(ct);
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            // Busca sem acentos e sem diferenciar maiúsculas (ex.: "feijao" encontra "Feijão carioca").
+            var terms = TextSearch.Normalize(filter.Search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            list = list.Where(f =>
+            {
+                var haystack = TextSearch.Normalize($"{f.Name} {f.Description}");
+                return terms.All(haystack.Contains);
+            }).ToList();
+        }
+        return list.OrderByDescending(f => f.IsFavorite).ThenBy(f => f.Name, NameComparer).ToList();
+    }
+
+    public async Task<IReadOnlyList<Food>> GetManyAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+    {
+        var set = ids.Distinct().ToList();
+        if (set.Count == 0) return [];
+        return await db.Foods.AsNoTracking().Where(f => set.Contains(f.Id)).ToListAsync(ct);
+    }
+
+    public async Task<bool> CustomNameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default)
+    {
+        var normalized = TextSearch.Normalize(name);
+        var names = await db.Foods
+            .Where(f => f.OwnerProfileId != null && !f.ProfileStates.Any(s => s.IsArchived) && f.Id != (exceptId ?? Guid.Empty))
+            .Select(f => f.Name)
+            .ToListAsync(ct);
+        return names.Any(n => TextSearch.Normalize(n) == normalized);
+    }
+
+    // Decisão sobre uma linha que pode ser compartilhada: considera o diário e as refeições favoritas de todos os
+    // perfis (só devolve sim/não).
+    public async Task<bool> IsReferencedAsync(Guid id, CancellationToken ct = default) =>
+        await db.FoodEntries.IgnoreQueryFilters().AnyAsync(e => e.FoodId == id, ct)
+        || await db.FavoriteMealItems.IgnoreQueryFilters().AnyAsync(i => i.FoodId == id, ct);
+
+    public async Task<IReadOnlyList<Guid>> GetRecentIdsAsync(int take, CancellationToken ct = default) =>
+        await db.FoodEntries
+            .GroupBy(e => e.FoodId)
+            .Select(g => new { FoodId = g.Key, Last = g.Max(e => e.CreatedAt) })
+            .OrderByDescending(x => x.Last)
+            .Take(take)
+            .Select(x => x.FoodId)
+            .ToListAsync(ct);
+
+    public Task<int> CountCustomAsync(CancellationToken ct = default) => db.Foods.CountAsync(f => f.OwnerProfileId != null, ct);
+
+    public void Add(Food food) => db.Foods.Add(food);
+
+    public void Remove(Food food) => db.Foods.Remove(food);
+
+    public void AddState(ProfileFoodState state) => db.ProfileFoodStates.Add(state);
+
+    public void RemoveState(ProfileFoodState state) => db.ProfileFoodStates.Remove(state);
+}
+
+internal sealed class FoodEntryRepository(GymTrackDbContext db) : IFoodEntryRepository
+{
+    public Task<FoodEntry?> GetAsync(Guid id, CancellationToken ct = default) =>
+        db.FoodEntries.FirstOrDefaultAsync(e => e.Id == id, ct);
+
+    public async Task<IReadOnlyList<FoodEntry>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        await db.FoodEntries.AsNoTracking()
+            .Where(e => e.Date >= from && e.Date <= to)
+            .OrderBy(e => e.Date).ThenBy(e => e.Meal).ThenBy(e => e.SortOrder).ThenBy(e => e.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<FoodEntry>> ListMealAsync(DateOnly date, MealType meal, CancellationToken ct = default) =>
+        await db.FoodEntries
+            .Where(e => e.Date == date && e.Meal == meal)
+            .OrderBy(e => e.SortOrder).ThenBy(e => e.Id)
+            .ToListAsync(ct);
+
+    public async Task<int> GetLastSortOrderAsync(DateOnly date, MealType meal, CancellationToken ct = default) =>
+        await db.FoodEntries.Where(e => e.Date == date && e.Meal == meal).MaxAsync(e => (int?)e.SortOrder, ct) ?? -1;
+
+    public Task<int> CountMealAsync(DateOnly date, MealType meal, CancellationToken ct = default) =>
+        db.FoodEntries.CountAsync(e => e.Date == date && e.Meal == meal, ct);
+
+    public Task<int> CountByFoodAsync(Guid foodId, CancellationToken ct = default) =>
+        db.FoodEntries.CountAsync(e => e.FoodId == foodId, ct);
+
+    public async Task<IReadOnlyList<FoodEntry>> ListByFoodTrackedAsync(Guid foodId, CancellationToken ct = default) =>
+        await db.FoodEntries.Where(e => e.FoodId == foodId).ToListAsync(ct);
+
+    public async Task<DateOnly?> GetFirstDateAsync(CancellationToken ct = default) =>
+        await db.FoodEntries.OrderBy(e => e.Date).Select(e => (DateOnly?)e.Date).FirstOrDefaultAsync(ct);
+
+    public Task<int> CountDaysAsync(CancellationToken ct = default) =>
+        db.FoodEntries.Select(e => e.Date).Distinct().CountAsync(ct);
+
+    public void Add(FoodEntry entry) => db.FoodEntries.Add(entry);
+
+    public void Remove(FoodEntry entry) => db.FoodEntries.Remove(entry);
+}
+
+internal sealed class FavoriteMealRepository(GymTrackDbContext db) : IFavoriteMealRepository
+{
+    private static readonly StringComparer NameComparer = StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), ignoreCase: true);
+
+    private IQueryable<FavoriteMeal> WithItems =>
+        db.FavoriteMeals.Include(m => m.Items).ThenInclude(i => i.Food).AsSplitQuery();
+
+    public async Task<IReadOnlyList<FavoriteMeal>> ListAsync(CancellationToken ct = default)
+    {
+        var list = await WithItems.AsNoTracking().ToListAsync(ct);
+        return list.OrderBy(m => m.Name, NameComparer).ToList();
+    }
+
+    public Task<FavoriteMeal?> GetAsync(Guid id, CancellationToken ct = default) =>
+        WithItems.FirstOrDefaultAsync(m => m.Id == id, ct);
+
+    public async Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default)
+    {
+        var normalized = TextSearch.Normalize(name);
+        var names = await db.FavoriteMeals.Where(m => m.Id != (exceptId ?? Guid.Empty)).Select(m => m.Name).ToListAsync(ct);
+        return names.Any(n => TextSearch.Normalize(n) == normalized);
+    }
+
+    public Task<bool> UsesFoodAsync(Guid foodId, CancellationToken ct = default) =>
+        db.FavoriteMealItems.AnyAsync(i => i.FoodId == foodId, ct);
+
+    public void Add(FavoriteMeal meal) => db.FavoriteMeals.Add(meal);
+
+    public void Remove(FavoriteMeal meal) => db.FavoriteMeals.Remove(meal);
+}
+
+internal sealed class WaterEntryRepository(GymTrackDbContext db) : IWaterEntryRepository
+{
+    public Task<WaterEntry?> GetAsync(Guid id, CancellationToken ct = default) =>
+        db.WaterEntries.FirstOrDefaultAsync(e => e.Id == id, ct);
+
+    public async Task<IReadOnlyList<WaterEntry>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        await db.WaterEntries.AsNoTracking()
+            .Where(e => e.Date >= from && e.Date <= to)
+            .OrderBy(e => e.Date).ThenBy(e => e.LoggedAt).ThenBy(e => e.Id)
+            .ToListAsync(ct);
+
+    public Task<int> CountDaysAsync(CancellationToken ct = default) =>
+        db.WaterEntries.Select(e => e.Date).Distinct().CountAsync(ct);
+
+    public async Task<IReadOnlyList<WaterEntry>> GetSamplesAsync(CancellationToken ct = default) =>
+        await db.WaterEntries.Where(e => e.IsSample).ToListAsync(ct);
+
+    public void Add(WaterEntry entry) => db.WaterEntries.Add(entry);
+
+    public void Remove(WaterEntry entry) => db.WaterEntries.Remove(entry);
+}
+
 internal sealed class ProgressPhotoRepository(GymTrackDbContext db) : IProgressPhotoRepository
 {
     public Task<ProgressPhoto?> GetAsync(Guid id, CancellationToken ct = default) =>
@@ -628,7 +794,10 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
         await db.BodyCircumferences.IgnoreQueryFilters().Where(m => m.ProfileId == profileId).Select(m => m.MeasuredOn).Distinct().CountAsync(ct),
         await db.ProgressPhotos.IgnoreQueryFilters().CountAsync(p => p.ProfileId == profileId, ct),
         await db.DailyHealthValues.IgnoreQueryFilters().Where(v => v.ProfileId == profileId).Select(v => v.Date).Distinct().CountAsync(ct),
-        await db.ActivitySessions.IgnoreQueryFilters().CountAsync(a => a.ProfileId == profileId, ct));
+        await db.ActivitySessions.IgnoreQueryFilters().CountAsync(a => a.ProfileId == profileId, ct),
+        await db.FoodEntries.IgnoreQueryFilters().Where(e => e.ProfileId == profileId).Select(e => e.Date).Distinct().CountAsync(ct),
+        await db.Foods.IgnoreQueryFilters().CountAsync(f => f.OwnerProfileId == profileId, ct),
+        await db.WaterEntries.IgnoreQueryFilters().Where(e => e.ProfileId == profileId).Select(e => e.Date).Distinct().CountAsync(ct));
 
     public void Add(Profile profile) => db.Profiles.Add(profile);
 
@@ -654,6 +823,11 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
         await db.ActivitySessions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.ImportBatches.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.HealthConnections.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.FoodEntries.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.FavoriteMealItems.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.FavoriteMeals.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.WaterEntries.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.ProfileFoodStates.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.SessionSets.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.SessionExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.Sessions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
@@ -675,6 +849,11 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
             .Where(x => db.Exercises.IgnoreQueryFilters().Any(e => e.Id == x.ExerciseId && e.OwnerProfileId == profileId))
             .ExecuteDeleteAsync(ct);
         await db.Exercises.IgnoreQueryFilters().Where(e => e.OwnerProfileId == profileId).ExecuteDeleteAsync(ct);
+        // Alimentos personalizados: a camada pessoal de outro perfil (que nem os enxerga) sai junto, por segurança.
+        await db.ProfileFoodStates.IgnoreQueryFilters()
+            .Where(x => db.Foods.IgnoreQueryFilters().Any(f => f.Id == x.FoodId && f.OwnerProfileId == profileId))
+            .ExecuteDeleteAsync(ct);
+        await db.Foods.IgnoreQueryFilters().Where(f => f.OwnerProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.Settings.Where(s => s.ActiveProfileId == profileId)
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.ActiveProfileId, (Guid?)null), ct);
         await db.Profiles.Where(p => p.Id == profileId).ExecuteDeleteAsync(ct);
