@@ -150,6 +150,80 @@ public sealed class HeatmapView : GraphicsView
     }
 }
 
+/// <summary>
+/// Mapa corporal (frente e costas) colorido pela faixa da recuperação estimada de cada grupo muscular.
+/// Geometria própria em <see cref="BodyMapGeometry"/>, a mesma do computador. Só exibe: a lista ao lado traz os textos.
+/// </summary>
+public sealed class BodyMapView : GraphicsView
+{
+    public static readonly BindableProperty LevelsProperty = BindableProperty.Create(
+        nameof(Levels), typeof(IReadOnlyDictionary<int, RecoveryLevel>), typeof(BodyMapView), null,
+        propertyChanged: (b, _, _) => ((BodyMapView)b).Invalidate());
+
+    private static readonly Lazy<IReadOnlyList<(BodyMapGeometry.Region Region, PathF Path)>> Paths = new(() =>
+        BodyMapGeometry.Regions.Select(r => (r, PathBuilder.Build(r.Path))).ToList());
+
+    public BodyMapView()
+    {
+        Drawable = new BodyMapDrawable(this);
+        HeightRequest = 300;
+        BackgroundColor = Colors.Transparent;
+    }
+
+    /// <summary>Faixa de cada grupo; grupos ausentes aparecem com a cor neutra.</summary>
+    public IReadOnlyDictionary<int, RecoveryLevel>? Levels
+    {
+        get => (IReadOnlyDictionary<int, RecoveryLevel>?)GetValue(LevelsProperty);
+        set => SetValue(LevelsProperty, value);
+    }
+
+    private sealed class BodyMapDrawable(BodyMapView view) : IDrawable
+    {
+        public void Draw(ICanvas canvas, RectF rect)
+        {
+            const float labelHeight = 18f;
+            const float gapRatio = 0.22f;
+            var levels = view.Levels;
+            var figureHeight = rect.Height - labelHeight;
+            var scale = Math.Min(figureHeight / BodyMapGeometry.FigureHeight,
+                rect.Width / (BodyMapGeometry.FigureWidth * (2 + gapRatio)));
+            var figureWidth = BodyMapGeometry.FigureWidth * scale;
+            var gap = figureWidth * gapRatio;
+            var left = rect.X + (rect.Width - (2 * figureWidth + gap)) / 2;
+
+            for (var i = 0; i < 2; i++)
+            {
+                var back = i == 1;
+                var x = left + i * (figureWidth + gap);
+                canvas.SaveState();
+                canvas.Translate(x, rect.Y);
+                canvas.Scale(scale, scale);
+                foreach (var (region, path) in Paths.Value)
+                {
+                    if (region.IsBack != back) continue;
+                    canvas.FillColor = region.MuscleGroupId == 0 || levels is null || !levels.TryGetValue(region.MuscleGroupId, out var level)
+                        ? Palette.Border
+                        : Palette.Recovery(level);
+                    canvas.FillPath(path);
+                }
+                if (!back)
+                {
+                    canvas.StrokeColor = Palette.Surface;
+                    canvas.StrokeSize = 1f;
+                    foreach (var (x1, y1, x2, y2) in BodyMapGeometry.AbsLines)
+                        canvas.DrawLine(x1, y1, x2, y2);
+                }
+                canvas.RestoreState();
+
+                canvas.FontSize = 11;
+                canvas.FontColor = Palette.TextTertiary;
+                canvas.DrawString(back ? "Costas" : "Frente", x, rect.Y + figureHeight, figureWidth, labelHeight,
+                    HorizontalAlignment.Center, VerticalAlignment.Bottom);
+            }
+        }
+    }
+}
+
 /// <summary>Contêiner com zoom por pinça, arraste e toque duplo para restaurar (visualização ampliada das imagens).</summary>
 public sealed class PinchToZoomContainer : ContentView
 {

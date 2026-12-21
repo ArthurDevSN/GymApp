@@ -89,7 +89,7 @@ backup, telas nos dois apps, documentação e os três projetos de teste passand
 | 2 — Evolução corporal | Observações e tendência do peso, comparação de períodos, medidas corporais, fotos de evolução, composição corporal | **Entregue** (migração `AddBodyEvolution`, backup formato 5) |
 | 3 — Saúde | Atividade diária e atividades físicas (manual, CSV, Health Connect), Evolução › Atividade, integrações nos dois apps | **Entregue com pendências externas** (migração `AddDailyActivity`, backup formato 6): Health Connect compilado, ainda não executado num aparelho; HealthKit não implementado (exige Mac) |
 | 4 — Nutrição, hidratação e energia | Alimentos, refeições, metas × consumo, água, gasto basal e balanço energético | **Entregue** (migração `AddNutrition`, backup formato 7), sem biblioteca de alimentos pré-carregada até a decisão D9; telas do celular ainda não abertas num aparelho |
-| 5 — Inteligência de treinamento | Recuperação estimada por grupo muscular, platôs, deload opcional, progressão com RPE/RIR | Pendente |
+| 5 — Inteligência de treinamento | Recuperação estimada por grupo muscular, platôs, deload opcional, progressão com RPE/RIR | **Entregue** (sem migração: tudo derivado do histórico); telas do celular ainda não abertas num aparelho |
 | 6 — Recursos avançados | Supersets/bi-sets, substituição temporária, aquecimento, anilhas, periodização | Pendente |
 | 7 — Experiência final | Cartões configuráveis no Início, relatórios PDF/CSV, avaliação de lembretes locais | Pendente |
 
@@ -176,6 +176,31 @@ backup, telas nos dois apps, documentação e os três projetos de teste passand
 - Não incluído: leitura de código de barras, micronutrientes, importação de alimentos ou de nutrição de outros apps e
   plataformas de saúde.
 
+### Fase 5 — inteligência de treinamento (entregue)
+
+Regras, limites e exemplos em [docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md).
+
+- **Recuperação muscular estimada** (Evolução › Treino › Recuperação muscular): fadiga residual por grupo a partir das séries de
+  trabalho (grupo principal 1, secundários 0,5), do esforço (RPE/RIR), do tamanho da série e do tempo desde o treino, comparada
+  com a sessão habitual da própria pessoa; faixas baixa, intermediária e elevada; **mapa corporal** próprio (frente e costas);
+  grupos treinados recentemente e com maior recuperação (sem repetir grupos); previsão para a faixa elevada; distribuição semanal
+  do estímulo comparada com as 4 semanas anteriores; fichas do programa ativo ordenadas pela recuperação dos grupos que
+  trabalham, com a próxima do rodízio marcada e "Iniciar". A tela diz que é estimativa, não medida, e que nada impede treinar.
+- **Estagnação por exercício**: nunca com uma sessão só (mínimo de 4 sessões em 3 semanas, uma nas últimas 3), métrica
+  principal (1RM estimado, carga, repetições ou duração) e indicadores que fundamentam a classificação (carga, repetições com a
+  mesma carga, volume, repetições em reserva, frequência). Na evolução do exercício e em lista na tela de recuperação.
+- **Semana mais leve (deload)** informativa e opcional: cinco sinais (semanas sem semana mais leve, queda de desempenho,
+  esforço percebido subindo, volume acima do habitual, treinos começando com recuperação baixa), cada um com valor e limite.
+- **Progressão**: a dupla progressão passa a usar as duas últimas sessões, RPE/RIR e a tendência — redução de carga só depois
+  de duas sessões abaixo da faixa, textos sobre a folga (RIR) e uma observação quando há estagnação ou queda. Sem esses dados, o
+  resultado é idêntico ao anterior. Nada é aplicado sozinho.
+- Sem migração, sem mudança no backup (formato 7) e nenhum dado novo gravado. Cores novas para as faixas (`Success`,
+  `LightWarning`, `LightSuccess`; no computador, `RecoveryMidBrush` e `SuccessBrush`), repetidas em `Helpers/Palette`.
+- **Não verificado**: as telas do celular compilam com a validação de bindings (XamlC), mas não foram abertas num aparelho ou
+  emulador; as do computador foram percorridas nos dois temas pelo teste de telas.
+- **Limitações**: os grupos secundários vêm do cadastro atual do exercício (as sessões não guardam os secundários); atividades
+  importadas e passos não entram na recuperação; o cartão de recuperação no Início fica para a fase 7 (cartões configuráveis).
+
 ## Próximas etapas da evolução (plano aprovado)
 
 Cada etapa termina com os três projetos de teste passando e uma versão utilizável. Depois da etapa 1, as etapas 2, 3 e 6 podem
@@ -197,7 +222,8 @@ andar em paralelo.
 1. **Testar em um celular real** (Android 10+). A interface foi conferida em emulador Android 12 com CPU emulada por software
    (lento, mas fiel ao layout); desempenho e cronômetro com tela bloqueada devem ser validados no aparelho. Num Android 14+,
    conferir também o Health Connect: pedido de permissões, tela de privacidade, atualização, histórico e dados do Samsung Health,
-   e abrir as telas de alimentação, água e balanço (fase 4), que ainda não foram vistas num aparelho.
+   e abrir as telas de alimentação, água e balanço (fase 4) e de recuperação muscular (fase 5), que ainda não foram vistas num
+   aparelho.
 2. **Chave de assinatura própria** antes de usar o app no dia a dia (atualizações exigem a mesma chave — ver README).
 3. **Imagens reais dos exercícios** com licença verificável (domínio público, CC0/CC BY com atribuição real ou fotos próprias):
    arquivos em `Resources/Raw/media/bundled/exercises/` + entradas em `Seed/media-manifest.json` (incrementar `version`).
@@ -206,7 +232,8 @@ andar em paralelo.
    em exercícios com peso corporal, peso corporal + carga e assistidos. É mudança de regra: exige decidir como tratar os
    treinos antigos (por exemplo, guardar no snapshot da sessão o peso vigente no dia) e recalcular os recordes.
 6. **Exportar/importar uma ficha isolada** (JSON) para compartilhar treinos.
-7. Supersets/bi-sets (agrupamento de exercícios na ficha e na execução) e "repetir uma sessão anterior" como treino livre.
+7. Supersets/bi-sets (agrupamento de exercícios na ficha e na execução, fase 6 do 2.0) e "repetir uma sessão anterior" como
+   treino livre.
 8. **iOS**: gerar e testar em um Mac/iPhone (fluxo completo de treino, cronômetro com tela bloqueada, backup pelo app Arquivos);
    depois, Live Activities para mostrar a contagem regressiva na tela de bloqueio (extensão em Swift) e layout para iPad.
 9. **Modelo compilado do EF Core** (`dotnet ef dbcontext optimize --precompile-queries`) antes de migrar para o .NET 11,
@@ -226,7 +253,7 @@ andar em paralelo.
 | Backend ASP.NET Core + autenticação | Repositórios e `IUnitOfWorkFactory` isolam o EF Core; DTOs da camada Application reutilizáveis |
 | ~~Outras medidas corporais e fotos de evolução~~ | Entregues na fase 2 do 2.0 (`BodyCircumferences`, `ProgressPhotos`) |
 | Desbloqueio por biometria, backup e mescla de um único perfil | Perfis com PIN e backup com todos os perfis (formato 2 em diante) já separam os dados por `ProfileId` |
-| IA para análise de desempenho | Séries planas (`SetRecord`) e métricas por tipo de exercício já calculadas no domínio |
+| IA para análise de desempenho | Séries planas (`SetRecord`, com RPE/RIR) e as análises locais da fase 5 (recuperação, tendência, deload) já calculadas no domínio |
 | Versão web | Domain/Application são bibliotecas .NET puras, sem dependência de MAUI |
 | ~~Versão Windows / Mac~~ | Entregue na 1.3 como app Avalonia (Windows, macOS e Linux) — ver "Versão para computador" no README |
 | GIFs e vídeos demonstrativos | `ExerciseMedia.MediaType` já prevê `Gif` e `Video` |

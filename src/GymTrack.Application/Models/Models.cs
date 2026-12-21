@@ -226,12 +226,14 @@ public sealed record PerformedSetDto(
     int? Reps,
     int? DurationSeconds,
     decimal? DistanceMeters,
-    bool IsCompleted);
+    bool IsCompleted,
+    decimal? Rpe = null,
+    int? Rir = null);
 
 public sealed record LastPerformance(Guid SessionId, DateOnly Date, string SessionName, IReadOnlyList<PerformedSetDto> Sets)
 {
     public IReadOnlyList<PerformedSet> ToPerformedSets() =>
-        Sets.Select(s => new PerformedSet(s.SetType, s.WeightKg, s.Reps, s.DurationSeconds, s.DistanceMeters, s.IsCompleted)).ToList();
+        Sets.Select(s => new PerformedSet(s.SetType, s.WeightKg, s.Reps, s.DurationSeconds, s.DistanceMeters, s.IsCompleted, s.Rpe, s.Rir)).ToList();
 }
 
 public sealed record SessionDay(Guid SessionId, DateOnly Date, int Sets, decimal Volume, int DurationSeconds, IReadOnlyList<int> MuscleGroupIds);

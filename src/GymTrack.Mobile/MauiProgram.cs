@@ -132,6 +132,7 @@ public static class MauiProgram
         AddPage<NutritionDetailsPage, NutritionDetailsViewModel>(builder.Services);
         AddPage<HydrationPage, HydrationViewModel>(builder.Services);
         AddPage<EnergyBalancePage, EnergyBalanceViewModel>(builder.Services);
+        AddPage<RecoveryPage, RecoveryViewModel>(builder.Services);
         AddPage<ProfileSummaryPage, ProfileSummaryViewModel>(builder.Services);
         AddPage<SettingsPage, SettingsViewModel>(builder.Services);
         AddPage<ImageViewerPage, ImageViewerViewModel>(builder.Services);

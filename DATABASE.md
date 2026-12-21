@@ -172,6 +172,11 @@ As 8 tabelas de planejamento e histórico (`TrainingPrograms`, `WorkoutTemplates
 `WorkoutSessions`, `WorkoutSessionExercises`, `WorkoutSessionSets`, `PersonalRecords`) têm `ProfileId`.
 As cargas são sempre gravadas em **kg**; a conversão para lb acontece apenas na exibição/entrada.
 
+A recuperação muscular estimada, a tendência por exercício, a sugestão de deload e a sugestão de carga (GymTrack 2.0, fase 5)
+são **derivadas** dessas tabelas a cada consulta e nunca gravadas: leem as séries concluídas de sessões finalizadas (com `Rpe` e
+`Rir`), o grupo principal do snapshot (`WorkoutSessionExercises.MuscleGroupId`) e os grupos secundários do cadastro atual
+(`ExerciseSecondaryMuscles`). Não há tabela nem coluna novas (veja docs/inteligencia-de-treino.md).
+
 ### Corpo
 
 **`BodyMeasurements`** — histórico de peso e composição corporal de cada perfil (uma linha por medição).
@@ -366,6 +371,7 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   `FavoriteMealItems` e `WaterEntries`, com os índices e as verificações acima. Nenhuma tabela existente muda e nenhum dado é
   copiado; as metas de calorias, macronutrientes, fibras e água já existiam em `ProfileSettings` (fase 1). O `Down` só apaga as
   seis tabelas.
+- GymTrack 2.0, fase 5 (inteligência de treinamento): **sem migração** — tudo é calculado a partir das tabelas de histórico.
 - Criar uma nova migração (sem perda de dados):
 
   ```bash

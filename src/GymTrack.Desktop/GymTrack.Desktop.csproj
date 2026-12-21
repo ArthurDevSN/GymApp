@@ -43,6 +43,7 @@
     <!-- Fonte de ícones e constantes compartilhadas com o app de celular (um único subconjunto MDI). -->
     <AvaloniaResource Include="..\GymTrack.Mobile\Resources\Fonts\MaterialDesignIcons.ttf" Link="Assets\Fonts\MaterialDesignIcons.ttf" />
     <Compile Include="..\GymTrack.Mobile\Helpers\Icons.cs" Link="Helpers\Icons.cs" />
+    <Compile Include="..\GymTrack.Mobile\Helpers\BodyMapGeometry.cs" Link="Helpers\BodyMapGeometry.cs" />
     <!-- Placeholders próprios (mesmos nomes do celular; o texto sugere trocar por uma imagem do computador),
          copiados para a pasta de mídia na primeira execução. -->
     <EmbeddedResource Include="Resources\media\bundled\*.png" LogicalName="media/bundled/%(Filename)%(Extension)" />

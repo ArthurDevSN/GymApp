@@ -251,6 +251,34 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
 - **Dados de exemplo**: 14 dias de água no perfil de exemplo (`IsSample`) e nenhum alimento — valores nutricionais de exemplo
   pareceriam reais. CSVs do diário (`BuildFoodCsvAsync`, nutrientes consumidos por registro) e da água (`BuildWaterCsvAsync`).
 
+### Inteligência de treinamento (GymTrack 2.0, fase 5)
+Regras, limites e exemplos em [docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md). Resumo da arquitetura:
+
+- **Sem dado novo**: recuperação, tendência, deload e progressão são **derivados** das sessões finalizadas do perfil ativo,
+  calculados a cada abertura da tela e nunca gravados. Sem migração e sem mudança no backup (formato 7). As análises leem
+  `SetRecord` (agora com RPE e RIR) e o mapa de grupos secundários (`IExerciseRepository.GetSecondaryMusclesAsync`).
+- **Regras** (Domain): `EffortCalculator` (repetições em reserva a partir de RIR, RPE ou série até a falha);
+  `Analytics/MuscleRecovery.cs` (`MuscleRecoveryCalculator`: fadiga residual por grupo com queda exponencial, comparada com a
+  sessão habitual da própria pessoa; faixas baixa/intermediária/elevada, previsão, estímulo semanal e prontidão de uma ficha);
+  `Analytics/TrainingTrends.cs` (`PlateauDetectionCalculator`, que exige 4 sessões em 3 semanas e mostra os indicadores, e
+  `DeloadRecommendationCalculator`, com cinco sinais e três níveis); `LoadSuggestionCalculator.Suggest(ProgressionInput)`
+  (dupla progressão com as duas últimas sessões, RPE/RIR e a tendência; a sobrecarga antiga delega para ela e dá o mesmo
+  resultado sem esses dados).
+- **Casos de uso** (Application): `MuscleRecoveryService` (estimativa, grupos recentes e mais recuperados, fichas do programa
+  ativo ordenadas pela prontidão, próxima do rodízio via `DashboardService.SuggestNextTemplateAsync`) e
+  `TrainingIntelligenceService` (tendência de um exercício e análise geral com o deload). `SessionService` passa a ler as duas
+  últimas sessões do exercício (`ISessionRepository.GetRecentPerformancesAsync`) e a tendência para a sugestão de carga.
+  Textos em `RecoveryText`, `TrendText` e `DeloadText` (sempre "estimativa", nunca "medida").
+- **Nada é automático**: as sugestões não bloqueiam o início de um treino nem alteram fichas, programas ou cargas; iniciar
+  uma ficha pela tela de recuperação usa o mesmo `WorkoutLauncher` do Início.
+- **Telas** (celular e computador): `RecoveryPage` (aberta por Evolução › Treino), cartão "Tendência (últimas 8 semanas)" em
+  `ExerciseProgressPage` e uma segunda linha na sugestão de carga do treino quando há estagnação ou queda.
+- **Mapa corporal**: desenho próprio (formas simplificadas, sem arte de terceiros) em `Helpers/BodyMapGeometry.cs` do celular,
+  ligado ao projeto do computador como `Icons.cs`: caminhos SVG numa caixa de 100 × 230 por figura, espelhados. Desenhado por
+  `Controls/BodyMapView` (`GraphicsView` no celular, `Control` com `StreamGeometry` no computador), com as cores das faixas
+  (`Palette.Recovery`: `Danger`, `Warning` e `Success`, com os tons do tema claro `LightDanger`, `LightWarning` e
+  `LightSuccess`; no computador, `DangerBrush`, `RecoveryMidBrush` e `SuccessBrush`). A lista ao lado repete os dados em texto.
+
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
 (maior carga, maior 1RM estimado — Epley até 12 repetições —, maior volume na sessão, mais repetições por carga,
@@ -292,7 +320,7 @@ da última série. A duração desconta o tempo pausado.
 - Navegação via Shell (rotas registradas) e `INavigationService`; diálogos via `IDialogService` (testáveis/substituíveis).
 - Design system em `Resources/Styles` (cores com `AppThemeBinding`, estilos de cards, chips, campos e botões), fonte Inter,
   ícones Material Design Icons (subconjunto de 124 glifos, 15 KB, gerado com `pyftsubset` a partir de `@mdi/font` 7.4.47
-  com os códigos de `Helpers/Icons.cs`), gráficos LiveCharts2, heatmap desenhado com `GraphicsView`.
+  com os códigos de `Helpers/Icons.cs`), gráficos LiveCharts2, heatmap e mapa corporal desenhados com `GraphicsView`.
 - Tema dourado com modo escuro (padrão) e claro. No claro, texto e ícones dourados usam um tom escuro (`LightAccentText`,
   contraste ≥ 4,5:1 sobre o branco) e gráficos/heatmap usam `LightChartAccent`. Cores usadas em código ficam em
   `Helpers/Palette` (espelho de `Colors.xaml`). O tema escolhido também fica em `Preferences` para a primeira tela já abrir
@@ -423,7 +451,8 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
 - **Visual**: as cores de `Styles/Colors.axaml` repetem as do celular (escuro e claro) e `Helpers/Palette` as repete para
   gráficos; classes de estilo em `Styles/Controls.axaml`. `Icons.cs` e a fonte MDI são **as mesmas do celular** (arquivos
   ligados ao projeto), então um ícone novo continua exigindo regerar o subconjunto da fonte. Gráficos com
-  LiveCharts2 para Avalonia; mapa de calor desenhado em código (`Controls/HeatmapView.cs`).
+  LiveCharts2 para Avalonia; mapa de calor e mapa corporal desenhados em código (`Controls/HeatmapView.cs`,
+  `Controls/BodyMapView.cs`, este com a geometria ligada do celular).
 - **Arquivos**: backup, CSV e imagens usam as janelas nativas do sistema (`StorageProvider`). Ao exportar, o app pergunta
   primeiro onde salvar e só então gera o arquivo. Imagens escolhidas são giradas conforme o EXIF e reduzidas a 1600 px.
 - **Aviso do descanso** (`Services/RestAlerts.cs`): bipe sintetizado pelo próprio app (sem arquivo de áudio de terceiros);
@@ -476,6 +505,14 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   fracionadas, somas sem arredondamento acumulado, nutriente não informado, metas, água), `EnergyRulesTests` (Mifflin–St Jeor,
   energia registrada usada sozinha, METs, passos sem contar duas vezes, sobreposição entre fontes, saldo, peso do dia, média) e
   `NutritionTextTests` (traço para nutriente não informado, metas, água, saldo com sinal e o que falta para estimar).
+  Inteligência de treinamento (`TrainingIntelligenceTests`): estimativa e ordem das fichas a partir de treinos com RIR,
+  isolamento entre perfis, tendência e observação da sugestão após 6 sessões sem progresso e redução da carga após duas
+  sessões abaixo da faixa. Nos testes de unidade: `MuscleRecoveryCalculatorTests` (queda com o tempo, secundários com metade,
+  esforço, capacidade pessoal, aquecimento e cardio fora, semana e média anterior, listas sem repetição e prontidão das
+  fichas), `PlateauDetectionCalculatorTests` (nunca com poucas sessões, progressão, estagnação, queda, assistido e
+  indicadores), `DeloadRecommendationCalculatorTests` (histórico mínimo, cada sinal e os níveis), `SmartProgressionTests`
+  (resultado idêntico ao anterior sem dados novos, redução só com duas sessões, RIR e observação da tendência) e
+  `TrainingTextTests`.
 - **Desktop.Tests**: o app de computador real (mesmo `App.axaml`, DI e SQLite) renderizado sem janela (Avalonia Headless):
   cria o primeiro perfil pela tela de abertura, percorre todas as telas com dados de exemplo (no perfil de exemplo), as de peso
   e evolução corporal (Evolução › Corpo com tendência e composição, histórico, registro e correção, medidas, fotos e comparação)
@@ -491,6 +528,8 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   Alimentação (no percurso de telas): Evolução › Nutrição, diário, escolha de alimento com destino, registro e correção,
   alimentos, cadastro e edição, refeições favoritas, opções de uma refeição, reutilizar uma refeição anterior, detalhes, água
   (dia anterior e correção de um registro) e balanço energético com a explicação do cálculo.
+  Recuperação muscular (no percurso de telas): mapa, fichas do programa de exemplo, estímulo semanal, deload, tendência dos
+  exercícios, explicação do cálculo e o cartão de tendência na evolução de um exercício aberto pela lista.
   `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
 
 ## Pontos de extensão (preparados)

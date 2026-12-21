@@ -3,49 +3,126 @@ using GymTrack.Domain.Enums;
 
 namespace GymTrack.Domain.Services;
 
-/// <summary>Série executada (entrada para cálculos de sugestão e recordes).</summary>
-public sealed record PerformedSet(SetType SetType, decimal? WeightKg, int? Reps, int? DurationSeconds = null, decimal? DistanceMeters = null, bool IsCompleted = true);
+/// <summary>Série executada (entrada para cálculos de sugestão e recordes). RPE e RIR são opcionais.</summary>
+public sealed record PerformedSet(
+    SetType SetType,
+    decimal? WeightKg,
+    int? Reps,
+    int? DurationSeconds = null,
+    decimal? DistanceMeters = null,
+    bool IsCompleted = true,
+    decimal? Rpe = null,
+    int? Rir = null)
+{
+    public decimal? RepsInReserve => EffortCalculator.RepsInReserve(SetType, Rpe, Rir);
+}
 
-public sealed record LoadSuggestion(decimal? WeightKg, int? TargetReps, bool IsIncrease, string Reason);
+/// <summary>
+/// Sugestão de carga. <see cref="Note"/> traz um aviso informativo da tendência das últimas semanas (platô ou queda);
+/// <see cref="IsDecrease"/> marca a sugestão de reduzir a carga (ou aumentar a assistência).
+/// </summary>
+public sealed record LoadSuggestion(decimal? WeightKg, int? TargetReps, bool IsIncrease, string Reason, string? Note = null, bool IsDecrease = false);
 
-/// <summary>Sugestão de carga por dupla progressão (faixa de repetições).</summary>
+/// <summary>Entrada da dupla progressão: sessões anteriores do exercício (a mais recente primeiro) e a tendência dele.</summary>
+public sealed record ProgressionInput(
+    ExerciseType Type,
+    int? RepsMin,
+    int? RepsMax,
+    decimal? PlannedWeightKg,
+    IReadOnlyList<IReadOnlyList<PerformedSet>> RecentSessions,
+    decimal IncrementKg,
+    Analytics.TrendStatus Trend = Analytics.TrendStatus.InsufficientData);
+
+/// <summary>
+/// Sugestão de carga por dupla progressão (faixa de repetições). Regras, na ordem:
+/// 1. Todas as séries de trabalho da última sessão no topo da faixa: aumenta um incremento (no assistido, reduz a assistência).
+/// 2. Todas abaixo do mínimo da faixa na última sessão e na anterior, com a mesma carga ou mais: reduz um incremento
+///    (no assistido, aumenta a assistência) para voltar à faixa. Chegar a 0 kg só vale com peso corporal + carga adicional.
+/// 3. Senão, mantém a carga da última sessão.
+/// RPE/RIR registrados só mudam o texto (folga no topo da faixa; séries longe da falha). A tendência do exercício
+/// (platô ou queda, de <see cref="Analytics.PlateauDetectionCalculator"/>) vira um aviso, sem mudar a carga.
+/// Sem RPE/RIR, sem sessão anterior e sem tendência, o resultado é o mesmo da regra original (só a última sessão).
+/// </summary>
 public static class LoadSuggestionCalculator
 {
+    /// <summary>RIR a partir do qual uma série é considerada "com folga".</summary>
+    public const decimal ComfortableRepsInReserve = 2m;
+    /// <summary>RIR a partir do qual as séries estão "longe da falha".</summary>
+    public const decimal FarFromFailureRepsInReserve = 3m;
+
     public static LoadSuggestion Suggest(
         ExerciseType type,
         int? repsMin,
         int? repsMax,
         decimal? plannedWeightKg,
         IReadOnlyList<PerformedSet> lastSets,
-        decimal incrementKg)
+        decimal incrementKg) =>
+        Suggest(new ProgressionInput(type, repsMin, repsMax, plannedWeightKg, [lastSets], incrementKg));
+
+    public static LoadSuggestion Suggest(ProgressionInput input)
     {
-        var target = repsMax ?? repsMin;
+        var type = input.Type;
+        var repsMin = input.RepsMin;
+        var target = input.RepsMax ?? repsMin;
         if (!ExerciseMetrics.UsesWeight(type))
             return new LoadSuggestion(null, target, false, "Exercício sem carga externa.");
 
-        var working = lastSets
-            .Where(s => s.IsCompleted && s.SetType != SetType.Warmup && s.WeightKg is not null && s.Reps is > 0)
-            .ToList();
-
+        var working = Working(input.RecentSessions.Count > 0 ? input.RecentSessions[0] : []);
         if (working.Count == 0)
-            return new LoadSuggestion(plannedWeightKg, target, false,
-                plannedWeightKg is null ? "Sem histórico: escolha uma carga confortável." : "Carga planejada na ficha.");
+            return new LoadSuggestion(input.PlannedWeightKg, target, false,
+                input.PlannedWeightKg is null ? "Sem histórico: escolha uma carga confortável." : "Carga planejada na ficha.");
 
         var lowerIsBetter = ExerciseMetrics.LowerWeightIsBetter(type);
-        var reference = lowerIsBetter ? working.Min(s => s.WeightKg!.Value) : working.Max(s => s.WeightKg!.Value);
+        var reference = Reference(working, lowerIsBetter);
+        var note = TrendNote(input.Trend);
 
         if (target is { } top && working.All(s => s.Reps >= top))
         {
-            var next = lowerIsBetter ? Math.Max(0, reference - incrementKg) : reference + incrementKg;
+            var next = lowerIsBetter ? Math.Max(0, reference - input.IncrementKg) : reference + input.IncrementKg;
+            var slack = working[^1].RepsInReserve is { } rir && rir >= ComfortableRepsInReserve ? $" com folga (RIR {FormatRir(rir)})" : "";
             var reason = lowerIsBetter
-                ? "Todas as séries atingiram o topo da faixa: reduza a assistência."
-                : "Todas as séries atingiram o topo da faixa: aumente a carga.";
-            return new LoadSuggestion(next, repsMin ?? top, true, reason);
+                ? $"Todas as séries atingiram o topo da faixa{slack}: reduza a assistência."
+                : $"Todas as séries atingiram o topo da faixa{slack}: aumente a carga.";
+            return new LoadSuggestion(next, repsMin ?? top, true, reason, note);
         }
 
-        return new LoadSuggestion(reference, target, false,
-            target is null ? "Mantenha a carga do último treino." : $"Mantenha a carga até completar {target} repetições em todas as séries.");
+        if (repsMin is { } bottom && working.All(s => s.Reps < bottom) && input.RecentSessions.Count > 1)
+        {
+            var previous = Working(input.RecentSessions[1]);
+            var sameOrHarder = previous.Count > 0 && (lowerIsBetter ? Reference(previous, true) <= reference : Reference(previous, false) >= reference);
+            var next = lowerIsBetter ? reference + input.IncrementKg : Math.Max(0, reference - input.IncrementKg);
+            // Sem carga (0 kg) só faz sentido com peso corporal + carga adicional; nos demais, mantém a carga.
+            var reachable = next != reference && (next > 0 || lowerIsBetter || type == ExerciseType.WeightedBodyweight);
+            if (sameOrHarder && reachable && previous.All(s => s.Reps < bottom))
+            {
+                var reason = lowerIsBetter
+                    ? "As repetições ficaram abaixo da faixa nas duas últimas sessões: aumente a assistência para voltar à faixa."
+                    : "As repetições ficaram abaixo da faixa nas duas últimas sessões: reduza a carga para voltar à faixa.";
+                return new LoadSuggestion(next, bottom, false, reason, note, IsDecrease: true);
+            }
+        }
+
+        var effort = working.Select(s => s.RepsInReserve).ToList();
+        var keep = effort.All(v => v is { } rir && rir >= FarFromFailureRepsInReserve)
+            ? $"As séries ficaram longe da falha (RIR {FarFromFailureRepsInReserve:0} ou mais): tente mais repetições com a mesma carga."
+            : target is null ? "Mantenha a carga do último treino." : $"Mantenha a carga até completar {target} repetições em todas as séries.";
+        return new LoadSuggestion(reference, target, false, keep, note);
     }
+
+    private static List<PerformedSet> Working(IReadOnlyList<PerformedSet> sets) =>
+        sets.Where(s => s.IsCompleted && s.SetType != SetType.Warmup && s.WeightKg is not null && s.Reps is > 0).ToList();
+
+    private static decimal Reference(IReadOnlyList<PerformedSet> working, bool lowerIsBetter) =>
+        lowerIsBetter ? working.Min(s => s.WeightKg!.Value) : working.Max(s => s.WeightKg!.Value);
+
+    private static string? TrendNote(Analytics.TrendStatus trend) => trend switch
+    {
+        Analytics.TrendStatus.Plateau => "Possível estagnação nas últimas semanas: veja a análise na evolução do exercício.",
+        Analytics.TrendStatus.Declining => "Desempenho em queda nas últimas semanas: confira a recuperação muscular.",
+        _ => null
+    };
+
+    private static string FormatRir(decimal rir) => rir == Math.Truncate(rir) ? rir.ToString("0") : rir.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
 }
 
 /// <summary>Especificação de um exercício planejado (entrada do editor de fichas).</summary>

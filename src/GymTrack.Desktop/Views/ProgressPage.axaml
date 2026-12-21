@@ -429,6 +429,18 @@
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
 
+                <!-- Recuperação muscular estimada, sugestões para o próximo treino, deload e tendência (sempre as últimas semanas) -->
+                <Button Classes="item" Padding="16,14" Command="{Binding OpenRecoveryCommand}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                        <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Human}" FontSize="26" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Classes="body semibold" Text="Recuperação muscular" />
+                            <TextBlock Classes="small trim" Text="Estimativa por grupo, sugestões para o próximo treino, semana mais leve e tendência dos exercícios" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+
                 <Grid ColumnDefinitions="*,Auto" MinHeight="36">
                     <TextBlock Classes="section" Text="Volume e frequência" VerticalAlignment="Center" />
                     <ItemsControl Grid.Column="1" ItemsSource="{Binding Modes}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}" />

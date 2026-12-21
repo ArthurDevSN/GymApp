@@ -2,6 +2,7 @@ using GymTrack.Application.Abstractions;
 using GymTrack.Application.Common;
 using GymTrack.Application.Models;
 using GymTrack.Domain.Common;
+using GymTrack.Domain.Analytics;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
@@ -114,16 +115,24 @@ public sealed class SessionService(IUnitOfWorkFactory uowFactory, IClock clock, 
         var settings = await uow.Settings.GetAsync(ct);
         var exerciseIds = session.Exercises.Select(e => e.ExerciseId).Distinct().ToList();
         var prs = await uow.PersonalRecords.GetByExercisesAsync(exerciseIds, ct);
-        var lastByExercise = new Dictionary<Guid, LastPerformance?>();
+        // Duas últimas sessões de cada exercício (dupla progressão) e a tendência das últimas 8 semanas (aviso de platô ou queda).
+        var recentByExercise = new Dictionary<Guid, IReadOnlyList<LastPerformance>>();
         foreach (var id in exerciseIds)
-            lastByExercise[id] = await uow.Sessions.GetLastPerformanceAsync(id, session.Id, ct);
+            recentByExercise[id] = await uow.Sessions.GetRecentPerformancesAsync(id, session.Id, 2, ct);
+        var today = clock.Today;
+        var trendRecords = exerciseIds.Count == 0 ? [] : await uow.Sessions.GetSetRecordsAsync(
+            new SetRecordFilter(exerciseIds, today.AddDays(-(PlateauDetectionCalculator.WindowDays - 1)), today), ct);
+        var trends = trendRecords.GroupBy(r => r.ExerciseId)
+            .ToDictionary(g => g.Key, g => PlateauDetectionCalculator.Analyze(g.Key, g, today).Status);
 
         var result = new Dictionary<Guid, ExerciseContext>();
         foreach (var item in session.Exercises)
         {
-            var last = lastByExercise[item.ExerciseId];
-            var suggestion = LoadSuggestionCalculator.Suggest(item.ExerciseType, item.RepsMin, item.RepsMax,
-                item.SuggestedWeightKg, last?.ToPerformedSets() ?? [], settings.WeightIncrementKg);
+            var recent = recentByExercise[item.ExerciseId];
+            var last = recent.Count > 0 ? recent[0] : null;
+            var suggestion = LoadSuggestionCalculator.Suggest(new ProgressionInput(item.ExerciseType, item.RepsMin, item.RepsMax,
+                item.SuggestedWeightKg, recent.Select(p => p.ToPerformedSets()).ToList(), settings.WeightIncrementKg,
+                trends.GetValueOrDefault(item.ExerciseId)));
             result[item.Id] = new ExerciseContext(item.Id, item.ExerciseId, last, suggestion,
                 PersonalRecordService.ToBests(prs.Where(p => p.ExerciseId == item.ExerciseId)));
         }

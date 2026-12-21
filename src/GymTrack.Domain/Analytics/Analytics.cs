@@ -19,9 +19,14 @@ public sealed record SetRecord(
     decimal? WeightKg,
     int? Reps,
     int? DurationSeconds,
-    decimal? DistanceMeters)
+    decimal? DistanceMeters,
+    decimal? Rpe = null,
+    int? Rir = null)
 {
     public decimal Volume => VolumeCalculator.SetVolume(ExerciseType, IsUnilateral, true, WeightKg, Reps);
+
+    /// <summary>Repetições em reserva registradas ou deduzidas (RIR; senão 10 − RPE; série até a falha = 0). Nulo se não informado.</summary>
+    public decimal? RepsInReserve => EffortCalculator.RepsInReserve(SetType, Rpe, Rir);
 
     public decimal? EstimatedOneRepMax =>
         SetType == SetType.Warmup || !ExerciseMetrics.HasOneRepMax(ExerciseType) ? null : OneRepMaxCalculator.Estimate(WeightKg, Reps);

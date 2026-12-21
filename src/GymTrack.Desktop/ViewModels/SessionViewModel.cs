@@ -299,7 +299,8 @@ public sealed partial class SessionExerciseItem : ObservableObject
         if (context?.Suggestion is { WeightKg: { } suggested } suggestion && ExerciseMetrics.UsesWeight(Type))
         {
             SuggestedWeightKg = suggested;
-            SuggestionText = $"Sugestão: {Labels.Weight(suggested, unit)}{(suggestion.TargetReps is { } r ? $" × {r}" : "")} — {suggestion.Reason}";
+            SuggestionText = $"Sugestão: {Labels.Weight(suggested, unit)}{(suggestion.TargetReps is { } r ? $" × {r}" : "")} — {suggestion.Reason}"
+                + (suggestion.Note is { Length: > 0 } note ? $"\n{note}" : "");
             SuggestionIsIncrease = suggestion.IsIncrease;
         }
 

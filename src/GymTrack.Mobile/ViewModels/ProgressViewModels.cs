@@ -402,6 +402,9 @@ public sealed partial class ProgressViewModel(
     private Task OpenEnergyBalance() => Navigation.GoToAsync(nameof(EnergyBalancePage));
 
     [RelayCommand]
+    private Task OpenRecovery() => Navigation.GoToAsync(nameof(RecoveryPage));
+
+    [RelayCommand]
     private Task OpenNutritionDetails() => Navigation.GoToAsync(nameof(NutritionDetailsPage));
 
     [RelayCommand]
@@ -451,7 +454,7 @@ public sealed partial class ProgressViewModel(
 
 public sealed record SessionRow(string Date, string Best, string Volume);
 
-public sealed partial class ExerciseProgressViewModel(AppServices services, ProgressService progress)
+public sealed partial class ExerciseProgressViewModel(AppServices services, ProgressService progress, TrainingIntelligenceService intelligence)
     : BaseViewModel(services), IQueryAttributable
 {
     private enum Metric
@@ -467,9 +470,19 @@ public sealed partial class ExerciseProgressViewModel(AppServices services, Prog
     public ObservableCollection<ChipItem> Metrics { get; } = [];
     public ObservableCollection<InfoLine> Records { get; } = [];
     public ObservableCollection<SessionRow> Sessions { get; } = [];
+    public ObservableCollection<string> TrendIndicators { get; } = [];
+    public string TrendExplanation => TrendText.Explanation;
 
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial string TypeText { get; set; } = "";
+    [ObservableProperty] public partial bool HasTrend { get; set; }
+    [ObservableProperty] public partial string TrendTitle { get; set; } = "";
+    [ObservableProperty] public partial string TrendIcon { get; set; } = Icons.Info;
+    [ObservableProperty] public partial Color TrendColor { get; set; } = Colors.Transparent;
+    [ObservableProperty] public partial string TrendSummary { get; set; } = "";
+    [ObservableProperty] public partial string TrendBasis { get; set; } = "";
+    [ObservableProperty] public partial bool HasTrendBasis { get; set; }
+    [ObservableProperty] public partial bool ShowTrendHelp { get; set; }
     [ObservableProperty] public partial IReadOnlyList<StatItem> Stats { get; set; } = [];
     [ObservableProperty] public partial ISeries[] Series { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] XAxes { get; set; } = [];
@@ -529,6 +542,18 @@ public sealed partial class ExerciseProgressViewModel(AppServices services, Prog
             Sessions.Add(new SessionRow(Labels.Date(p.Date), best, ExerciseMetrics.HasVolume(d.Type) ? Labels.Volume(p.Volume, unit) : Labels.Count(p.Sets, "série", "séries")));
         }
         BuildChart();
+
+        // Tendência: sempre as últimas 8 semanas, independente do período escolhido nos gráficos.
+        var trend = await intelligence.GetExerciseTrendAsync(_id);
+        HasTrend = trend.Status != TrendStatus.NotApplicable;
+        TrendTitle = TrendText.Status(trend.Status);
+        (TrendIcon, TrendColor) = TrendVisuals.Of(trend.Status);
+        TrendSummary = TrendText.Summary(trend);
+        TrendBasis = TrendText.Basis(trend);
+        HasTrendBasis = TrendBasis.Length > 0;
+        TrendIndicators.Clear();
+        foreach (var indicator in trend.Indicators)
+            TrendIndicators.Add(TrendText.Indicator(indicator, d.Type, unit));
     }
 
     private void BuildMetricChips(ExerciseType type)
@@ -654,4 +679,7 @@ public sealed partial class ExerciseProgressViewModel(AppServices services, Prog
 
     [RelayCommand]
     private Task OpenExercise() => Navigation.GoToAsync(nameof(ExerciseDetailPage), Params(("id", _id)));
+
+    [RelayCommand]
+    private void ToggleTrendHelp() => ShowTrendHelp = !ShowTrendHelp;
 }

@@ -130,6 +130,36 @@ public sealed class ScreenTourTests
         await Ui.SettleAsync(400);
         Ui.Capture($"18-evolucao-{theme}");
 
+        // Recuperação muscular (Evolução › Treino): mapa corporal, fichas do programa, estímulo semanal, deload e tendência.
+        await ((ProgressViewModel)nav.Current!.ViewModel).OpenRecoveryCommand.ExecuteAsync(null);
+        await Ui.SettleAsync(300);
+        var recovery = (RecoveryViewModel)nav.Current!.ViewModel;
+        Assert.True(recovery.HasHistory);
+        Assert.Equal(12, recovery.Muscles.Count);
+        Assert.NotEmpty(recovery.Workouts);
+        Assert.NotEmpty(recovery.Trends);
+        Ui.Capture($"18a-recuperacao-{theme}");
+        var recoveryScroll = nav.Current!.View.GetVisualDescendants().OfType<ScrollViewer>().First();
+        recoveryScroll.Offset = new Avalonia.Vector(0, 900);
+        await Ui.SettleAsync(300);
+        Ui.Capture($"18a2-recuperacao-estimulo-{theme}");
+        recovery.ToggleHowItWorksCommand.Execute(null);
+        await Ui.SettleAsync();
+        recoveryScroll.Offset = new Avalonia.Vector(0, recoveryScroll.Extent.Height);
+        await Ui.SettleAsync(300);
+        Ui.Capture($"18a3-recuperacao-calculo-{theme}");
+        await recovery.OpenExerciseCommand.ExecuteAsync(recovery.Trends[0]);
+        await Ui.SettleAsync(400);
+        var trendView = (ExerciseProgressViewModel)nav.Current!.ViewModel;
+        Assert.True(trendView.HasTrend);
+        var trendScroll = nav.Current!.View.GetVisualDescendants().OfType<ScrollViewer>().First();
+        trendScroll.Offset = new Avalonia.Vector(0, 520);
+        await Ui.SettleAsync(300);
+        Ui.Capture($"18a4-exercicio-tendencia-{theme}");
+        await nav.GoBackAsync();
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
         // Evolução › Corpo (pesagens do exemplo), histórico de peso, correção e novo registro.
         var progressView = (ProgressViewModel)nav.Current!.ViewModel;
         await progressView.SelectSegmentCommand.ExecuteAsync(progressView.Segments.First(c => c.Label == "Corpo"));

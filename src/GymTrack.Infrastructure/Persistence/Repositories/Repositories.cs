@@ -89,6 +89,18 @@ internal sealed class ExerciseRepository(GymTrackDbContext db) : IExerciseReposi
     public async Task<IReadOnlyList<MuscleGroup>> GetMuscleGroupsAsync(CancellationToken ct = default) =>
         await db.MuscleGroups.AsNoTracking().OrderBy(g => g.SortOrder).ToListAsync(ct);
 
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyCollection<int>>> GetSecondaryMusclesAsync(IEnumerable<Guid> exerciseIds, CancellationToken ct = default)
+    {
+        var ids = exerciseIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, IReadOnlyCollection<int>>();
+        var rows = await db.ExerciseSecondaryMuscles.AsNoTracking()
+            .Where(m => ids.Contains(m.ExerciseId))
+            .Select(m => new { m.ExerciseId, m.MuscleGroupId })
+            .ToListAsync(ct);
+        return rows.GroupBy(r => r.ExerciseId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyCollection<int>)g.Select(r => r.MuscleGroupId).Distinct().ToList());
+    }
+
     public void Add(Exercise exercise) => db.Exercises.Add(exercise);
 
     public void Remove(Exercise exercise) => db.Exercises.Remove(exercise);
@@ -227,29 +239,38 @@ internal sealed class SessionRepository(GymTrackDbContext db) : ISessionReposito
             .OrderByDescending(s => s.StartedAt)
             .FirstOrDefaultAsync(ct);
 
-    public async Task<LastPerformance?> GetLastPerformanceAsync(Guid exerciseId, Guid? excludeSessionId, CancellationToken ct = default)
+    public async Task<LastPerformance?> GetLastPerformanceAsync(Guid exerciseId, Guid? excludeSessionId, CancellationToken ct = default) =>
+        (await GetRecentPerformancesAsync(exerciseId, excludeSessionId, 1, ct)).FirstOrDefault();
+
+    public async Task<IReadOnlyList<LastPerformance>> GetRecentPerformancesAsync(Guid exerciseId, Guid? excludeSessionId, int count, CancellationToken ct = default)
     {
         var exclude = excludeSessionId ?? Guid.Empty;
-        var candidate = await (
+        // Agrupa por sessão: o mesmo exercício pode aparecer mais de uma vez num treino.
+        var candidates = await (
                 from e in db.SessionExercises
                 join s in db.Sessions on e.SessionId equals s.Id
                 where e.ExerciseId == exerciseId
                       && s.Status == SessionStatus.Completed
                       && s.Id != exclude
                       && db.SessionSets.Any(x => x.SessionExerciseId == e.Id && x.IsCompleted)
-                orderby s.StartedAt descending
-                select new { s.Id, s.SessionDate, s.Name })
-            .FirstOrDefaultAsync(ct);
-        if (candidate is null) return null;
+                group s by new { s.Id, s.SessionDate, s.Name, s.StartedAt } into g
+                orderby g.Key.StartedAt descending
+                select g.Key)
+            .Take(count)
+            .ToListAsync(ct);
+        if (candidates.Count == 0) return [];
+        var chosen = candidates.Select(c => c.Id).ToList();
 
         var sets = await (
                 from x in db.SessionSets
                 join e in db.SessionExercises on x.SessionExerciseId equals e.Id
-                where e.SessionId == candidate.Id && e.ExerciseId == exerciseId && x.IsCompleted
+                where chosen.Contains(e.SessionId) && e.ExerciseId == exerciseId && x.IsCompleted
                 orderby e.SortOrder, x.SetNumber
-                select new PerformedSetDto(x.SetNumber, x.SetType, x.WeightKg, x.Reps, x.DurationSeconds, x.DistanceMeters, x.IsCompleted))
+                select new { e.SessionId, Set = new PerformedSetDto(x.SetNumber, x.SetType, x.WeightKg, x.Reps, x.DurationSeconds, x.DistanceMeters, x.IsCompleted, x.Rpe, x.Rir) })
             .ToListAsync(ct);
-        return new LastPerformance(candidate.Id, candidate.SessionDate, candidate.Name, sets);
+        return candidates
+            .Select(c => new LastPerformance(c.Id, c.SessionDate, c.Name, sets.Where(x => x.SessionId == c.Id).Select(x => x.Set).ToList()))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<SetRecord>> GetSetRecordsAsync(SetRecordFilter filter, CancellationToken ct = default)
@@ -272,7 +293,7 @@ internal sealed class SessionRepository(GymTrackDbContext db) : ISessionReposito
         var rows = await query
             .Select(r => new SetRecord(r.s.Id, r.s.SessionDate, r.s.StartedAt, r.e.Id, r.e.ExerciseId, r.e.ExerciseType,
                 r.e.IsUnilateral, r.e.MuscleGroupId, r.x.Id, r.x.SetNumber, r.x.SetType, r.x.WeightKg, r.x.Reps,
-                r.x.DurationSeconds, r.x.DistanceMeters))
+                r.x.DurationSeconds, r.x.DistanceMeters, r.x.Rpe, r.x.Rir))
             .ToListAsync(ct);
         return rows.OrderBy(r => r.StartedAt).ThenBy(r => r.SessionExerciseId).ThenBy(r => r.SetNumber).ToList();
     }

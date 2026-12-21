@@ -2,7 +2,8 @@
 
 GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, 100% offline,
 e versão para computador (Windows, macOS e Linux) em Avalonia UI sobre o mesmo núcleo.
-Leia também [ARCHITECTURE.md](ARCHITECTURE.md) e [DATABASE.md](DATABASE.md).
+Leia também [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e, para recuperação, platô, deload e progressão,
+[docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md).
 
 ## Regras do projeto
 
@@ -77,6 +78,11 @@ Regras práticas:
    de nenhum perfil os usa (`MediaCleanup`). **Vazio não é zero**: nutriente não informado é nulo; totais e médias o tratam
    como desconhecido ("—", `NutritionTotals.IsUnknown`), dia sem registro não entra em média nem em saldo, e nenhuma meta é
    definida automaticamente. Nada de energia estimada (basal, ativa, total, saldo) é gravado.
+10. Inteligência de treino (recuperação muscular, tendência/platô, deload, sugestão de carga) é **derivada e informativa**:
+   regras no Domain (`MuscleRecoveryCalculator`, `PlateauDetectionCalculator`, `DeloadRecommendationCalculator`,
+   `LoadSuggestionCalculator`), nada gravado, nenhuma sugestão bloqueia o treino ou altera fichas, programas e cargas sozinha,
+   e os textos falam em estimativa, nunca em medida da recuperação do corpo. Limites e fórmulas em docs/inteligencia-de-treino.md:
+   mudou uma regra, atualize o documento, os textos da tela (`TrainingText.cs`) e os testes.
 
 ## XAML e MAUI
 
@@ -91,7 +97,8 @@ Regras práticas:
   `AddPage<Página, ViewModel>` em `MauiProgram.cs` (ambos transientes).
 - Estilos e cores só em `Resources/Styles` (`AppThemeBinding` para claro/escuro). Cor nova ou alterada em `Colors.xaml`
   precisa ser repetida em `Helpers/Palette` (gráficos e controles desenhados em código). No tema claro, texto e ícones
-  dourados usam `LightAccentText`, nunca `Accent` (contraste). Ícones: constantes em `Helpers/Icons.cs`;
+  dourados usam `LightAccentText`, nunca `Accent` (contraste). Faixas da recuperação estimada: `Palette.Recovery`
+  (`Danger`, `Warning` e `Success`; no claro, `LightDanger`, `LightWarning` e `LightSuccess`). Ícones: constantes em `Helpers/Icons.cs`;
   a fonte `MaterialDesignIcons.ttf` é um **subconjunto** (124 glifos) — um ícone novo exige regerar o subconjunto da fonte MDI
   (`pyftsubset` sobre o `materialdesignicons-webfont.ttf` do pacote `@mdi/font` 7.4.47, com todos os códigos de `Icons.cs`).
 - Ajustes nativos ficam em `Platforms/<Plataforma>/HandlerCustomizations.cs` (Android e iOS).
@@ -116,7 +123,8 @@ Regras práticas:
 - ViewModels foram copiados do celular e adaptados. **Mudou o comportamento de uma tela no celular? Replique no Desktop**
   (e vice-versa). Diferenças permitidas: tipos de UI (`Bitmap`, `IBrush`, `DispatcherTimer`), textos de mouse/teclado
   ("clique", nunca "toque") e serviços de plataforma (`FileDialogService`, `RestAlerts`).
-- `Icons.cs` e `MaterialDesignIcons.ttf` são os do celular (arquivos ligados no csproj). Cores em `Styles/Colors.axaml`
+- `Icons.cs`, `BodyMapGeometry.cs` (mapa corporal, desenho próprio) e `MaterialDesignIcons.ttf` são os do celular (arquivos
+  ligados no csproj). Cores em `Styles/Colors.axaml` (faixas da recuperação: `DangerBrush`, `RecoveryMidBrush`, `SuccessBrush`)
   e repetidas em `Helpers/Palette`, iguais às do celular. Não use a classe `accent` em `Button` (já é do tema Fluent);
   para ícone dourado em botão use `gold`.
 - O computador não lê plataformas de saúde: dados importados no celular chegam pelo backup e aparecem só leitura.

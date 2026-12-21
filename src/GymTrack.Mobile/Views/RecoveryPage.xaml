@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Recuperação muscular estimada (Fase 5): mapa corporal, sugestões para o próximo treino, estímulo semanal, deload e tendência. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.RecoveryPage"
+            x:DataType="vm:RecoveryViewModel"
+            Title="Recuperação muscular">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="12">
+            <Label Text="{Binding Disclaimer}" Style="{StaticResource Caption}" />
+
+            <!-- Mapa corporal -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding Summary}" FontFamily="InterSemiBold" />
+                    <c:BodyMapView Levels="{Binding Levels}" HeightRequest="320"
+                                   SemanticProperties.Description="Mapa corporal com a recuperação estimada de cada grupo muscular. A lista abaixo traz os mesmos dados em texto." />
+                    <HorizontalStackLayout Spacing="14" HorizontalOptions="Center">
+                        <HorizontalStackLayout Spacing="6">
+                            <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="5" VerticalOptions="Center"
+                                     Color="{AppThemeBinding Light={StaticResource LightDanger}, Dark={StaticResource Danger}}" />
+                            <Label Text="Baixa" Style="{StaticResource Caption}" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="6">
+                            <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="5" VerticalOptions="Center"
+                                     Color="{AppThemeBinding Light={StaticResource LightWarning}, Dark={StaticResource Warning}}" />
+                            <Label Text="Intermediária" Style="{StaticResource Caption}" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="6">
+                            <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="5" VerticalOptions="Center"
+                                     Color="{AppThemeBinding Light={StaticResource LightSuccess}, Dark={StaticResource Success}}" />
+                            <Label Text="Elevada" Style="{StaticResource Caption}" />
+                        </HorizontalStackLayout>
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding NoHistoryText}" Style="{StaticResource Secondary}" IsVisible="{Binding HasHistory, Converter={StaticResource Not}}" />
+                    <VerticalStackLayout Spacing="2" IsVisible="{Binding HasHistory}">
+                        <Label Text="Treinados recentemente" Style="{StaticResource Overline}" />
+                        <Label Text="{Binding RecentText}" Style="{StaticResource Secondary}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="2" IsVisible="{Binding HasHistory}">
+                        <Label Text="Maior recuperação estimada" Style="{StaticResource Overline}" />
+                        <Label Text="{Binding RecoveredText}" Style="{StaticResource Secondary}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Próximo treino -->
+            <Label Text="Sugestões para o próximo treino" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <Label Text="{Binding NotBlocking}" Style="{StaticResource Caption}" Margin="0,-6,0,0" />
+            <Label Text="{Binding WorkoutsCaption}" Style="{StaticResource Caption}" IsVisible="{Binding HasWorkouts}" />
+            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Workouts}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WorkoutSuggestionItem">
+                        <Border Style="{StaticResource Card}" Padding="14,12">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="5" Color="{Binding Color}" VerticalOptions="Start" Margin="0,6,0,0" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                    <Label Text="Próxima na sequência" Style="{StaticResource AccentText}" FontSize="12" IsVisible="{Binding IsNext}" />
+                                    <Label Text="{Binding Readiness}" Style="{StaticResource Secondary}" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="2" Text="Iniciar" Style="{StaticResource SecondaryButton}" VerticalOptions="Center"
+                                        Command="{Binding StartWorkoutCommand, Source={RelativeSource AncestorType={x:Type vm:RecoveryViewModel}}, x:DataType=vm:RecoveryViewModel}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasWorkouts, Converter={StaticResource Not}}">
+                <Label Text="{Binding WorkoutHint}" Style="{StaticResource Secondary}" />
+            </Border>
+
+            <!-- Estimativa por grupo -->
+            <Label Text="Estimativa por grupo" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Muscles}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RecoveryMuscleItem">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="5" Color="{Binding Color}" VerticalOptions="Start" Margin="0,5,0,0" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="14" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding Forecast}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasForecast}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="2" Spacing="0" HorizontalOptions="End">
+                                    <Label Text="{Binding Percent}" FontFamily="InterSemiBold" FontSize="15" HorizontalOptions="End" />
+                                    <Label Text="{Binding Level}" Style="{StaticResource Caption}" FontSize="11" HorizontalOptions="End" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Distribuição semanal -->
+            <Label Text="Distribuição semanal do estímulo" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <Label Text="Séries nos últimos 7 dias: as diretas mais a metade das indiretas, comparadas com a sua média semanal das 4 semanas anteriores."
+                   Style="{StaticResource Caption}" Margin="0,-6,0,0" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Weekly}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WeeklyStimulusItem">
+                            <VerticalStackLayout Spacing="4">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="14" />
+                                    <Label Grid.Column="1" Text="{Binding Value}" FontFamily="InterSemiBold" FontSize="14" />
+                                </Grid>
+                                <ProgressBar Progress="{Binding Fraction}" HeightRequest="6" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11" />
+                                <Label Text="{Binding Comparison}" Style="{StaticResource AccentText}" FontSize="11" IsVisible="{Binding HasComparison}" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Deload -->
+            <Label Text="Semana mais leve (deload)" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="{x:Static h:Icons.Battery}" Style="{StaticResource Icon}" TextColor="{Binding DeloadColor}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding DeloadTitle}" Style="{StaticResource H3}" VerticalOptions="Center" />
+                    </Grid>
+                    <Label Text="{Binding DeloadSummary}" Style="{StaticResource Secondary}" />
+                    <Label Text="{Binding DeloadAdvice}" Style="{StaticResource Secondary}" IsVisible="{Binding ShowDeloadAdvice}" />
+                    <Label Text="{Binding DeloadOptional}" Style="{StaticResource Caption}" />
+                    <BoxView Style="{StaticResource Divider}" Margin="0,4" />
+                    <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding DeloadSignals}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DeloadSignalItem">
+                                <VerticalStackLayout Spacing="1">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="14" />
+                                        <Label Grid.Column="1" Text="{Binding State}" FontSize="12" TextColor="{Binding StateColor}" />
+                                    </Grid>
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Tendência dos exercícios -->
+            <Label Text="Tendência dos exercícios" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <Label Text="{Binding TrendsCaption}" Style="{StaticResource Caption}" Margin="0,-6,0,0" />
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasTrends, Converter={StaticResource Not}}">
+                <Label Text="Nenhum exercício com 4 sessões em 3 semanas nas últimas 8 semanas." Style="{StaticResource Secondary}" />
+            </Border>
+            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Trends}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ExerciseTrendItem">
+                        <Border Style="{StaticResource Card}" Padding="14,10">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenExerciseCommand, Source={RelativeSource AncestorType={x:Type vm:RecoveryViewModel}}, x:DataType=vm:RecoveryViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <Label Text="{Binding Icon}" Style="{StaticResource Icon}" TextColor="{Binding Color}" VerticalOptions="Center" />
+                                <VerticalStackLayout Grid.Column="1">
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <!-- Como calculamos -->
+            <Button Text="Como o GymTrack estima" Style="{StaticResource GhostButton}" Command="{Binding ToggleHowItWorksCommand}" HorizontalOptions="Start" />
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowHowItWorks}">
+                <Label Text="Recuperação muscular" Style="{StaticResource Overline}" />
+                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding HowItWorks}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Label Text="{Binding .}" Style="{StaticResource Secondary}" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Label Text="Semana mais leve" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Label Text="{Binding DeloadExplanation}" Style="{StaticResource Secondary}" />
+                <Label Text="Tendência dos exercícios" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Label Text="{Binding TrendExplanation}" Style="{StaticResource Secondary}" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

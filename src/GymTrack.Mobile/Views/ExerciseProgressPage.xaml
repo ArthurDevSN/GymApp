@@ -39,6 +39,28 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Tendência das últimas 8 semanas (platô): informativa, nunca altera a ficha -->
+            <Label Text="Tendência (últimas 8 semanas)" Style="{StaticResource SectionTitle}" IsVisible="{Binding HasTrend}" />
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasTrend}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="{Binding TrendIcon}" Style="{StaticResource Icon}" TextColor="{Binding TrendColor}" />
+                        <Label Grid.Column="1" Text="{Binding TrendTitle}" Style="{StaticResource H3}" VerticalOptions="Center" />
+                    </Grid>
+                    <Label Text="{Binding TrendSummary}" Style="{StaticResource Secondary}" />
+                    <Label Text="{Binding TrendBasis}" Style="{StaticResource Caption}" IsVisible="{Binding HasTrendBasis}" />
+                    <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding TrendIndicators}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" FontSize="13" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Button Text="Como a análise funciona" Style="{StaticResource GhostButton}" Command="{Binding ToggleTrendHelpCommand}" HorizontalOptions="Start" />
+                    <Label Text="{Binding TrendExplanation}" Style="{StaticResource Caption}" IsVisible="{Binding ShowTrendHelp}" />
+                </VerticalStackLayout>
+            </Border>
+
             <Label Text="Recordes pessoais" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource Card}" Padding="14,6">
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Records}">

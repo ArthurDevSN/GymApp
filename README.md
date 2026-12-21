@@ -29,7 +29,8 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
   alternando o início e o fim do movimento —, placeholders identificados nos demais e importação da galeria, com zoom).
 - **Execução do treino**: registro individual de cada série (carga com decimais, repetições, duração, distância, RPE/RIR opcionais,
   tipo de série: aquecimento, preparatória, trabalho, drop set, back-off, até a falha), séries pré-preenchidas com o último treino,
-  coluna "anterior" com indicação visual de melhora/piora, **sugestão de carga** (dupla progressão), detecção de **recorde pessoal em tempo real**,
+  coluna "anterior" com indicação visual de melhora/piora, **sugestão de carga** (dupla progressão que considera as duas últimas
+  sessões, RPE/RIR e a tendência do exercício, sempre aplicada só quando você toca em "Aplicar"), detecção de **recorde pessoal em tempo real**,
   adicionar/remover séries e exercícios sem alterar a ficha, pausa/retomada, salvamento automático e recuperação após fechamento inesperado.
 - **Cronômetro de descanso**: início automático ao concluir a série, tempo por exercício, pausar, reiniciar, pular, +15 s, +30 s,
   som e vibração opcionais e cálculo correto com o app minimizado. No Android, contagem regressiva na notificação/tela de bloqueio
@@ -40,7 +41,16 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 - **Evolução**: segmentos **Treino**, **Corpo**, **Atividade** e **Nutrição**. Por exercício — carga máxima, 1RM estimado, repetições, volume por
   sessão/semana/mês, frequência, recordes; visão geral — volume, frequência, heatmap anual, séries por grupo muscular e sequências.
   Intervalos de 7 e 30 dias, 90 dias, 6 meses, 1 ano e todo o histórico. Métricas incompatíveis com o tipo de exercício não são exibidas.
+  Cada exercício mostra também a **tendência das últimas 8 semanas** (em progressão, possível estagnação ou queda) com os
+  indicadores que a fundamentam.
   Em Nutrição: consumo de hoje com a meta, médias dos últimos 30 dias, água, gasto estimado e calorias por dia registrado.
+- **Recuperação muscular** (estimativa, em Evolução › Treino): recuperação estimada de cada grupo muscular a partir dos treinos
+  registrados — séries, volume, carga, repetições, RPE/RIR, grupos principais e secundários e tempo desde o treino —, comparada
+  com o que você costuma fazer; faixas baixa, intermediária e elevada num **mapa corporal** (frente e costas), grupos treinados
+  recentemente e mais recuperados, previsão, distribuição semanal do estímulo e as fichas do programa ativo ordenadas pela
+  recuperação dos grupos que trabalham. Também a **semana mais leve (deload)** — cinco sinais, sugestão opcional — e a lista de
+  exercícios em progressão, estagnação ou queda. É uma estimativa, não uma medida do corpo: nada impede iniciar um treino e
+  nada altera fichas ou programas. Cálculo em [docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md).
 - **Corpo e peso**: registro do peso (kg ou lb, conforme as preferências) com gordura corporal, composição (massa magra, massa de
   gordura, massa muscular) e observações opcionais, data e hora; correção e exclusão; em Evolução › Corpo, último peso, variação,
   menor e maior peso do período, gordura corporal, gráficos de peso (com a **tendência** que suaviza a oscilação diária) e de
@@ -100,7 +110,7 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 ```
 GymTrack.sln
 ├── src/
-│   ├── GymTrack.Domain            Entidades, enums e regras puras (volume, 1RM, recordes, versionamento, frequência)
+│   ├── GymTrack.Domain            Entidades, enums e regras puras (volume, 1RM, recordes, versionamento, frequência, recuperação, platô)
 │   ├── GymTrack.Application       Casos de uso, contratos (repositórios/UoW), validação, DTOs, textos pt-BR
 │   ├── GymTrack.Infrastructure    EF Core + SQLite, migrações, repositórios, seed da biblioteca, mídia, backup
 │   ├── GymTrack.Mobile            App .NET MAUI (Android e iOS): Shell, páginas XAML, ViewModels, serviços de plataforma
@@ -111,6 +121,7 @@ GymTrack.sln
 │   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, perfis, peso, atividade, navegação
 ├── tools/                         Scripts de build do APK e dos pacotes para computador (PowerShell e bash)
 ├── docs/integracoes-saude.md      Health Connect, HealthKit (pendente), Samsung Health, CSV e requisitos da Google Play
+├── docs/inteligencia-de-treino.md Recuperação muscular estimada, platô, deload e progressão: regras, limites e exemplos
 ├── docs/publicacao-google-play.md Passo a passo para publicar na Google Play (não executado)
 └── docs/licenses/                 Licenças das fontes, ícones e bibliotecas
 ```

@@ -29,6 +29,9 @@
             <SolidColorBrush x:Key="ChartAccentBrush" Color="#E0B23E" />
             <SolidColorBrush x:Key="DangerBrush" Color="#FF5A5F" />
             <SolidColorBrush x:Key="DangerSoftBrush" Color="#26FF5A5F" />
+            <!-- Faixas da recuperação estimada: baixa (DangerBrush), intermediária e elevada -->
+            <SolidColorBrush x:Key="RecoveryMidBrush" Color="#FF8A3D" />
+            <SolidColorBrush x:Key="SuccessBrush" Color="#4CC38A" />
             <SolidColorBrush x:Key="OverlayBrush" Color="#B3000000" />
             <SolidColorBrush x:Key="SwitchOffBrush" Color="#5A5650" />
         </ResourceDictionary>
@@ -59,6 +62,8 @@
             <SolidColorBrush x:Key="ChartAccentBrush" Color="#B8860B" />
             <SolidColorBrush x:Key="DangerBrush" Color="#C9343A" />
             <SolidColorBrush x:Key="DangerSoftBrush" Color="#1FC9343A" />
+            <SolidColorBrush x:Key="RecoveryMidBrush" Color="#B85A0E" />
+            <SolidColorBrush x:Key="SuccessBrush" Color="#1E7F4F" />
             <SolidColorBrush x:Key="OverlayBrush" Color="#8C17140F" />
             <SolidColorBrush x:Key="SwitchOffBrush" Color="#B5AFA5" />
         </ResourceDictionary>

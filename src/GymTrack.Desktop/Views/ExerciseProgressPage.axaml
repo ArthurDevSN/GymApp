@@ -50,6 +50,35 @@
                 </StackPanel>
             </Border>
 
+            <!-- Tendência das últimas 8 semanas (platô): informativa, nunca altera a ficha -->
+            <StackPanel Spacing="10" IsVisible="{Binding HasTrend}">
+                <TextBlock Classes="section" Text="Tendência (últimas 8 semanas)" />
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <TextBlock Classes="icon" Text="{Binding TrendIcon}" FontSize="24" Foreground="{Binding TrendBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="h3" Text="{Binding TrendTitle}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Classes="body secondary wrap" Text="{Binding TrendSummary}" />
+                        <TextBlock Classes="small wrap" Text="{Binding TrendBasis}" IsVisible="{Binding HasTrendBasis}" />
+                        <ItemsControl ItemsSource="{Binding TrendIndicators}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Classes="body wrap num" FontSize="13" Text="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="ghost" Content="Como a análise funciona" Command="{Binding ToggleTrendHelpCommand}" HorizontalAlignment="Left" />
+                        <TextBlock Classes="small wrap" Text="{Binding TrendExplanation}" IsVisible="{Binding ShowTrendHelp}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
             <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
                 <StackPanel Spacing="10">
                     <TextBlock Classes="section" Text="Recordes pessoais" />

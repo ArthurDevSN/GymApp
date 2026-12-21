@@ -114,6 +114,8 @@ public interface IExerciseRepository
     Task<bool> IsReferencedAsync(Guid id, CancellationToken ct = default);
 
     Task<IReadOnlyList<MuscleGroup>> GetMuscleGroupsAsync(CancellationToken ct = default);
+    /// <summary>Grupos secundários do cadastro atual de cada exercício (as sessões guardam só o primário).</summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyCollection<int>>> GetSecondaryMusclesAsync(IEnumerable<Guid> exerciseIds, CancellationToken ct = default);
     void Add(Exercise exercise);
     void Remove(Exercise exercise);
     void AddMedia(ExerciseMedia media);
@@ -192,6 +194,8 @@ public interface ISessionRepository
     /// <summary>Última sessão finalizada da mesma ficha (mesma linhagem, ou mesmo nome quando sem ficha) antes de <paramref name="before"/>.</summary>
     Task<WorkoutSession?> GetPreviousSimilarAsync(Guid? lineageId, string name, DateTime before, Guid excludeSessionId, CancellationToken ct = default);
     Task<LastPerformance?> GetLastPerformanceAsync(Guid exerciseId, Guid? excludeSessionId, CancellationToken ct = default);
+    /// <summary>Últimas sessões finalizadas com o exercício (a mais recente primeiro), com as séries concluídas, RPE e RIR.</summary>
+    Task<IReadOnlyList<LastPerformance>> GetRecentPerformancesAsync(Guid exerciseId, Guid? excludeSessionId, int count, CancellationToken ct = default);
     Task<IReadOnlyList<SetRecord>> GetSetRecordsAsync(SetRecordFilter filter, CancellationToken ct = default);
     Task<IReadOnlyList<SessionDay>> GetSessionDaysAsync(DateOnly? from, DateOnly? to, CancellationToken ct = default);
     Task<IReadOnlyList<ExerciseUsage>> GetExerciseUsageAsync(CancellationToken ct = default);

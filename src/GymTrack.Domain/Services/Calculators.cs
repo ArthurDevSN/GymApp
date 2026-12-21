@@ -53,6 +53,19 @@ public static class VolumeCalculator
         SetVolume(type, unilateral, set.IsCompleted, set.WeightKg, set.Reps);
 }
 
+/// <summary>
+/// Esforço de uma série em repetições em reserva (RIR). Usa o RIR registrado; sem ele, deduz do RPE (RIR = 10 − RPE,
+/// a escala de RPE baseada em repetições em reserva); uma série marcada como "até a falha" vale RIR 0. Sem nada disso, é desconhecido.
+/// </summary>
+public static class EffortCalculator
+{
+    public static decimal? RepsInReserve(SetType type, decimal? rpe, int? rir) =>
+        rir is { } r ? Math.Max(0, r)
+        : rpe is { } p ? Math.Max(0, 10 - p)
+        : type == SetType.Failure ? 0
+        : null;
+}
+
 public static class OneRepMaxCalculator
 {
     /// <summary>Acima disso a estimativa perde confiabilidade e não é calculada.</summary>

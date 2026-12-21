@@ -49,6 +49,7 @@ public static class Composition
         .Add<NutritionDetailsPage, NutritionDetailsViewModel>()
         .Add<HydrationPage, HydrationViewModel>()
         .Add<EnergyBalancePage, EnergyBalanceViewModel>()
+        .Add<RecoveryPage, RecoveryViewModel>()
         .Add<DailyGoalsPage, DailyGoalsViewModel>()
         .Add<ProfileSummaryPage, ProfileSummaryViewModel>()
         .Add<SettingsPage, SettingsViewModel>()

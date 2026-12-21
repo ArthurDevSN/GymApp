@@ -53,6 +53,8 @@ public static class Palette
 
     public static Color Accent { get; } = Color.Parse("#E0B23E");
     public static Color Danger => IsDark ? Color.Parse("#FF5A5F") : Color.Parse("#C9343A");
+    public static Color Warning => IsDark ? Color.Parse("#FF8A3D") : Color.Parse("#B85A0E");
+    public static Color Success => IsDark ? Color.Parse("#4CC38A") : Color.Parse("#1E7F4F");
     public static Color AccentText => IsDark ? Accent : Color.Parse("#83650F");
     /// <summary>Linhas, colunas e mapa de calor: no tema claro, um dourado mais escuro para destacar no fundo branco.</summary>
     public static Color ChartAccent => IsDark ? Accent : Color.Parse("#B8860B");
@@ -66,6 +68,14 @@ public static class Palette
 
     /// <summary>Cor de tendência: alta (dourado), queda (vermelho), igual (neutro).</summary>
     public static Color Trend(int sign) => sign > 0 ? AccentText : sign < 0 ? Danger : TextTertiary;
+
+    /// <summary>Faixa da recuperação estimada: baixa (vermelho), intermediária (laranja), elevada (verde).</summary>
+    public static Color Recovery(GymTrack.Domain.Analytics.RecoveryLevel level) => level switch
+    {
+        GymTrack.Domain.Analytics.RecoveryLevel.Low => Danger,
+        GymTrack.Domain.Analytics.RecoveryLevel.Intermediate => Warning,
+        _ => Success
+    };
 
     public static IBrush Brush(Color color) => new SolidColorBrush(color);
 }

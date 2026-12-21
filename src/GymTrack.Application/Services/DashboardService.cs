@@ -31,11 +31,7 @@ public sealed class DashboardService(IUnitOfWorkFactory uowFactory, IClock clock
             overview = new ProgramOverview(active.Id, active.Name, active.Goal, active.StartDate, active.EndDate,
                 templates.Select(ToOverview).ToList());
 
-            var startable = templates.Where(t => t.CurrentVersion?.Exercises.Count > 0).Select(t => (t.Id, t.ScheduledDays)).ToList();
-            var lastOfProgram = await uow.Sessions.GetLastCompletedAsync(active.Id, ct);
-            var doneToday = (await uow.Sessions.ListCompletedAsync(new SessionFilter(today, today, active.Id), ct))
-                .Where(s => s.TemplateId.HasValue).Select(s => s.TemplateId!.Value).ToHashSet();
-            suggested = NextTemplateSuggester.Suggest(startable, lastOfProgram?.TemplateId, doneToday, today.DayOfWeek);
+            suggested = await SuggestNextTemplateAsync(uow, active, today, ct);
         }
 
         var weekStart = FrequencyCalculator.StartOfWeek(today, firstDay);
@@ -65,6 +61,17 @@ public sealed class DashboardService(IUnitOfWorkFactory uowFactory, IClock clock
             recentRecords,
             FrequencyCalculator.BuildHeatmap(setsPerDay, heatmapFrom, today),
             trends);
+    }
+
+    /// <summary>Próxima ficha do programa: a agendada para hoje ainda não feita; senão, a seguinte à última realizada.</summary>
+    internal static async Task<Guid?> SuggestNextTemplateAsync(IUnitOfWork uow, TrainingProgram active, DateOnly today, CancellationToken ct)
+    {
+        var templates = active.Templates.Where(t => !t.IsArchived).OrderBy(t => t.SortOrder).ToList();
+        var startable = templates.Where(t => t.CurrentVersion?.Exercises.Count > 0).Select(t => (t.Id, t.ScheduledDays)).ToList();
+        var lastOfProgram = await uow.Sessions.GetLastCompletedAsync(active.Id, ct);
+        var doneToday = (await uow.Sessions.ListCompletedAsync(new SessionFilter(today, today, active.Id), ct))
+            .Where(s => s.TemplateId.HasValue).Select(s => s.TemplateId!.Value).ToHashSet();
+        return NextTemplateSuggester.Suggest(startable, lastOfProgram?.TemplateId, doneToday, today.DayOfWeek);
     }
 
     internal static TemplateOverview ToOverview(WorkoutTemplate t)
