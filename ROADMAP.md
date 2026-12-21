@@ -78,6 +78,74 @@ Diferença em relação ao plano: em vez de linhas "tipo de medida + valor" (`Me
 coluna por métrica (peso e gordura), para que a correção manual não precise manter pares de linhas. Outras medidas (cintura,
 braço...) entram depois como colunas novas ou tabela própria, com migração.
 
+## GymTrack 2.0 — fitness, saúde, nutrição e inteligência de treinamento (em andamento)
+
+Implementação por fases, na ordem das dependências. Cada fase só é marcada como entregue com migração (quando há dados novos),
+backup, telas nos dois apps, documentação e os três projetos de teste passando.
+
+| Fase | Conteúdo | Situação |
+|---|---|---|
+| 1 — Perfis | Experiência, objetivos (com ganho de peso), unidade na criação, metas diárias (passos, kcal, macros, fibras, água), resumo do perfil | **Entregue** (migração `AddProfileDetails`, backup formato 4) |
+| 2 — Evolução corporal | Observações e tendência do peso, comparação de períodos, medidas corporais, fotos de evolução, composição corporal | **Entregue** (migração `AddBodyEvolution`, backup formato 5) |
+| 3 — Saúde | Atividade diária e atividades físicas (manual, CSV, Health Connect), Evolução › Atividade, integrações nos dois apps | **Entregue com pendências externas** (migração `AddDailyActivity`, backup formato 6): Health Connect compilado, ainda não executado num aparelho; HealthKit não implementado (exige Mac) |
+| 4 — Nutrição, hidratação e energia | Alimentos, refeições, metas × consumo, água, gasto basal e balanço energético | Pendente |
+| 5 — Inteligência de treinamento | Recuperação estimada por grupo muscular, platôs, deload opcional, progressão com RPE/RIR | Pendente |
+| 6 — Recursos avançados | Supersets/bi-sets, substituição temporária, aquecimento, anilhas, periodização | Pendente |
+| 7 — Experiência final | Cartões configuráveis no Início, relatórios PDF/CSV, avaliação de lembretes locais | Pendente |
+
+### Fase 1 — perfis (entregue)
+
+- **Objetivos** renomeados para os do 2.0 (emagrecimento, hipertrofia, manutenção, condicionamento físico) e **ganho de peso**
+  novo; "saúde e bem-estar" continua aceito para quem já tinha escolhido.
+- **Experiência com musculação** (não informado, iniciante, intermediário, avançado): informativa, não muda regras de treino.
+- **Unidade de peso na criação do perfil** (o peso inicial é lido nela) e na edição (grava a preferência do perfil).
+- **Metas diárias** opcionais por perfil, com faixas conferidas no Domain e na restauração do backup; não são copiadas para um
+  perfil novo nem sugeridas automaticamente. Telas próprias nos dois apps (Ajustes › Metas diárias e edição do perfil).
+- **Resumo do perfil** (Ajustes › Resumo do perfil): dados pessoais, metas definidas, corpo e treino do perfil ativo.
+- Fonte de ícones regerada com 124 glifos (água, alimentação, passos, câmera, fita métrica, relatório…) para as próximas fases.
+- Migração `AddProfileDetails` só acrescenta colunas; backup formato 4 (formatos 1 a 3 continuam aceitos).
+
+### Fase 2 — evolução corporal (entregue)
+
+- **Peso**: observações; composição corporal opcional (massa magra, massa de gordura, massa muscular) com a regra "grava só o que
+  foi medido, calcula na exibição e marca como calculada"; massa muscular nunca é estimada.
+- **Tendência** (Domain, `WeightTrend`): média exponencial que respeita os dias entre pesagens, média móvel de 7 dias, variação
+  contra a semana anterior, peso inicial e atual, variação total, evolução em 30/90/180/365 dias e comparação com o período
+  anterior de mesma duração. Gráfico com o peso de cada dia e a tendência tracejada.
+- **Medidas corporais**: 12 locais, uma linha por local e dia, histórico e gráfico por local, comparação entre datas; valor manual
+  prevalece sobre importado sem somar.
+- **Fotos de evolução**: galeria/arquivo → `IMediaStorage`, data, ângulo, observações, linha do tempo, comparação lado a lado com o
+  peso de cada data; arquivos apagados com a foto ou com o perfil, quando nenhuma outra linha os usa.
+- Migração `AddBodyEvolution` (colunas novas e duas tabelas; `BodyMeasurements` recriada pelo EF Core com os dados copiados);
+  backup formato 5 (formatos 1 a 4 continuam aceitos); CSV de peso com as colunas novas; medidas no perfil de exemplo.
+- Não incluído: medidas e fotos importadas de outros apps (a estrutura de origem já existe; a importação vem com a fase 3).
+
+### Fase 3 — saúde (entregue com pendências externas)
+
+- **Atividade diária** (`DailyHealthValues`): passos, distância, energia ativa e frequência cardíaca de repouso e média, uma linha
+  por dia, métrica e **fonte**; para cada dia e métrica vale uma fonte só (digitado › Health Connect/HealthKit › Samsung
+  reservado › arquivo), **nunca somadas** (`ActivitySourcePolicy`, Domain). Médias só com dias que têm dado.
+- **Atividades físicas** (`ActivitySessions`): caminhada, corrida, bicicleta e outros 14 tipos, com início, fim e valores
+  opcionais; digitadas (corrigíveis) ou importadas (só leitura, uma vez por registro da origem). A que coincide com um treino
+  concluído do GymTrack é sinalizada, nunca somada.
+- **Health Connect** (Android 14+, API do sistema, só leitura): escolha de categorias, permissões pedidas só ao ligar, tela de
+  privacidade exigida pelo Health Connect, atualização ao abrir/voltar (no mínimo a cada 15 min) com espelho dos últimos 30 dias e
+  recuperação de até 365 dias, histórico de 1, 2 ou 5 anos com a permissão própria (blocos de 30 dias, só acrescenta), permissões
+  retiradas sem apagar nada, sincronização fixada no perfil de origem, **um perfil por aparelho**, registro de importações,
+  desligar mantendo ou apagando e "Apagar dados importados". Peso, gordura e massa magra entram em `BodyMeasurements`.
+- **CSV de atividade** (importar e exportar nos dois apps; mesmas colunas, formato do Excel pt-BR ou em inglês, reimportar não
+  duplica, exclusão própria).
+- **Telas**: Evolução › Atividade (hoje, 30 dias, gráficos, listas), dia, atividade física e Integrações, no celular e no
+  computador (que não lê plataformas: os dados do celular chegam pelo backup, só leitura). Registros de peso importados ficam só
+  leitura. Dados de exemplo com 30 dias de atividade e 3 atividades.
+- **Correção**: campos inteiros aceitam separador de milhar ("9.500" passos = 9500, antes viravam 10) nos dois apps.
+- Migração `AddDailyActivity` (só cria as quatro tabelas); backup formato 6 (formatos 1 a 5 continuam aceitos).
+- **Pendências externas**: executar num aparelho Android 14+ real (permissões, tela de privacidade, dados reais); HealthKit (Mac
+  com Xcode, conta Apple, iPhone — veja docs/integracoes-saude.md); declaração de apps de saúde e política de privacidade pública
+  para a Google Play (D16, depende de autorização).
+- Não incluído: Android 10 a 13 (a biblioteca Jetpack do Health Connect conflita com as dependências do MAUI; esses aparelhos usam
+  o CSV), leitura em segundo plano, espelho de remoções com mais de 30 dias e arquivo exportado do app Saúde do iPhone.
+
 ## Próximas etapas da evolução (plano aprovado)
 
 Cada etapa termina com os três projetos de teste passando e uma versão utilizável. Depois da etapa 1, as etapas 2, 3 e 6 podem
@@ -86,18 +154,19 @@ andar em paralelo.
 | Etapa | Entrega | Depende de |
 |---|---|---|
 | ~~2 — Corpo e peso~~ | Entregue na 1.5: histórico de peso e gordura corporal, Evolução › Corpo, CSV de peso | 1 |
-| 3 — Passos manuais e por arquivo | Passos por dia, semana e mês, médias, importação CSV, cartão Hoje | 1; D15 |
-| 4 — Health Connect | Leitura de passos, peso e treinos no Android (prova técnica do binding antes), política de privacidade | 3; D6, D7, D12, D13, D16 |
-| 5 — HealthKit | Leitura no iPhone (exige Mac, iPhone e conta Apple) | 4 |
+| ~~3 — Passos manuais e por arquivo~~ | Entregue na fase 3 do 2.0: atividade diária digitada e por CSV, Evolução › Atividade | 1; D15 |
+| ~~4 — Health Connect~~ | Entregue na fase 3 do 2.0 (Android 14+; falta executar num aparelho real e publicar a política de privacidade, D16) | 3; D6, D7, D12, D13, D16 |
+| 5 — HealthKit | Leitura no iPhone (exige Mac, iPhone e conta Apple); contrato e regras já prontos | 4 |
 | 6 — Alimentação | Diário alimentar offline com a TACO e alimentos próprios | 1; D9 |
 | 7 — Energia e balanço | Gasto basal estimado + calorias ativas, sem dupla contagem, sempre marcado como estimativa | 2, 3 e 6; D14 |
-| 8 — Atividades importadas | Treinos do Health Connect e do HealthKit, sobreposições, arquivo do app Saúde | 4 ou 5, e 7 |
+| 8 — Atividades importadas | Health Connect e sobreposição com treinos entregues na fase 3; faltam HealthKit e o arquivo do app Saúde | 4 ou 5, e 7 |
 | 9 — Samsung Health Data SDK (condicional) | Só com parceria aprovada e necessidade não coberta pelo Health Connect | D8 |
 
 ## Próximos passos recomendados
 
 1. **Testar em um celular real** (Android 10+). A interface foi conferida em emulador Android 12 com CPU emulada por software
-   (lento, mas fiel ao layout); desempenho e cronômetro com tela bloqueada devem ser validados no aparelho.
+   (lento, mas fiel ao layout); desempenho e cronômetro com tela bloqueada devem ser validados no aparelho. Num Android 14+,
+   conferir também o Health Connect: pedido de permissões, tela de privacidade, atualização, histórico e dados do Samsung Health.
 2. **Chave de assinatura própria** antes de usar o app no dia a dia (atualizações exigem a mesma chave — ver README).
 3. **Imagens reais dos exercícios** com licença verificável (domínio público, CC0/CC BY com atribuição real ou fotos próprias):
    arquivos em `Resources/Raw/media/bundled/exercises/` + entradas em `Seed/media-manifest.json` (incrementar `version`).
@@ -120,11 +189,11 @@ andar em paralelo.
 
 | Funcionalidade | Como a arquitetura ajuda |
 |---|---|
-| Android Health Connect | Sessões com início/fim/duração/volume prontos para exportar como "exercise sessions"; exigirá permissões próprias |
+| Gravar treinos no Health Connect | A leitura foi entregue na fase 3; gravar os treinos do GymTrack como "exercise sessions" exigiria permissões de escrita próprias e cuidado para não importá-los de volta |
 | Smartwatch (Wear OS) | Cronômetro baseado em horário de término (UTC) e casos de uso independentes da UI |
 | Sincronização em nuvem / Google Drive | GUID v7 em todas as entidades, `CreatedAt/UpdatedAt`, backup completo em JSON versionado |
 | Backend ASP.NET Core + autenticação | Repositórios e `IUnitOfWorkFactory` isolam o EF Core; DTOs da camada Application reutilizáveis |
-| Outras medidas corporais (cintura, braço...) e fotos de evolução | Peso e % de gordura já têm tabela própria (`BodyMeasurements`, 1.5); novas medidas entram como colunas ou tabela pessoal (`IProfileOwned`) com migração; mídia local já tem armazenamento e backup |
+| ~~Outras medidas corporais e fotos de evolução~~ | Entregues na fase 2 do 2.0 (`BodyCircumferences`, `ProgressPhotos`) |
 | Desbloqueio por biometria, backup e mescla de um único perfil | Perfis com PIN e backup com todos os perfis (formato 2 em diante) já separam os dados por `ProfileId` |
 | IA para análise de desempenho | Séries planas (`SetRecord`) e métricas por tipo de exercício já calculadas no domínio |
 | Versão web | Domain/Application são bibliotecas .NET puras, sem dependência de MAUI |

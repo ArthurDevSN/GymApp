@@ -4,6 +4,7 @@
              xmlns:c="using:GymTrack.Desktop.Controls"
              xmlns:h="using:GymTrack.Mobile.Helpers"
              xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             xmlns:t="using:GymTrack.Application.Text"
              x:Class="GymTrack.Desktop.Views.ProgressPage"
              x:DataType="vm:ProgressViewModel">
     <ScrollViewer>
@@ -14,10 +15,34 @@
                 </c:PageHeader.Actions>
             </c:PageHeader>
 
-            <ItemsControl ItemsSource="{Binding Ranges}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}" />
+            <ItemsControl ItemsSource="{Binding Ranges}" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource ChipPanel}"
+                          IsVisible="{Binding ShowRanges}" />
 
-            <!-- ===== Corpo: peso e gordura corporal ===== -->
+            <!-- ===== Corpo: peso, tendência e composição; atalhos para medidas e fotos ===== -->
             <StackPanel Spacing="20" IsVisible="{Binding IsBody}">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                    <Button Classes="item" Padding="16,14" Command="{Binding OpenMeasurementsCommand}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <TextBlock Classes="icon accent" Text="{x:Static h:Icons.TapeMeasure}" FontSize="26" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Classes="body semibold" Text="Medidas" />
+                                <TextBlock Classes="small trim" Text="Cintura, abdômen, braços, coxas e outras circunferências" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Button Grid.Column="1" Classes="item" Padding="16,14" Command="{Binding OpenPhotosCommand}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Camera}" FontSize="26" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Classes="body semibold" Text="Fotos de evolução" />
+                                <TextBlock Classes="small trim" Text="Frente, lado e costas ao longo do tempo, com comparação" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                </Grid>
+
                 <Border Classes="card" Padding="24" IsVisible="{Binding ShowNoBodyData}">
                     <StackPanel Spacing="8">
                         <TextBlock Classes="icon" Text="{x:Static h:Icons.Weight}" FontSize="44" HorizontalAlignment="Left" />
@@ -55,6 +80,8 @@
                                                     TooltipPosition="Top" IsVisible="{Binding HasWeightChart}" />
                                 <TextBlock Classes="caption wrap" Margin="8,0" IsVisible="{Binding ShowNoWeightInRange}"
                                            Text="Nenhum peso registrado no período selecionado." />
+                                <TextBlock Classes="caption wrap" Margin="8,0" IsVisible="{Binding HasWeightChart}"
+                                           Text="Linha contínua: peso de cada dia · tracejada: tendência" />
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="1" Classes="card" Padding="12,16">
@@ -66,6 +93,39 @@
                                            Text="Nenhuma medida de gordura corporal no período selecionado. Ela é opcional em cada registro." />
                             </StackPanel>
                         </Border>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="section" Text="Tendência do peso" />
+                            <Border Classes="card" Padding="20,8">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding TrendLines}" ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                                    <TextBlock Classes="small wrap" Margin="0,6,0,10" Text="{x:Static t:BodyText.TrendExplanation}" />
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Spacing="10" Margin="0,10,0,0" IsVisible="{Binding HasComposition}">
+                                <TextBlock Classes="section" Text="Composição corporal" />
+                                <Border Classes="card" Padding="20,8">
+                                    <StackPanel>
+                                        <ItemsControl ItemsSource="{Binding CompositionLines}" ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                                        <TextBlock Classes="small wrap" Margin="0,6,0,10" Text="{Binding CompositionCaption}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="10">
+                            <TextBlock Classes="section" Text="Evolução pela tendência" />
+                            <Border Classes="card" Padding="20,8">
+                                <ItemsControl ItemsSource="{Binding WindowLines}" ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                            </Border>
+                            <StackPanel Spacing="10" Margin="0,10,0,0" IsVisible="{Binding HasComparison}">
+                                <TextBlock Classes="section" Text="Comparação com o período anterior" />
+                                <Border Classes="card" Padding="20,8">
+                                    <ItemsControl ItemsSource="{Binding ComparisonLines}" ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
                     </Grid>
 
                     <Grid ColumnDefinitions="*,Auto" MinHeight="36">
@@ -85,6 +145,160 @@
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                 </StackPanel>
+            </StackPanel>
+
+            <!-- ===== Atividade: passos, energia ativa e atividades físicas dos últimos 30 dias ===== -->
+            <StackPanel Spacing="20" IsVisible="{Binding IsActivity}">
+                <Border Classes="card" Padding="24" IsVisible="{Binding ShowNoActivity}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="icon" Text="{x:Static h:Icons.Walk}" FontSize="44" HorizontalAlignment="Left" />
+                        <TextBlock Classes="h3" Text="Nenhuma atividade registrada" />
+                        <TextBlock Classes="body secondary wrap"
+                                   Text="Registre os passos do dia e as atividades físicas fora da musculação ou importe um arquivo CSV em Integrações. O que o celular importa das plataformas de saúde chega aqui pelo backup." />
+                        <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,8,0,0">
+                            <Button Classes="primary" Content="Registrar o dia" Command="{Binding RegisterActivityDayCommand}" />
+                            <Button Classes="outline" Content="Nova atividade física" Command="{Binding NewActivitySessionCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Spacing="20" IsVisible="{Binding HasActivity}">
+                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="16">
+                        <Button Classes="item" Padding="20,16" Command="{Binding RegisterActivityDayCommand}" VerticalAlignment="Stretch"
+                                ToolTip.Tip="Clique para registrar ou corrigir o dia de hoje">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="overline" Text="HOJE" />
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Steps}" FontSize="30" VerticalAlignment="Center" />
+                                    <TextBlock Classes="huge num" Text="{Binding TodaySteps}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Classes="body secondary wrap" Text="{Binding TodayCaption}" />
+                                <ProgressBar Value="{Binding GoalProgress}" Maximum="1" IsVisible="{Binding HasGoal}" />
+                                <TextBlock Classes="small wrap" Text="{Binding TodayDetails}" IsVisible="{Binding HasTodayDetails}" />
+                            </StackPanel>
+                        </Button>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding ActivityStats}" ItemTemplate="{StaticResource StatTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3" ColumnSpacing="12" RowSpacing="12" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                        <TextBlock Classes="section" Text="Últimos 30 dias" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                            <Button Classes="outline" Content="Nova atividade física" Command="{Binding NewActivitySessionCommand}" />
+                            <Button Classes="primary" Command="{Binding RegisterActivityDayCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Classes="icon small" Text="{x:Static h:Icons.Plus}" Foreground="{StaticResource OnAccentBrush}" />
+                                    <TextBlock Text="Registrar o dia" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                        <Border Classes="card" Padding="12,16">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="overline" Text="PASSOS POR DIA" Margin="8,0" />
+                                <lvc:CartesianChart Height="220" Series="{Binding StepsSeries}" XAxes="{Binding StepsX}" YAxes="{Binding StepsY}"
+                                                    TooltipPosition="Top" IsVisible="{Binding HasStepsChart}" />
+                                <TextBlock Classes="caption wrap" Margin="8,0" IsVisible="{Binding !HasStepsChart}"
+                                           Text="Nenhum passo nos últimos 30 dias." />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Classes="card" Padding="12,16">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="overline" Text="ENERGIA ATIVA POR DIA (KCAL)" Margin="8,0" />
+                                <lvc:CartesianChart Height="220" Series="{Binding EnergySeries}" XAxes="{Binding EnergyX}" YAxes="{Binding EnergyY}"
+                                                    TooltipPosition="Top" IsVisible="{Binding HasEnergyChart}" />
+                                <TextBlock Classes="caption wrap" Margin="8,0" IsVisible="{Binding !HasEnergyChart}"
+                                           Text="Nenhuma energia ativa nos últimos 30 dias." />
+                                <TextBlock Classes="small wrap" Margin="8,0" Text="{Binding EnergyExplanation}" IsVisible="{Binding HasEnergyChart}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="section" Text="Atividades físicas" />
+                            <TextBlock Classes="caption" Text="Nenhuma atividade física registrada." IsVisible="{Binding !HasRecentSessions}" />
+                            <ItemsControl ItemsSource="{Binding RecentSessions}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="10" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ActivitySessionRow">
+                                        <Button Classes="item" Padding="14,10"
+                                                Command="{Binding $parent[ItemsControl].((vm:ProgressViewModel)DataContext).OpenActivitySessionCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                                <TextBlock Classes="icon accent" Text="{Binding Icon}" VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="1" Spacing="1">
+                                                    <TextBlock Classes="body semibold trim" Text="{Binding Title}" />
+                                                    <TextBlock Classes="small trim" Text="{Binding Details}" />
+                                                    <TextBlock Classes="small trim" FontSize="11" Text="{Binding Meta}" />
+                                                    <TextBlock Classes="small wrap" FontSize="11" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="10">
+                            <TextBlock Classes="section" Text="Últimos dias" />
+                            <TextBlock Classes="caption" Text="Nenhum dia com atividade nos últimos 30 dias." IsVisible="{Binding !HasRecentDays}" />
+                            <ItemsControl ItemsSource="{Binding RecentDays}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="10" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ActivityDayRow">
+                                        <Button Classes="item" Padding="12"
+                                                Command="{Binding $parent[ItemsControl].((vm:ProgressViewModel)DataContext).OpenActivityDayCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                                <Border Classes="soft" Padding="8,6" Width="58" VerticalAlignment="Center">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Day}" FontSize="20" FontWeight="ExtraBold"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+                                                        <TextBlock Classes="small" FontSize="11" Text="{Binding Month}" HorizontalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Classes="body semibold num trim" Text="{Binding Main}" FontSize="16" />
+                                                    <TextBlock Classes="small trim" Text="{Binding Details}" IsVisible="{Binding HasDetails}" />
+                                                    <TextBlock Classes="small trim" FontSize="11" Text="{Binding Source}" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Classes="small wrap" Text="{Binding PolicyExplanation}" />
+                </StackPanel>
+
+                <Button Classes="item" Padding="16,14" Command="{Binding OpenIntegrationsCommand}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                        <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Link}" FontSize="26" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Classes="body semibold" Text="Integrações e importação" />
+                            <TextBlock Classes="small trim" Text="Arquivos CSV, dados vindos do celular e registro de importações" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
             </StackPanel>
 
             <!-- ===== Treino ===== -->

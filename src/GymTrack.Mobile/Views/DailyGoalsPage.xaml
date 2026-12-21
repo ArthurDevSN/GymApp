@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Metas diárias do perfil: todas opcionais, definidas pela pessoa (o app não calcula metas). -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            x:Class="GymTrack.Mobile.Views.DailyGoalsPage"
+            x:DataType="vm:DailyGoalsViewModel"
+            Title="Metas diárias">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
+            <Label Text="Defina só as metas que quiser acompanhar. Campos vazios ficam sem meta: o GymTrack não cria metas sozinho."
+                   Style="{StaticResource Secondary}" />
+
+            <Label Text="Atividade" Style="{StaticResource SectionTitle}" />
+            <Label Text="Passos por dia" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Entry Text="{Binding StepsText}" Placeholder="Ex.: 8000" Keyboard="Numeric" MaxLength="7" />
+            </Border>
+
+            <Label Text="Alimentação" Style="{StaticResource SectionTitle}" />
+            <Label Text="Calorias (kcal)" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Entry Text="{Binding CaloriesText}" Placeholder="Ex.: 2200" Keyboard="Numeric" MaxLength="5" />
+            </Border>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
+                <Label Text="Proteína (g)" Style="{StaticResource Overline}" />
+                <Label Grid.Column="1" Text="Carboidratos (g)" Style="{StaticResource Overline}" />
+                <Border Grid.Row="1" Style="{StaticResource Field}">
+                    <Entry Text="{Binding ProteinText}" Placeholder="Ex.: 130" Keyboard="Numeric" MaxLength="4" />
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
+                    <Entry Text="{Binding CarbsText}" Placeholder="Ex.: 250" Keyboard="Numeric" MaxLength="4" />
+                </Border>
+                <Label Grid.Row="2" Text="Gorduras (g)" Style="{StaticResource Overline}" />
+                <Label Grid.Row="2" Grid.Column="1" Text="Fibras (g)" Style="{StaticResource Overline}" />
+                <Border Grid.Row="3" Style="{StaticResource Field}">
+                    <Entry Text="{Binding FatText}" Placeholder="Ex.: 70" Keyboard="Numeric" MaxLength="4" />
+                </Border>
+                <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource Field}">
+                    <Entry Text="{Binding FiberText}" Placeholder="Ex.: 30" Keyboard="Numeric" MaxLength="4" />
+                </Border>
+            </Grid>
+            <Label Text="Se tiver orientação de um nutricionista, use as metas dele." Style="{StaticResource Caption}" />
+
+            <Label Text="Hidratação" Style="{StaticResource SectionTitle}" />
+            <Label Text="Água (ml)" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Entry Text="{Binding WaterText}" Placeholder="Ex.: 2500" Keyboard="Numeric" MaxLength="6" />
+            </Border>
+
+            <Button Text="Salvar metas" Command="{Binding SaveCommand}" Margin="0,14,0,0" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

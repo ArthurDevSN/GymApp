@@ -80,7 +80,21 @@
             <Border Style="{StaticResource Field}">
                 <Picker ItemsSource="{Binding GoalNames}" SelectedIndex="{Binding GoalIndex}" Title="Objetivo" />
             </Border>
-            <Label Text="Nascimento, sexo biológico, altura, peso e objetivo são opcionais e ficam só neste aparelho." Style="{StaticResource Caption}" />
+            <Label Text="Experiência com musculação" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Picker ItemsSource="{Binding ExperienceNames}" SelectedIndex="{Binding ExperienceIndex}" Title="Experiência com musculação" />
+            </Border>
+            <Label Text="Unidade de peso" Style="{StaticResource Overline}" />
+            <Border Style="{StaticResource Field}">
+                <Picker ItemsSource="{Binding UnitNames}" SelectedIndex="{Binding UnitIndex}" Title="Unidade de peso" />
+            </Border>
+            <Label Text="Nascimento, sexo biológico, altura, peso, objetivo e experiência são opcionais e ficam só neste aparelho." Style="{StaticResource Caption}" />
+
+            <!-- Perfil em uso: metas diárias e resumo individual -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,8,0,0" IsVisible="{Binding IsEditing}">
+                <Button Text="Metas diárias" Style="{StaticResource SecondaryButton}" Command="{Binding OpenGoalsCommand}" />
+                <Button Grid.Column="1" Text="Resumo do perfil" Style="{StaticResource SecondaryButton}" Command="{Binding OpenSummaryCommand}" />
+            </Grid>
 
             <Button Text="{Binding SaveText}" Command="{Binding SaveCommand}" Margin="0,14,0,0" />
             <Button Text="Restaurar um backup" Style="{StaticResource GhostButton}" Command="{Binding RestoreBackupCommand}"

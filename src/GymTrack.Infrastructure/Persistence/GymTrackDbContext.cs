@@ -78,6 +78,12 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
     public DbSet<WorkoutSessionSet> SessionSets => Set<WorkoutSessionSet>();
     public DbSet<PersonalRecord> PersonalRecords => Set<PersonalRecord>();
     public DbSet<BodyMeasurement> BodyMeasurements => Set<BodyMeasurement>();
+    public DbSet<BodyCircumference> BodyCircumferences => Set<BodyCircumference>();
+    public DbSet<ProgressPhoto> ProgressPhotos => Set<ProgressPhoto>();
+    public DbSet<DailyHealthValue> DailyHealthValues => Set<DailyHealthValue>();
+    public DbSet<ActivitySession> ActivitySessions => Set<ActivitySession>();
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<HealthConnection> HealthConnections => Set<HealthConnection>();
     public DbSet<DeviceSettings> Settings => Set<DeviceSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -277,18 +283,112 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
         {
             e.ToTable("BodyMeasurements", t =>
             {
-                t.HasCheckConstraint("CK_BodyMeasurements_HasValue", "\"WeightKg\" IS NOT NULL OR \"BodyFatPercent\" IS NOT NULL");
+                t.HasCheckConstraint("CK_BodyMeasurements_HasValue",
+                    "\"WeightKg\" IS NOT NULL OR \"BodyFatPercent\" IS NOT NULL OR \"LeanMassKg\" IS NOT NULL OR \"FatMassKg\" IS NOT NULL OR \"MuscleMassKg\" IS NOT NULL");
                 t.HasCheckConstraint("CK_BodyMeasurements_Weight", "\"WeightKg\" IS NULL OR (\"WeightKg\" > 0 AND \"WeightKg\" <= 1000)");
                 t.HasCheckConstraint("CK_BodyMeasurements_BodyFat", "\"BodyFatPercent\" IS NULL OR \"BodyFatPercent\" BETWEEN 0 AND 100");
+                t.HasCheckConstraint("CK_BodyMeasurements_LeanMass", "\"LeanMassKg\" IS NULL OR (\"LeanMassKg\" > 0 AND \"LeanMassKg\" <= 1000)");
+                t.HasCheckConstraint("CK_BodyMeasurements_FatMass", "\"FatMassKg\" IS NULL OR (\"FatMassKg\" > 0 AND \"FatMassKg\" <= 1000)");
+                t.HasCheckConstraint("CK_BodyMeasurements_MuscleMass", "\"MuscleMassKg\" IS NULL OR (\"MuscleMassKg\" > 0 AND \"MuscleMassKg\" <= 1000)");
                 t.HasCheckConstraint("CK_BodyMeasurements_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
             });
             e.Property(x => x.ExternalId).HasMaxLength(BodyMeasurement.ExternalIdMaxLength);
             e.Property(x => x.Origin).HasMaxLength(BodyMeasurement.OriginMaxLength);
+            e.Property(x => x.Notes).HasMaxLength(BodyMeasurement.NotesMaxLength);
             OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
             e.HasIndex(x => new { x.ProfileId, x.MeasuredOn });
             // O mesmo registro de origem entra uma única vez por perfil (reimportar não duplica).
             e.HasIndex(x => new { x.ProfileId, x.Source, x.ExternalId }).IsUnique().HasFilter("\"ExternalId\" IS NOT NULL");
             e.HasIndex(x => x.IsSample);
+        });
+
+        m.Entity<BodyCircumference>(e =>
+        {
+            e.ToTable("BodyCircumferences", t =>
+            {
+                t.HasCheckConstraint("CK_BodyCircumferences_Value", "\"ValueCm\" > 0 AND \"ValueCm\" <= 400");
+                t.HasCheckConstraint("CK_BodyCircumferences_Site", "\"Site\" BETWEEN 1 AND 12");
+                t.HasCheckConstraint("CK_BodyCircumferences_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+            });
+            e.Property(x => x.ExternalId).HasMaxLength(BodyMeasurement.ExternalIdMaxLength);
+            e.Property(x => x.Origin).HasMaxLength(BodyMeasurement.OriginMaxLength);
+            OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
+            // Uma medida digitada por local e por dia; importações têm a própria chave de origem.
+            e.HasIndex(x => new { x.ProfileId, x.MeasuredOn, x.Site }).IsUnique().HasFilter("\"Source\" = 1");
+            e.HasIndex(x => new { x.ProfileId, x.Source, x.ExternalId }).IsUnique().HasFilter("\"ExternalId\" IS NOT NULL");
+            e.HasIndex(x => x.IsSample);
+        });
+
+        m.Entity<ProgressPhoto>(e =>
+        {
+            e.ToTable("ProgressPhotos", t => t.HasCheckConstraint("CK_ProgressPhotos_Category", "\"Category\" IN (1, 2, 3)"));
+            e.Property(x => x.FilePath).HasMaxLength(ProgressPhoto.FilePathMaxLength).IsRequired();
+            e.Property(x => x.Notes).HasMaxLength(ProgressPhoto.NotesMaxLength);
+            OwnedByProfile(e, indexed: false);
+            e.HasIndex(x => new { x.ProfileId, x.TakenOn });
+        });
+
+        m.Entity<DailyHealthValue>(e =>
+        {
+            e.ToTable("DailyHealthValues", t =>
+            {
+                t.HasCheckConstraint("CK_DailyHealthValues_Metric", "\"Metric\" BETWEEN 1 AND 5");
+                t.HasCheckConstraint("CK_DailyHealthValues_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+                t.HasCheckConstraint("CK_DailyHealthValues_Value", "\"Value\" >= 0 AND \"Value\" <= 500000");
+            });
+            e.Property(x => x.Origin).HasMaxLength(DailyHealthValue.OriginMaxLength);
+            OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
+            // Uma linha por dia, métrica e fonte: reimportar atualiza em vez de duplicar, e as fontes ficam separadas.
+            e.HasIndex(x => new { x.ProfileId, x.Date, x.Metric, x.Source }).IsUnique();
+            e.HasIndex(x => x.IsSample);
+        });
+
+        m.Entity<ActivitySession>(e =>
+        {
+            e.ToTable("ActivitySessions", t =>
+            {
+                t.HasCheckConstraint("CK_ActivitySessions_Period", "\"EndedAt\" >= \"StartedAt\"");
+                t.HasCheckConstraint("CK_ActivitySessions_Kind", "\"Kind\" BETWEEN 1 AND 16 OR \"Kind\" = 99");
+                t.HasCheckConstraint("CK_ActivitySessions_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+                t.HasCheckConstraint("CK_ActivitySessions_Distance", "\"DistanceMeters\" IS NULL OR \"DistanceMeters\" BETWEEN 0 AND 1000000");
+                t.HasCheckConstraint("CK_ActivitySessions_Energy", "\"ActiveEnergyKcal\" IS NULL OR \"ActiveEnergyKcal\" BETWEEN 0 AND 20000");
+                t.HasCheckConstraint("CK_ActivitySessions_Steps", "\"Steps\" IS NULL OR \"Steps\" BETWEEN 0 AND 200000");
+                t.HasCheckConstraint("CK_ActivitySessions_HeartRate", "\"AverageHeartRate\" IS NULL OR \"AverageHeartRate\" BETWEEN 20 AND 250");
+            });
+            e.Property(x => x.Title).HasMaxLength(ActivitySession.TitleMaxLength);
+            e.Property(x => x.Notes).HasMaxLength(ActivitySession.NotesMaxLength);
+            e.Property(x => x.ExternalId).HasMaxLength(ActivitySession.ExternalIdMaxLength);
+            e.Property(x => x.Origin).HasMaxLength(ActivitySession.OriginMaxLength);
+            e.Ignore(x => x.Duration);
+            OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
+            e.HasIndex(x => new { x.ProfileId, x.Date });
+            e.HasIndex(x => new { x.ProfileId, x.Source, x.ExternalId }).IsUnique().HasFilter("\"ExternalId\" IS NOT NULL");
+            e.HasIndex(x => x.IsSample);
+        });
+
+        m.Entity<ImportBatch>(e =>
+        {
+            e.ToTable("ImportBatches", t =>
+            {
+                t.HasCheckConstraint("CK_ImportBatches_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+                t.HasCheckConstraint("CK_ImportBatches_Kind", "\"Kind\" BETWEEN 1 AND 3");
+                t.HasCheckConstraint("CK_ImportBatches_Status", "\"Status\" BETWEEN 1 AND 3");
+            });
+            e.Property(x => x.Origin).HasMaxLength(ImportBatch.OriginMaxLength);
+            e.Property(x => x.Message).HasMaxLength(ImportBatch.MessageMaxLength);
+            OwnedByProfile(e, indexed: false);
+            e.HasIndex(x => new { x.ProfileId, x.StartedAt });
+        });
+
+        m.Entity<HealthConnection>(e =>
+        {
+            e.ToTable("HealthConnections", t => t.HasCheckConstraint("CK_HealthConnections_Provider", "\"Provider\" IN (3, 4)"));
+            e.Property(x => x.DeviceInstallationId).HasMaxLength(HealthConnection.DeviceIdMaxLength).IsRequired();
+            OwnedByProfile(e, indexed: false);
+            // Uma ligação por perfil e plataforma, e um perfil por plataforma em cada aparelho: os dados de saúde
+            // do aparelho são de uma pessoa só.
+            e.HasIndex(x => new { x.ProfileId, x.Provider }).IsUnique();
+            e.HasIndex(x => new { x.Provider, x.DeviceInstallationId }).IsUnique();
         });
 
         m.Entity<Profile>(e =>

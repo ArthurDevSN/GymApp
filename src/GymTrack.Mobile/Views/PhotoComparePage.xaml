@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Duas fotos de evolução lado a lado, com intervalo e peso de cada dia. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            x:Class="GymTrack.Mobile.Views.PhotoComparePage"
+            x:DataType="vm:PhotoCompareViewModel"
+            Title="Comparar fotos">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="10">
+            <Label Text="Adicione pelo menos duas fotos para comparar." Style="{StaticResource Secondary}" IsVisible="{Binding NotEnough}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding NotEnough, Converter={StaticResource Not}}">
+                <Border Style="{StaticResource Field}">
+                    <Picker ItemsSource="{Binding Options}" SelectedIndex="{Binding FirstIndex}" Title="Primeira foto" />
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Field}">
+                    <Picker ItemsSource="{Binding Options}" SelectedIndex="{Binding SecondIndex}" Title="Segunda foto" />
+                </Border>
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding HasComparison}">
+                <VerticalStackLayout Spacing="4">
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <Image Source="{Binding FirstImage}" Aspect="AspectFit" HeightRequest="300" />
+                    </Border>
+                    <Label Text="{Binding FirstTitle}" Style="{StaticResource Caption}" HorizontalOptions="Center" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <Image Source="{Binding SecondImage}" Aspect="AspectFit" HeightRequest="300" />
+                    </Border>
+                    <Label Text="{Binding SecondTitle}" Style="{StaticResource Caption}" HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </Grid>
+            <Border Style="{StaticResource Card}" Padding="14,6" IsVisible="{Binding HasComparison}">
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+            </Border>
+            <Label Text="Escolha duas fotos diferentes." Style="{StaticResource Caption}"
+                   IsVisible="{Binding HasComparison, Converter={StaticResource Not}}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

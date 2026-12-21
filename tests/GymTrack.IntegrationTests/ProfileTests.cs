@@ -6,6 +6,7 @@ using GymTrack.Application.Services;
 using GymTrack.Domain.Common;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
+using GymTrack.Infrastructure.Backup;
 using GymTrack.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -192,7 +193,9 @@ public class ProfileIsolationTests
         var personal = typeof(IProfileOwned).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IProfileOwned).IsAssignableFrom(t))
             .ToList();
-        Assert.Equal(11, personal.Count); // 8 tabelas do treino + preferências + camada pessoal dos exercícios + peso
+        // 8 tabelas do treino + preferências + camada pessoal dos exercícios + peso + medidas + fotos de evolução
+        // + atividade diária, atividades físicas, registro de importações e ligações com plataformas de saúde
+        Assert.Equal(17, personal.Count);
 
         foreach (var type in personal)
         {
@@ -210,7 +213,7 @@ public class ProfileIsolationTests
         // Toda tabela que aponta para Profiles tem filtro (as do treino e as linhas com dono da biblioteca).
         foreach (var entity in db.Model.GetEntityTypes().Where(t => t.GetForeignKeys().Any(fk => fk.PrincipalEntityType.ClrType == typeof(Profile))))
             Assert.True(entity.GetDeclaredQueryFilters().Any(), $"{entity.ClrType.Name} aponta para Profiles sem filtro global.");
-        Assert.Equal(13, Profiles.ProfileColumns(db.Model).Count); // 11 pessoais + dono de exercícios e de mídias
+        Assert.Equal(19, Profiles.ProfileColumns(db.Model).Count); // 17 pessoais + dono de exercícios e de mídias
     }
 
     [Fact]
@@ -502,7 +505,7 @@ public class ProfilePinAndDeletionTests
             (await profiles.GetAsync(p.B))!.PhotoPath!
         };
         Assert.All(filesB, f => Assert.True(storage.Exists(f)));
-        Assert.Equal(new ProfileDataCounts(1, 1, 1, 1), await profiles.CountDataAsync(p.B)); // treinos concluídos
+        Assert.Equal(new ProfileDataCounts(1, 1, 1, 1, 0, 0), await profiles.CountDataAsync(p.B)); // treinos concluídos
 
         await Assert.ThrowsAsync<ValidationException>(() => profiles.DeleteAsync(p.B, "Perfil", "8642")); // nome errado
         await Assert.ThrowsAsync<ValidationException>(() => profiles.DeleteAsync(p.B, Profiles.NameB, "0000")); // PIN errado
@@ -616,7 +619,7 @@ public class MultiProfileBackupTests
         var backup = app.Get<IBackupService>();
         var path = await backup.CreateBackupAsync(Path.Combine(app.Root, "export"));
         var info = await backup.InspectAsync(path);
-        Assert.Equal(3, info.FormatVersion);
+        Assert.Equal(BackupService.CurrentFormatVersion, info.FormatVersion);
         Assert.Equal(3, info.BodyMeasurements); // 1 de A + 2 de B
         Assert.Equal(new[] { TestApp.DefaultProfileName, Profiles.NameB, "C" }.Order(), info.ProfileNames.Order());
 

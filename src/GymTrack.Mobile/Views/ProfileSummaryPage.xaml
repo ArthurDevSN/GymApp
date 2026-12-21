@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Resumo individual do perfil em uso: dados pessoais, metas, corpo e treinos. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            x:Class="GymTrack.Mobile.Views.ProfileSummaryPage"
+            x:DataType="vm:ProfileSummaryViewModel"
+            Title="Resumo do perfil">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="10">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                <Border Style="{StaticResource Avatar}" WidthRequest="64" HeightRequest="64" StrokeShape="RoundRectangle 32">
+                    <Grid>
+                        <Label Text="{Binding Initials}" Style="{StaticResource AvatarInitials}" FontSize="22" />
+                        <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                    </Grid>
+                </Border>
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="{Binding Name}" Style="{StaticResource H2}" LineBreakMode="TailTruncation" />
+                    <Label Text="{Binding Since}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <Label Text="Dados pessoais" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}" Padding="14,6">
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Personal}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+            </Border>
+            <Button Text="Editar perfil" Style="{StaticResource SecondaryButton}" Command="{Binding EditProfileCommand}" />
+
+            <Label Text="Metas diárias" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}" Padding="14,6">
+                <VerticalStackLayout>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Goals}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}"
+                                         IsVisible="{Binding HasGoals}" />
+                    <Label Text="Nenhuma meta definida. As metas são opcionais e você escolhe os valores." Style="{StaticResource Caption}"
+                           Padding="0,8" IsVisible="{Binding HasGoals, Converter={StaticResource Not}}" />
+                </VerticalStackLayout>
+            </Border>
+            <Button Text="Definir metas" Style="{StaticResource SecondaryButton}" Command="{Binding EditGoalsCommand}" />
+
+            <Label Text="Corpo" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}" Padding="14,6">
+                <VerticalStackLayout>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Body}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}"
+                                         IsVisible="{Binding HasBody}" />
+                    <Label Text="Nenhum peso registrado ainda." Style="{StaticResource Caption}" Padding="0,8"
+                           IsVisible="{Binding HasBody, Converter={StaticResource Not}}" />
+                </VerticalStackLayout>
+            </Border>
+            <Button Text="Registrar peso" Style="{StaticResource SecondaryButton}" Command="{Binding RegisterWeightCommand}" />
+
+            <Label Text="Treinos" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}" Padding="14,6">
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Training}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

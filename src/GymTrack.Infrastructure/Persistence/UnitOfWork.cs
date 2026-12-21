@@ -18,6 +18,12 @@ internal sealed class UnitOfWork : IUnitOfWork
         Sessions = new SessionRepository(db);
         PersonalRecords = new PersonalRecordRepository(db);
         BodyMeasurements = new BodyMeasurementRepository(db);
+        BodyCircumferences = new BodyCircumferenceRepository(db);
+        ProgressPhotos = new ProgressPhotoRepository(db);
+        DailyHealthValues = new DailyHealthValueRepository(db);
+        ActivitySessions = new ActivitySessionRepository(db);
+        ImportBatches = new ImportBatchRepository(db);
+        HealthConnections = new HealthConnectionRepository(db);
         Settings = new SettingsRepository(db);
     }
 
@@ -29,6 +35,12 @@ internal sealed class UnitOfWork : IUnitOfWork
     public ISessionRepository Sessions { get; }
     public IPersonalRecordRepository PersonalRecords { get; }
     public IBodyMeasurementRepository BodyMeasurements { get; }
+    public IBodyCircumferenceRepository BodyCircumferences { get; }
+    public IProgressPhotoRepository ProgressPhotos { get; }
+    public IDailyHealthValueRepository DailyHealthValues { get; }
+    public IActivitySessionRepository ActivitySessions { get; }
+    public IImportBatchRepository ImportBatches { get; }
+    public IHealthConnectionRepository HealthConnections { get; }
     public ISettingsRepository Settings { get; }
 
     public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);

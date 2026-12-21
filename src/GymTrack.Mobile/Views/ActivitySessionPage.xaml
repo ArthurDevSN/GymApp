@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Atividade física: digitada (editável) ou importada (só consulta, acompanha a origem). -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.ActivitySessionPage"
+            x:DataType="vm:ActivitySessionViewModel"
+            Title="{Binding PageTitle}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
+            <!-- Importada: só consulta -->
+            <VerticalStackLayout Spacing="10" IsVisible="{Binding IsReadOnly}">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{Binding ReadOnlyTitle}" Style="{StaticResource H3}" />
+                        <Label Text="{Binding ReadOnlyWhen}" Style="{StaticResource Secondary}" />
+                        <Label Text="{Binding ReadOnlyDetails}" FontFamily="InterSemiBold" />
+                        <Label Text="{Binding ReadOnlyNotes}" Style="{StaticResource Caption}" IsVisible="{Binding HasReadOnlyNotes}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource CardAlt}" Padding="14,10">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="{x:Static h:Icons.Info}" Style="{StaticResource IconMuted}" VerticalOptions="Start" />
+                        <Label Grid.Column="1" Text="{Binding ReadOnlyNotice}" Style="{StaticResource Caption}" />
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Digitada -->
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding CanEdit}">
+                <Label Text="Tipo" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Field}">
+                    <Picker ItemsSource="{Binding KindNames}" SelectedIndex="{Binding KindIndex}" Title="Tipo de atividade" />
+                </Border>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="8" Margin="0,6,0,0">
+                    <Label Text="Data" Style="{StaticResource Overline}" />
+                    <Label Grid.Column="1" Text="Início" Style="{StaticResource Overline}" />
+                    <Border Grid.Row="1" Style="{StaticResource Field}">
+                        <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
+                        <TimePicker Time="{Binding Time}" Format="HH:mm" />
+                    </Border>
+                </Grid>
+
+                <Label Text="Duração (min)" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding DurationText}" Placeholder="Ex.: 45" Keyboard="Numeric" MaxLength="4" />
+                </Border>
+
+                <Label Text="Título" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding TitleText}" Placeholder="Opcional (ex.: Corrida no parque)" MaxLength="80" />
+                </Border>
+
+                <Label Text="Opcionais" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Grid ColumnDefinitions="*,140" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                    <Label Text="Distância (km)" VerticalOptions="Center" />
+                    <Border Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding DistanceText}" Placeholder="Ex.: 5,2" Keyboard="Numeric" MaxLength="7" HorizontalTextAlignment="End" />
+                    </Border>
+                    <Label Grid.Row="1" Text="Energia ativa (kcal)" VerticalOptions="Center" />
+                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding EnergyText}" Placeholder="Ex.: 320" Keyboard="Numeric" MaxLength="6" HorizontalTextAlignment="End" />
+                    </Border>
+                    <Label Grid.Row="2" Text="Passos" VerticalOptions="Center" />
+                    <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding StepsText}" Placeholder="Ex.: 6000" Keyboard="Numeric" MaxLength="6" HorizontalTextAlignment="End" />
+                    </Border>
+                    <Label Grid.Row="3" Text="FC média (bpm)" VerticalOptions="Center" />
+                    <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding HeartRateText}" Placeholder="Ex.: 140" Keyboard="Numeric" MaxLength="3" HorizontalTextAlignment="End" />
+                    </Border>
+                </Grid>
+
+                <Label Text="Observações" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Border Style="{StaticResource Field}">
+                    <Editor Text="{Binding NotesText}" Placeholder="Opcional" MaxLength="500" AutoSize="TextChanges" MinimumHeightRequest="48" />
+                </Border>
+                <Label Text="A energia ativa digitada aqui não entra no total do dia: o total diário vem da tela do dia ou da plataforma de saúde, sem somar fontes."
+                       Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                <Label Text="Atividade de exemplo: sai junto com os dados de exemplo." Style="{StaticResource Caption}" IsVisible="{Binding IsSample}" />
+            </VerticalStackLayout>
+
+            <Border Style="{StaticResource CardAlt}" Padding="14,10" IsVisible="{Binding HasOverlap}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Label Text="{x:Static h:Icons.Alert}" Style="{StaticResource IconAccent}" VerticalOptions="Start" />
+                    <Label Grid.Column="1" Text="{Binding OverlapWarning}" Style="{StaticResource Caption}" />
+                </Grid>
+            </Border>
+
+            <Button Text="Salvar" Command="{Binding SaveCommand}" Margin="0,14,0,0" IsVisible="{Binding CanEdit}" />
+            <Button Text="Excluir atividade" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

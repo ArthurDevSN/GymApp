@@ -100,4 +100,33 @@ public static class Icons
     public const string Format = "\U000F027B"; // mdi-format-list-numbered
     public const string Account = "\U000F0013"; // mdi-account-outline
     public const string Cellphone = "\U000F17FD"; // mdi-cellphone-check
+
+    // GymTrack 2.0 (corpo, saúde, alimentação, inteligência de treino e relatórios)
+    public const string Water = "\U000F01AB"; // mdi-cup-water
+    public const string WaterPlus = "\U000F150A"; // mdi-water-plus
+    public const string Food = "\U000F025B"; // mdi-food-apple
+    public const string Meal = "\U000F0A70"; // mdi-silverware-fork-knife
+    public const string Walk = "\U000F0583"; // mdi-walk
+    public const string Steps = "\U000F0DFA"; // mdi-shoe-print
+    public const string Camera = "\U000F0100"; // mdi-camera
+    public const string Images = "\U000F02F9"; // mdi-image-multiple
+    public const string TapeMeasure = "\U000F0B4D"; // mdi-tape-measure
+    public const string Human = "\U000F02E6"; // mdi-human
+    public const string Link = "\U000F0339"; // mdi-link-variant
+    public const string LinkOff = "\U000F0338"; // mdi-link-off
+    public const string Sync = "\U000F04E6"; // mdi-sync
+    public const string FilePdf = "\U000F0226"; // mdi-file-pdf-box
+    public const string Report = "\U000F09EE"; // mdi-file-document-outline
+    public const string WeightLifter = "\U000F115D"; // mdi-weight-lifter
+    public const string CalendarRange = "\U000F0679"; // mdi-calendar-range
+    public const string Timeline = "\U000F0BD1"; // mdi-timeline
+    public const string Dashboard = "\U000F056E"; // mdi-view-dashboard
+    public const string BellRing = "\U000F009E"; // mdi-bell-ring
+    public const string Scale = "\U000F0473"; // mdi-scale-bathroom
+    public const string Thermometer = "\U000F050F"; // mdi-thermometer
+    public const string Percent = "\U000F03F0"; // mdi-percent
+    public const string Tune = "\U000F062E"; // mdi-tune
+    public const string Lock = "\U000F033E"; // mdi-lock
+    public const string AccountDetails = "\U000F0631"; // mdi-account-details
+    public const string Battery = "\U000F12A5"; // mdi-battery-charging-medium
 }

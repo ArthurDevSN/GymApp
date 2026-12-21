@@ -84,6 +84,11 @@ public sealed class TestApp : IAsyncDisposable
         services.AddGymTrackInfrastructure(options);
         services.AddGymTrackApplication();
         services.AddSingleton(clock);
+        // Plataforma de saúde e instalação só dos testes (no app, cada sistema registra as suas).
+        services.AddSingleton<FakeHealthDataProvider>();
+        services.AddSingleton<IHealthDataProvider>(sp => sp.GetRequiredService<FakeHealthDataProvider>());
+        services.AddSingleton<FakeInstallation>();
+        services.AddSingleton<IAppInstallation>(sp => sp.GetRequiredService<FakeInstallation>());
         return services.BuildServiceProvider();
     }
 

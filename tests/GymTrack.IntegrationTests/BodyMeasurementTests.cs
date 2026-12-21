@@ -194,10 +194,23 @@ public class BodyMeasurementTests
         await Assert.ThrowsAsync<DomainException>(() => body.SaveEntryAsync(imported.Id, Entry(app, 0, 7, 80m)));
         var entry = Assert.Single(await body.ListEntriesAsync());
         Assert.Equal((DataSource.HealthConnect, "Balança da academia", 79.4m), (entry.Source, entry.Origin, entry.WeightKg));
-        Assert.EndsWith(";Balança da academia", (await app.Get<CsvExportService>().BuildWeightCsvAsync()).Split(Environment.NewLine)[1]);
+        Assert.EndsWith(";Balança da academia;;;;", (await app.Get<CsvExportService>().BuildWeightCsvAsync()).Split(Environment.NewLine)[1]);
 
-        await body.DeleteEntryAsync(imported.Id);
-        Assert.Empty(await body.ListEntriesAsync());
+        // Da plataforma de saúde: acompanha a origem (apagado aqui, voltaria na próxima atualização).
+        Assert.Contains("use o app de origem", (await Assert.ThrowsAsync<DomainException>(() => body.DeleteEntryAsync(imported.Id))).Message);
+        Assert.Single(await body.ListEntriesAsync());
+
+        // De arquivo: não se edita, mas pode ser excluído.
+        var file = Imported(78.9m);
+        file.Source = DataSource.FileImport;
+        await using (var db = app.CreateProfileDb())
+        {
+            db.BodyMeasurements.Add(file);
+            await db.SaveChangesAsync();
+        }
+        Assert.Contains("Você pode excluí-lo", (await Assert.ThrowsAsync<DomainException>(() => body.SaveEntryAsync(file.Id, Entry(app, 0, 7, 80m)))).Message);
+        await body.DeleteEntryAsync(file.Id);
+        Assert.Equal([imported.Id], (await body.ListEntriesAsync()).Select(e => e.Id));
     }
 
     [Fact]
@@ -227,15 +240,15 @@ public class BodyMeasurementTests
         await using var app = await TestApp.CreateAsync();
         var body = app.Get<BodyMeasurementService>();
         await body.SaveEntryAsync(null, Entry(app, 0, 6, 82.1m, minute: 50));
-        await body.SaveEntryAsync(null, Entry(app, 1, 7, 82.35m, 18.4m, minute: 5));
+        await body.SaveEntryAsync(null, Entry(app, 1, 7, 82.35m, 18.4m, minute: 5) with { LeanMassKg = 67.2m, MuscleMassKg = 38.15m, Notes = "Em jejum; após dormir" });
         await app.Get<SettingsService>().UpdateAsync(s => s.WeightUnit = WeightUnit.Lb); // o CSV continua em kg
 
         var lines = (await app.Get<CsvExportService>().BuildWeightCsvAsync()).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(
         [
-            "Data;Hora;Peso (kg);Gordura corporal (%);Origem",
-            "04/12/2026;07:05;82,35;18,4;Manual",
-            "05/12/2026;06:50;82,1;;Manual"
+            "Data;Hora;Peso (kg);Gordura corporal (%);Origem;Massa magra (kg);Massa de gordura (kg);Massa muscular (kg);Observações",
+            "04/12/2026;07:05;82,35;18,4;Manual;67,2;;38,15;\"Em jejum; após dormir\"", // calculados (massa de gordura) não entram
+            "05/12/2026;06:50;82,1;;Manual;;;;"
         ], lines);
     }
 

@@ -152,10 +152,32 @@ public static class NumberParser
         return decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
+    /// <summary>
+    /// Número inteiro. Grupos de milhar ("9.500" ou "12,000") valem o número inteiro, não 9,5: inteiros não têm casas
+    /// decimais. Os demais formatos seguem <see cref="ParseDecimal"/> e são arredondados.
+    /// </summary>
     public static int? ParseInt(string? text)
     {
-        var value = ParseDecimal(text);
-        return value is null ? null : (int)Math.Round(value.Value);
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var compact = text.Trim().Replace(" ", "");
+        if (IsGroupedInteger(compact))
+            return int.TryParse(compact.Replace(".", "").Replace(",", ""), NumberStyles.None, CultureInfo.InvariantCulture, out var whole)
+                ? whole
+                : null;
+        if (ParseDecimal(compact) is not { } value) return null;
+        var rounded = Math.Round(value);
+        return rounded >= int.MinValue && rounded <= int.MaxValue ? (int)rounded : null;
+    }
+
+    /// <summary>"9.500" ou "1,250,000": de 1 a 3 dígitos e depois só grupos de 3 dígitos, com um único tipo de separador.</summary>
+    private static bool IsGroupedInteger(string text)
+    {
+        var groups = text.Split('.', ',');
+        if (groups.Length < 2 || groups[0].Length is < 1 or > 3) return false;
+        var separator = text[groups[0].Length];
+        return text.Count(c => c == separator) == groups.Length - 1
+               && groups.All(g => g.Length > 0 && g.All(char.IsAsciiDigit))
+               && groups.Skip(1).All(g => g.Length == 3);
     }
 
     /// <summary>Aceita "90", "1:30" ou "1m30".</summary>

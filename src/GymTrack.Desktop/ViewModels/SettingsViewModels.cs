@@ -1,4 +1,3 @@
-using System.Text;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -22,7 +21,6 @@ public sealed partial class SettingsViewModel(
     SettingsService settings,
     CsvExportService csv,
     SampleDataService samples,
-    FileDialogService files,
     BackupFlow backups,
     ProfileSession profileSession,
     ProfileFlow profileFlow) : BaseViewModel(services)
@@ -123,6 +121,12 @@ public sealed partial class SettingsViewModel(
     private Task OpenProfiles() => Navigation.GoToAsync(nameof(ProfilesPage));
 
     [RelayCommand]
+    private Task OpenProfileSummary() => Navigation.GoToAsync(nameof(ProfileSummaryPage));
+
+    [RelayCommand]
+    private Task OpenDailyGoals() => Navigation.GoToAsync(nameof(DailyGoalsPage));
+
+    [RelayCommand]
     private Task ExportBackup() => RunAsync(async () =>
     {
         if (await backups.ExportAsync()) await LoadAsync();
@@ -142,19 +146,7 @@ public sealed partial class SettingsViewModel(
             await Dialogs.ToastAsync("Peso exportado em CSV", longDuration: true);
     });
 
-    /// <summary>Pergunta onde salvar e só então gera o CSV (UTF-8 com BOM, para abrir certo em planilhas).</summary>
-    private async Task<bool> SaveCsvAsync(string name, string title, Func<Task<string>> build)
-    {
-        var saved = await files.SaveGeneratedAsync($"{name}-{DateTime.Now:yyyyMMdd-HHmmss}.csv", title, "Planilha CSV", ".csv",
-            async folder =>
-            {
-                var content = await build();
-                var path = Path.Combine(folder, $"{name}.csv");
-                await File.WriteAllTextAsync(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-                return path;
-            });
-        return saved is not null;
-    }
+    private Task<bool> SaveCsvAsync(string name, string title, Func<Task<string>> build) => backups.SaveCsvAsync(name, title, build);
 
     /// <summary>A restauração troca todos os perfis: a abertura do app recomeça (perfil, PIN, tema e cronômetro).</summary>
     [RelayCommand]
@@ -217,7 +209,8 @@ public sealed partial class SettingsViewModel(
     [RelayCommand]
     private Task ShowPrivacy() => Dialogs.AlertAsync("Privacidade",
         "O GymTrack funciona 100% offline: não exige cadastro, login, assinatura ou internet, e não possui telemetria nem publicidade. " +
-        "Seus dados ficam apenas neste computador, na pasta de dados do app, e só saem dele quando você exporta um backup ou CSV.");
+        "Seus dados ficam apenas neste computador, na pasta de dados do app, e só saem dele quando você exporta um backup ou CSV. " +
+        "O app para computador não lê plataformas de saúde: os dados de saúde importados no celular só chegam aqui pelo backup que você restaurar.");
 }
 
 public sealed partial class ImageViewerViewModel(AppServices services) : BaseViewModel(services), IQueryAttributable

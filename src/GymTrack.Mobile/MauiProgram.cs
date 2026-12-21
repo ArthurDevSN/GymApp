@@ -1,5 +1,7 @@
 using CommunityToolkit.Maui;
 using GymTrack.Application;
+using GymTrack.Application.Abstractions;
+using GymTrack.Domain.Enums;
 using GymTrack.Infrastructure;
 using GymTrack.Infrastructure.Media;
 using GymTrack.Mobile.Services;
@@ -69,15 +71,23 @@ public static class MauiProgram
         builder.Services.AddSingleton<NotificationPermissionService>();
         builder.Services.AddSingleton<ProfileFlow>();
         builder.Services.AddSingleton<BackupFlow>();
+        builder.Services.AddSingleton<HealthFlow>();
+        builder.Services.AddSingleton<IAppInstallation, AppInstallation>();
 #if ANDROID
         builder.Services.AddSingleton<IRestTimerPlatform, Platforms.Android.AndroidRestTimerPlatform>();
         builder.Services.AddSingleton<IFileExporter, Platforms.Android.AndroidFileExporter>();
+        builder.Services.AddSingleton(_ => Platforms.Android.HealthConnect.CreateProvider());
 #elif IOS
         builder.Services.AddSingleton<IRestTimerPlatform, Platforms.iOS.IosRestTimerPlatform>();
         builder.Services.AddSingleton<IFileExporter, Platforms.iOS.IosFileExporter>();
+        // HealthKit: depende de compilação e teste num Mac com Xcode (veja docs/integracoes-saude.md).
+        builder.Services.AddSingleton<IHealthDataProvider>(new UnavailableHealthDataProvider(DataSource.HealthKit, "app Saúde",
+            "A integração com o app Saúde ainda não está disponível nesta versão do GymTrack. Você pode importar a atividade por arquivo CSV."));
 #else
         builder.Services.AddSingleton<IRestTimerPlatform, NullRestTimerPlatform>();
         builder.Services.AddSingleton<IFileExporter, UnsupportedFileExporter>();
+        builder.Services.AddSingleton<IHealthDataProvider>(new UnavailableHealthDataProvider(DataSource.HealthConnect, "Health Connect",
+            "Não há plataforma de saúde neste sistema. Você pode importar a atividade por arquivo CSV."));
 #endif
 
         // Shell (um novo a cada entrada num perfil), páginas e ViewModels
@@ -105,6 +115,16 @@ public static class MauiProgram
         AddPage<ExerciseProgressPage, ExerciseProgressViewModel>(builder.Services);
         AddPage<WeightEntryPage, WeightEntryViewModel>(builder.Services);
         AddPage<WeightHistoryPage, WeightHistoryViewModel>(builder.Services);
+        AddPage<DailyGoalsPage, DailyGoalsViewModel>(builder.Services);
+        AddPage<MeasurementsPage, MeasurementsViewModel>(builder.Services);
+        AddPage<MeasurementEntryPage, MeasurementEntryViewModel>(builder.Services);
+        AddPage<ProgressPhotosPage, ProgressPhotosViewModel>(builder.Services);
+        AddPage<ProgressPhotoPage, ProgressPhotoViewModel>(builder.Services);
+        AddPage<PhotoComparePage, PhotoCompareViewModel>(builder.Services);
+        AddPage<ActivityDayPage, ActivityDayViewModel>(builder.Services);
+        AddPage<ActivitySessionPage, ActivitySessionViewModel>(builder.Services);
+        AddPage<HealthIntegrationPage, HealthIntegrationViewModel>(builder.Services);
+        AddPage<ProfileSummaryPage, ProfileSummaryViewModel>(builder.Services);
         AddPage<SettingsPage, SettingsViewModel>(builder.Services);
         AddPage<ImageViewerPage, ImageViewerViewModel>(builder.Services);
 

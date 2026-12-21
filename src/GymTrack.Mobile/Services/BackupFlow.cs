@@ -23,6 +23,15 @@ public sealed class BackupFlow(
         return await ShareOrSaveAsync(path, "application/zip", "Backup do GymTrack");
     }
 
+    /// <summary>Grava o CSV (UTF-8 com BOM, para abrir certo em planilhas) e oferece salvar ou compartilhar.</summary>
+    public async Task<bool> ShareCsvAsync(string content, string name, string title)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(FileSystem.CacheDirectory, "exports")).FullName;
+        var path = Path.Combine(folder, $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
+        await File.WriteAllTextAsync(path, content, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        return await ShareOrSaveAsync(path, "text/csv", title);
+    }
+
     public async Task<bool> ShareOrSaveAsync(string path, string mime, string title)
     {
         var save = exporter.SaveOptionLabel;
@@ -72,7 +81,8 @@ public sealed class BackupFlow(
                 $"• {info.Programs} programa(s) e {info.Templates} ficha(s)\n" +
                 $"• {info.Sessions} treino(s) e {info.Sets} série(s)\n" +
                 $"• {info.Exercises} exercício(s) e {info.MediaFiles} imagem(ns)\n" +
-                $"• {info.BodyMeasurements} registro(s) de peso\n\n" +
+                $"• {info.BodyMeasurements} registro(s) de peso, {info.MeasurementDays} dia(s) de medidas e {info.ProgressPhotos} foto(s) de evolução\n" +
+                $"• {info.ActivityDays} dia(s) de atividade e {info.ActivitySessions} atividade(s) física(s)\n\n" +
                 replaced;
             if (!await dialogs.ConfirmAsync("Restaurar backup?", message, "Restaurar", "Cancelar")) return false;
 

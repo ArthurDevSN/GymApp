@@ -24,7 +24,9 @@ public sealed record WeightEntryItem(Guid Id, string Day, string Month, string W
     {
         var details = new List<string> { e.Time.ToString("HH:mm", Labels.Culture) };
         if (e.BodyFatPercent is { } fat) details.Add($"Gordura {Labels.Percent(fat)}");
+        if (e.MuscleMassKg is { } muscle) details.Add($"Músculo {Labels.Weight(muscle, unit)}");
         if (e.Source != DataSource.Manual) details.Add(e.Origin ?? Labels.Source(e.Source));
+        if (e.Notes is { } notes) details.Add(notes);
         return new WeightEntryItem(
             e.Id,
             e.Date.Day.ToString("00"),
@@ -41,7 +43,7 @@ public sealed class WeightGroup(string title, IEnumerable<WeightEntryItem> items
     public string Title { get; } = title;
 }
 
-/// <summary>Registrar ou corrigir um peso, com gordura corporal opcional, data e hora.</summary>
+/// <summary>Registrar ou corrigir um peso, com gordura e composição corporal opcionais, observações, data e hora.</summary>
 public sealed partial class WeightEntryViewModel(AppServices services, BodyMeasurementService body)
     : BaseViewModel(services), IQueryAttributable, ISaveable
 {
@@ -52,12 +54,28 @@ public sealed partial class WeightEntryViewModel(AppServices services, BodyMeasu
     public DateTime MaxDate { get; } = DateTime.Today;
 
     [ObservableProperty] public partial string PageTitle { get; set; } = "Registrar peso";
-    [ObservableProperty] public partial bool IsEditing { get; set; }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanDelete))] public partial bool IsEditing { get; set; }
     [ObservableProperty] public partial bool IsSample { get; set; }
+
+    /// <summary>Registro importado: não é editado aqui (veja <see cref="BodyText.ImportedEntryNotice"/>).</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanEdit))] public partial bool IsImported { get; set; }
+
+    /// <summary>Sincronizado com a plataforma de saúde do celular: também não é excluído aqui (voltaria na próxima atualização).</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanDelete))] public partial bool IsPlatform { get; set; }
+
+    [ObservableProperty] public partial string ImportedNotice { get; set; } = "";
+    public bool CanEdit => !IsImported;
+    public bool CanDelete => IsEditing && !IsPlatform;
     [ObservableProperty] public partial string WeightLabel { get; set; } = "PESO";
     [ObservableProperty] public partial string WeightPlaceholder { get; set; } = "Ex.: 72,5";
     [ObservableProperty] public partial string WeightText { get; set; } = "";
     [ObservableProperty] public partial string BodyFatText { get; set; } = "";
+    [ObservableProperty] public partial string LeanMassText { get; set; } = "";
+    [ObservableProperty] public partial string FatMassText { get; set; } = "";
+    [ObservableProperty] public partial string MuscleMassText { get; set; } = "";
+    [ObservableProperty] public partial string MassUnitLabel { get; set; } = "KG";
+    [ObservableProperty] public partial bool ShowComposition { get; set; }
+    [ObservableProperty] public partial string NotesText { get; set; } = "";
     [ObservableProperty] public partial DateTime? Date { get; set; } = DateTime.Today;
     [ObservableProperty] public partial TimeSpan? Time { get; set; } = Now();
 
@@ -74,6 +92,7 @@ public sealed partial class WeightEntryViewModel(AppServices services, BodyMeasu
     protected override async Task LoadAsync()
     {
         WeightLabel = $"PESO ({UnitSymbol.ToUpperInvariant()})";
+        MassUnitLabel = UnitSymbol;
         // Os campos digitados não são descartados quando a tela reaparece.
         if (_loaded) return;
         _loaded = true;
@@ -86,14 +105,24 @@ public sealed partial class WeightEntryViewModel(AppServices services, BodyMeasu
         var entry = await body.GetEntryAsync(id) ?? throw new NotFoundException("Registro de peso não encontrado.");
         WeightText = NumberParser.FormatWeight(entry.WeightKg, Unit);
         BodyFatText = NumberParser.Format(entry.BodyFatPercent);
+        LeanMassText = NumberParser.FormatWeight(entry.LeanMassKg, Unit);
+        FatMassText = NumberParser.FormatWeight(entry.FatMassKg, Unit);
+        MuscleMassText = NumberParser.FormatWeight(entry.MuscleMassKg, Unit);
+        ShowComposition = entry.LeanMassKg is not null || entry.FatMassKg is not null || entry.MuscleMassKg is not null;
+        NotesText = entry.Notes ?? "";
         Date = entry.Date.ToDateTime(TimeOnly.MinValue);
         Time = entry.Time.ToTimeSpan();
         IsSample = entry.IsSample;
+        IsImported = entry.Source != DataSource.Manual;
+        IsPlatform = BodyMeasurementService.IsPlatform(entry.Source);
+        ImportedNotice = IsImported ? BodyText.ImportedEntryNotice(entry.Source, entry.Origin) : "";
+        if (IsImported) PageTitle = "Registro importado";
     }
 
     [RelayCommand]
     private Task Save() => RunAsync(async () =>
     {
+        if (IsImported) return;
         var weight = NumberParser.WeightToKg(WeightText, Unit);
         if (weight is null && !string.IsNullOrWhiteSpace(WeightText))
             throw new ValidationException([$"Informe o peso em {UnitSymbol} (ex.: 72,5)."]);
@@ -103,7 +132,11 @@ public sealed partial class WeightEntryViewModel(AppServices services, BodyMeasu
         // No computador a data pode ser apagada no campo (no celular o seletor sempre tem uma data).
         if (Date is not { } date) throw new ValidationException(["Informe a data da pesagem."]);
         if (Time is not { } time) throw new ValidationException(["Informe a hora da pesagem."]);
-        var input = new BodyEntryInput(DateOnly.FromDateTime(date), TimeOnly.FromTimeSpan(time), weight, fat);
+        decimal? Mass(string text, string name) => string.IsNullOrWhiteSpace(text)
+            ? null
+            : NumberParser.WeightToKg(text, Unit) ?? throw new ValidationException([$"Informe a {name} em {UnitSymbol} (ex.: 62,5)."]);
+        var input = new BodyEntryInput(DateOnly.FromDateTime(date), TimeOnly.FromTimeSpan(time), weight, fat,
+            NotesText, Mass(LeanMassText, "massa magra"), Mass(FatMassText, "massa de gordura"), Mass(MuscleMassText, "massa muscular"));
         await body.SaveEntryAsync(_id, input);
         Services.Haptics.Success();
         await Dialogs.ToastAsync(IsEditing ? "Registro salvo" : "Peso registrado");
@@ -111,9 +144,12 @@ public sealed partial class WeightEntryViewModel(AppServices services, BodyMeasu
     });
 
     [RelayCommand]
+    private void ToggleComposition() => ShowComposition = !ShowComposition;
+
+    [RelayCommand]
     private Task Delete() => RunAsync(async () =>
     {
-        if (_id is not { } id) return;
+        if (_id is not { } id || IsPlatform) return;
         if (!await Dialogs.ConfirmAsync("Excluir registro?", "O registro de peso será apagado deste perfil.", "Excluir")) return;
         await body.DeleteEntryAsync(id);
         await Dialogs.ToastAsync("Registro excluído");

@@ -4,6 +4,7 @@ using System.Text;
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Text;
 using GymTrack.Domain.Entities;
+using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
 
 namespace GymTrack.Application.Services;
@@ -23,7 +24,8 @@ public sealed class CsvExportService(IUnitOfWorkFactory uowFactory, IClock clock
         "Concluída", "Volume (kg)", "Observações da série", "Observações do exercício", "Observações do treino"
     ];
 
-    public static readonly string[] WeightHeader = ["Data", "Hora", "Peso (kg)", "Gordura corporal (%)", "Origem"];
+    public static readonly string[] WeightHeader =
+        ["Data", "Hora", "Peso (kg)", "Gordura corporal (%)", "Origem", "Massa magra (kg)", "Massa de gordura (kg)", "Massa muscular (kg)", "Observações"];
 
     public async Task<string> BuildCsvAsync(CancellationToken ct = default)
     {
@@ -95,7 +97,48 @@ public sealed class CsvExportService(IUnitOfWorkFactory uowFactory, IClock clock
                 clock.ToLocal(m.MeasuredAt).ToString("HH:mm", PtBr),
                 m.WeightKg?.ToString("0.##", PtBr) ?? "",
                 m.BodyFatPercent?.ToString("0.#", PtBr) ?? "",
-                m.Origin ?? Labels.Source(m.Source)
+                m.Origin ?? Labels.Source(m.Source),
+                // Só o que foi informado ou importado: valores calculados não entram no arquivo.
+                m.LeanMassKg?.ToString("0.##", PtBr) ?? "",
+                m.FatMassKg?.ToString("0.##", PtBr) ?? "",
+                m.MuscleMassKg?.ToString("0.##", PtBr) ?? "",
+                m.Notes ?? ""
+            ];
+            sb.AppendLine(string.Join(';', row.Select(Escape)));
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Mesmas colunas aceitas pela importação de atividade (o arquivo exportado pode ser importado de novo).</summary>
+    public static readonly string[] ActivityHeader =
+        ["Data", "Passos", "Distância (km)", "Energia ativa (kcal)", "FC de repouso (bpm)", "FC média (bpm)", "Fontes"];
+
+    /// <summary>Atividade diária (um valor por dia e métrica, como exibido), do dia mais antigo para o mais recente.</summary>
+    public async Task<string> BuildActivityCsvAsync(CancellationToken ct = default)
+    {
+        await using var uow = await uowFactory.CreateAsync();
+        var first = await uow.DailyHealthValues.GetFirstDateAsync(ct);
+        var values = first is { } from ? await uow.DailyHealthValues.ListAsync(from, clock.Today, ct) : [];
+        return BuildActivity(ActivitySourcePolicy.Resolve(values));
+    }
+
+    internal static string BuildActivity(IEnumerable<ResolvedDailyValue> resolved)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Join(';', ActivityHeader.Select(Escape)));
+        foreach (var day in resolved.GroupBy(v => v.Date).OrderBy(g => g.Key))
+        {
+            string Value(DailyMetric metric, Func<decimal, string> format) =>
+                day.FirstOrDefault(v => v.Metric == metric) is { } v ? format(v.Value) : "";
+            string[] row =
+            [
+                day.Key.ToString("dd/MM/yyyy", PtBr),
+                Value(DailyMetric.Steps, v => v.ToString("0", PtBr)),
+                Value(DailyMetric.Distance, v => (v / 1000m).ToString("0.###", PtBr)),
+                Value(DailyMetric.ActiveEnergy, v => v.ToString("0", PtBr)),
+                Value(DailyMetric.RestingHeartRate, v => v.ToString("0", PtBr)),
+                Value(DailyMetric.AverageHeartRate, v => v.ToString("0", PtBr)),
+                string.Join(", ", day.Select(v => ActivityText.SourceLabel(v.Source, v.Origin)).Distinct())
             ];
             sb.AppendLine(string.Join(';', row.Select(Escape)));
         }

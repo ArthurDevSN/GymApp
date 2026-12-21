@@ -9,7 +9,10 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 
 - **Perfis locais**: várias pessoas no mesmo aparelho ou computador, cada uma com os próprios programas, treinos, histórico,
   recordes, favoritos, observações, exercícios personalizados e preferências (a biblioteca de exercícios é compartilhada).
-  Nome, foto, nascimento, sexo biológico, altura, objetivo e peso inicial opcionais; **PIN opcional** com código de recuperação;
+  Nome, foto, nascimento (idade calculada), sexo biológico, altura, objetivo (emagrecimento, hipertrofia, ganho de peso,
+  manutenção, condicionamento físico), experiência com musculação, unidade de peso e peso inicial opcionais;
+  **metas diárias** opcionais (passos, calorias, proteína, carboidratos, gorduras, fibras e água) e **resumo do perfil**
+  (dados pessoais, metas, corpo e treino); **PIN opcional** com código de recuperação;
   troca rápida (pelo avatar no Início ou pelo menu lateral no computador) e "Perguntar o perfil ao abrir" para aparelhos
   compartilhados. O PIN protege as telas do perfil, não o arquivo do banco.
 - **Início (dashboard)**: treino em andamento, programa ativo, próximo treino sugerido (dias agendados ou rodízio A→B→C),
@@ -34,21 +37,44 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
 - **Histórico**: lista cronológica e calendário, filtros por período, programa, ficha, exercício e grupo muscular,
   detalhes completos de cada sessão, correção de registros (recalcula totais e recordes), exclusão com confirmação explícita,
   **comparação entre duas sessões** (inclusive de programas diferentes).
-- **Evolução**: segmentos **Treino** e **Corpo**. Por exercício — carga máxima, 1RM estimado, repetições, volume por
+- **Evolução**: segmentos **Treino**, **Corpo** e **Atividade**. Por exercício — carga máxima, 1RM estimado, repetições, volume por
   sessão/semana/mês, frequência, recordes; visão geral — volume, frequência, heatmap anual, séries por grupo muscular e sequências.
   Intervalos de 7 e 30 dias, 90 dias, 6 meses, 1 ano e todo o histórico. Métricas incompatíveis com o tipo de exercício não são exibidas.
-- **Corpo e peso**: registro do peso (kg ou lb, conforme as preferências) com gordura corporal opcional, data e hora; correção e
-  exclusão; em Evolução › Corpo, último peso, variação, menor e maior peso do período, gordura corporal, gráficos de peso e de
-  gordura (último registro de cada dia) e os últimos registros; histórico completo por mês com a variação em relação ao registro
-  anterior; peso inicial ao criar o perfil. Cada registro guarda a origem (hoje, digitado no app; importações nas próximas etapas).
-- **Backup**: exportação completa com **todos os perfis** (.zip com dados, versões, peso, configurações, fotos e imagens), salvamento no aparelho
+- **Corpo e peso**: registro do peso (kg ou lb, conforme as preferências) com gordura corporal, composição (massa magra, massa de
+  gordura, massa muscular) e observações opcionais, data e hora; correção e exclusão; em Evolução › Corpo, último peso, variação,
+  menor e maior peso do período, gordura corporal, gráficos de peso (com a **tendência** que suaviza a oscilação diária) e de
+  gordura, peso atual e inicial, variação total, média dos últimos 7 dias, variação contra a semana anterior, evolução da tendência
+  em 30, 90, 180 e 365 dias, comparação com o período anterior e a composição mais recente (valores calculados marcados como
+  estimativas); histórico completo por mês com a variação em relação ao registro anterior; peso inicial ao criar o perfil. Cada
+  registro guarda a origem (digitado, arquivo ou Health Connect); os importados ficam como vieram, só leitura.
+- **Medidas corporais**: cintura, abdômen, peito, quadril, pescoço, braços, antebraço, coxas e panturrilhas, em centímetros; cada
+  local com histórico e gráfico próprios; comparação entre duas datas; correção e exclusão de um dia.
+- **Fotos de evolução**: importadas da galeria (no computador, de um arquivo), com data, ângulo (frente, lado, costas) e
+  observações; linha do tempo por mês com filtro por ângulo; comparação lado a lado com o intervalo e o peso de cada data. As fotos
+  ficam só no aparelho e entram no backup.
+- **Atividade diária**: passos, distância, energia ativa e frequência cardíaca (repouso e média) por dia, digitados, importados de
+  um arquivo CSV ou lidos do **Health Connect** (Android 14 ou mais novo); atividades físicas com início e fim (caminhada,
+  corrida, bicicleta…) digitadas ou importadas. Em Evolução › Atividade: hoje, médias e totais dos últimos 30 dias, dias que
+  bateram a meta de passos, gráficos de passos e energia, atividades e dias recentes. **Fontes nunca se somam**: para cada dia e
+  métrica vale uma só — digitado › Health Connect › arquivo — e as demais aparecem como "outras fontes"; uma atividade que
+  coincide com um treino do GymTrack é só sinalizada.
+- **Integração com o Health Connect** (opcional, só leitura): escolha das categorias (passos, distância, energia ativa,
+  exercícios, peso, composição corporal, frequência cardíaca), permissões pedidas só ao ligar, atualização ao abrir o app
+  (últimos 30 dias, no máximo a cada 15 min) ou manual, importação do histórico (1, 2 ou 5 anos) com a permissão própria,
+  registro de importações, desligar mantendo ou apagando os dados e "Apagar dados importados". Dados do Samsung Health e do
+  Galaxy Watch chegam pelo Health Connect, quando o app da Samsung está configurado para enviá-los. Um perfil por aparelho.
+  No iPhone (HealthKit) e no computador a integração não está disponível: use o CSV (no computador, os dados importados
+  no celular chegam pelo backup). Detalhes em [docs/integracoes-saude.md](docs/integracoes-saude.md).
+- **Backup**: exportação completa com **todos os perfis** (.zip com dados, versões, peso, medidas, fotos de evolução, atividade, configurações, fotos e imagens), salvamento no aparelho
   (Android: `Downloads/GymTrack`; iOS: app Arquivos › No meu iPhone › GymTrack) ou compartilhamento (nuvem, e-mail...),
   restauração validada e **atômica** (com backup de segurança automático antes; aceita também backups de antes dos perfis),
-  exportação CSV dos treinos e do peso do perfil em uso.
+  exportação CSV dos treinos, do peso e da atividade diária do perfil em uso.
 - **Configurações** (de cada perfil): tema dourado em modo escuro (padrão), claro ou seguindo o sistema, kg ou lb, descanso padrão, incremento de carga, início da semana,
   RPE/RIR, tela ligada, cronômetro, som, vibração, notificações, feedback tátil; dados de exemplo num perfil de exemplo próprio, removível por inteiro.
 - **Privacidade**: sem cadastro, login, internet, telemetria ou publicidade — o APK nem solicita permissão de internet;
   no iOS a única permissão com aviso é a galeria de fotos (exercícios personalizados), além das notificações do cronômetro.
+  As permissões de leitura do Health Connect são pedidas só quando você liga a integração; os dados lidos ficam no aparelho
+  (e no backup que você exportar) e nada é gravado no Health Connect.
 
 ## Estrutura
 
@@ -62,9 +88,11 @@ GymTrack.sln
 │   └── GymTrack.Desktop           App para computador (Avalonia): Windows, macOS e Linux
 ├── tests/
 │   ├── GymTrack.UnitTests         Regras de domínio, validação, formatação, comparação
-│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, versionamento, histórico, recuperação, recordes, backup
-│   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, perfis, peso, navegação, fechamento
+│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup
+│   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, perfis, peso, atividade, navegação
 ├── tools/                         Scripts de build do APK e dos pacotes para computador (PowerShell e bash)
+├── docs/integracoes-saude.md      Health Connect, HealthKit (pendente), Samsung Health, CSV e requisitos da Google Play
+├── docs/publicacao-google-play.md Passo a passo para publicar na Google Play (não executado)
 └── docs/licenses/                 Licenças das fontes, ícones e bibliotecas
 ```
 
@@ -77,7 +105,8 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e [RO
   (ou Visual Studio 2022 17.14+/2026 com a carga de trabalho ".NET Multi-platform App UI").
 - **Android SDK** (plataforma 36) e **JDK 17 ou 21** — instalados pelo Visual Studio, ou via
   `dotnet build src/GymTrack.Mobile -t:InstallAndroidDependencies -f net10.0-android -p:AcceptAndroidSDKLicenses=true`.
-- Aparelho com **Android 10 (API 29) ou superior**.
+- Aparelho com **Android 10 (API 29) ou superior**; a integração com o Health Connect exige **Android 14 (API 34) ou superior**
+  (no Android 10 a 13, a atividade é digitada ou importada por CSV).
 
 **iOS (opcional)**
 
@@ -153,6 +182,9 @@ dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:AndroidKeySt
 > Guarde o `.keystore` com segurança e fora do controle de versão. Trocar a chave obriga a desinstalar o app —
 > **faça um backup completo antes**, pela tela de Configurações.
 
+Para a **Google Play** (pacote AAB, chave de upload, declaração de apps de saúde, Segurança dos dados e teste fechado), veja
+[docs/publicacao-google-play.md](docs/publicacao-google-play.md). O app ainda não foi publicado.
+
 ### Instalar no aparelho
 
 1. Copie o APK para o celular (ou `adb install -r GymTrack-1.0.0.apk`).
@@ -204,12 +236,15 @@ entra direto no **Perfil principal**, com todos os dados de antes; dê a ele seu
 2. **+ Nova ficha** — "Treino A — Peito e tríceps"; adicione exercícios e configure séries, repetições, carga e descanso.
 3. **Início › Iniciar treino** — registre cada série tocando no ✓; o descanso começa automaticamente.
 4. **Finalizar** — veja o resumo, comparações e recordes. Consulte tudo depois em **Histórico** e **Evolução**.
-5. **Evolução › Corpo › Registrar peso** — acompanhe o peso e, se quiser, a gordura corporal (de preferência sempre nas
-   mesmas condições, por exemplo ao acordar).
-6. **Configurações › Exportar backup completo** — guarde uma cópia fora do aparelho periodicamente.
+5. **Evolução › Corpo › Registrar peso** — acompanhe o peso e, se quiser, a gordura e a composição corporal (de preferência sempre
+   nas mesmas condições, por exemplo ao acordar). Em **Medidas** e **Fotos**, registre as circunferências e as fotos de evolução.
+6. **Evolução › Atividade** — registre os passos do dia e atividades físicas, ou ligue o Health Connect em
+   **Integrações e importação** (no computador: importe um CSV ou restaure um backup do celular).
+7. **Configurações › Exportar backup completo** — guarde uma cópia fora do aparelho periodicamente.
 
 Para conhecer o app com dados, use **Carregar exemplo**: é criado um **perfil de exemplo** separado do seu (programa ABC +
-8 semanas fictícias de treinos e pesagens), que pode ser removido por inteiro em Configurações › Dados de exemplo.
+8 semanas fictícias de treinos, pesagens e medidas, 30 dias de atividade digitada e 3 atividades físicas), que pode ser removido
+por inteiro em Configurações › Dados de exemplo.
 
 ## Licenças de terceiros
 

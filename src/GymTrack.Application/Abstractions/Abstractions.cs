@@ -75,6 +75,12 @@ public interface IUnitOfWork : IAsyncDisposable
     ISessionRepository Sessions { get; }
     IPersonalRecordRepository PersonalRecords { get; }
     IBodyMeasurementRepository BodyMeasurements { get; }
+    IBodyCircumferenceRepository BodyCircumferences { get; }
+    IProgressPhotoRepository ProgressPhotos { get; }
+    IDailyHealthValueRepository DailyHealthValues { get; }
+    IActivitySessionRepository ActivitySessions { get; }
+    IImportBatchRepository ImportBatches { get; }
+    IHealthConnectionRepository HealthConnections { get; }
     ISettingsRepository Settings { get; }
 
     Task SaveChangesAsync(CancellationToken ct = default);
@@ -216,10 +222,125 @@ public interface IBodyMeasurementRepository
     /// <summary>Medição mais recente com peso (ou com gordura, se <paramref name="bodyFat"/>).</summary>
     Task<BodyMeasurement?> GetLatestAsync(bool bodyFat, CancellationToken ct = default);
 
+    /// <summary>Primeira medição com peso (ou com gordura, se <paramref name="bodyFat"/>): o peso inicial do perfil.</summary>
+    Task<BodyMeasurement?> GetEarliestAsync(bool bodyFat, CancellationToken ct = default);
+
     Task<int> CountAsync(CancellationToken ct = default);
     Task<IReadOnlyList<BodyMeasurement>> GetSamplesAsync(CancellationToken ct = default);
+
+    /// <summary>Medições de uma fonte entre as datas, rastreadas (para atualizar ou remover numa importação).</summary>
+    Task<IReadOnlyList<BodyMeasurement>> ListTrackedAsync(DataSource source, DateOnly from, DateOnly to, CancellationToken ct = default);
+
+    /// <summary>Quantidade de medições do perfil vindas da fonte.</summary>
+    Task<int> CountSourceAsync(DataSource source, CancellationToken ct = default);
+
+    /// <summary>Apaga todas as medições do perfil vindas da fonte. Devolve quantas saíram.</summary>
+    Task<int> DeleteSourceAsync(DataSource source, CancellationToken ct = default);
+
     void Add(BodyMeasurement measurement);
     void Remove(BodyMeasurement measurement);
+}
+
+public interface IBodyCircumferenceRepository
+{
+    /// <summary>Todas as medidas do perfil, por dia e local, em ordem cronológica.</summary>
+    Task<IReadOnlyList<BodyCircumference>> ListAsync(CancellationToken ct = default);
+
+    /// <summary>Medidas de um dia, rastreadas (para corrigir ou excluir).</summary>
+    Task<IReadOnlyList<BodyCircumference>> ListDayAsync(DateOnly day, CancellationToken ct = default);
+
+    /// <summary>Quantidade de dias com alguma medida.</summary>
+    Task<int> CountDaysAsync(CancellationToken ct = default);
+
+    void Add(BodyCircumference value);
+    void Remove(BodyCircumference value);
+}
+
+public interface IProgressPhotoRepository
+{
+    Task<ProgressPhoto?> GetAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Fotos do perfil (de um ângulo ou de todos), da mais recente para a mais antiga.</summary>
+    Task<IReadOnlyList<ProgressPhoto>> ListAsync(PhotoCategory? category, CancellationToken ct = default);
+
+    Task<int> CountAsync(CancellationToken ct = default);
+    void Add(ProgressPhoto photo);
+    void Remove(ProgressPhoto photo);
+}
+
+public interface IDailyHealthValueRepository
+{
+    /// <summary>Valores de todas as fontes entre as datas (inclusivas), sem rastreamento.</summary>
+    Task<IReadOnlyList<DailyHealthValue>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+
+    /// <summary>Valores de uma fonte entre as datas, rastreados (para atualizar ou remover).</summary>
+    Task<IReadOnlyList<DailyHealthValue>> ListTrackedAsync(DataSource source, DateOnly from, DateOnly to, CancellationToken ct = default);
+
+    /// <summary>Primeiro dia com algum valor.</summary>
+    Task<DateOnly?> GetFirstDateAsync(CancellationToken ct = default);
+
+    /// <summary>Quantidade de dias com algum valor.</summary>
+    Task<int> CountDaysAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<DailyHealthValue>> GetSamplesAsync(CancellationToken ct = default);
+
+    void Add(DailyHealthValue value);
+    void Remove(DailyHealthValue value);
+
+    /// <summary>Quantidade de dias com algum valor vindo da fonte.</summary>
+    Task<int> CountSourceDaysAsync(DataSource source, CancellationToken ct = default);
+
+    /// <summary>Apaga todos os valores do perfil vindos da fonte. Devolve quantos saíram.</summary>
+    Task<int> DeleteSourceAsync(DataSource source, CancellationToken ct = default);
+}
+
+public interface IActivitySessionRepository
+{
+    Task<ActivitySession?> GetAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Atividades com início entre as datas (inclusivas), da mais recente para a mais antiga.</summary>
+    Task<IReadOnlyList<ActivitySession>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
+
+    /// <summary>As atividades mais recentes, da mais nova para a mais antiga.</summary>
+    Task<IReadOnlyList<ActivitySession>> ListRecentAsync(int take, CancellationToken ct = default);
+
+    /// <summary>Atividades de uma fonte com início entre as datas, rastreadas (para atualizar ou remover).</summary>
+    Task<IReadOnlyList<ActivitySession>> ListTrackedAsync(DataSource source, DateOnly from, DateOnly to, CancellationToken ct = default);
+
+    Task<int> CountAsync(CancellationToken ct = default);
+    Task<int> CountSourceAsync(DataSource source, CancellationToken ct = default);
+    Task<IReadOnlyList<ActivitySession>> GetSamplesAsync(CancellationToken ct = default);
+    void Add(ActivitySession session);
+    void Remove(ActivitySession session);
+
+    /// <summary>Apaga todas as atividades do perfil vindas da fonte. Devolve quantas saíram.</summary>
+    Task<int> DeleteSourceAsync(DataSource source, CancellationToken ct = default);
+}
+
+public interface IImportBatchRepository
+{
+    /// <summary>Importações mais recentes (de uma fonte ou de todas), da mais nova para a mais antiga.</summary>
+    Task<IReadOnlyList<ImportBatch>> ListRecentAsync(int take, DataSource? source = null, CancellationToken ct = default);
+
+    void Add(ImportBatch batch);
+
+    /// <summary>Mantém só os <paramref name="keep"/> registros mais recentes do perfil.</summary>
+    Task PruneAsync(int keep, CancellationToken ct = default);
+}
+
+public interface IHealthConnectionRepository
+{
+    /// <summary>Ligação do perfil com a plataforma (rastreada), em qualquer aparelho.</summary>
+    Task<HealthConnection?> GetAsync(DataSource provider, CancellationToken ct = default);
+
+    /// <summary>
+    /// Perfil (de qualquer um) ligado à plataforma nesta instalação do app. Verificação entre perfis: devolve só o
+    /// identificador, para que dois perfis não importem os dados de saúde do mesmo aparelho.
+    /// </summary>
+    Task<Guid?> FindProfileOnDeviceAsync(DataSource provider, string deviceInstallationId, CancellationToken ct = default);
+
+    void Add(HealthConnection connection);
+    void Remove(HealthConnection connection);
 }
 
 public interface ISettingsRepository
@@ -229,4 +350,97 @@ public interface ISettingsRepository
 
     /// <summary>Estado do aparelho (linha única): biblioteca, último backup e perfil ativo.</summary>
     Task<DeviceSettings> GetDeviceAsync(CancellationToken ct = default);
+}
+
+/// <summary>Identificador desta instalação do app: gerado no primeiro uso, guardado no aparelho e perdido ao desinstalar.</summary>
+public interface IAppInstallation
+{
+    string InstallationId { get; }
+}
+
+/// <summary>Por que uma leitura da plataforma de saúde falhou.</summary>
+public enum HealthReadError
+{
+    Failed = 0,
+
+    /// <summary>Permissão retirada ou não concedida.</summary>
+    PermissionDenied = 1,
+
+    /// <summary>Limite de leituras da plataforma atingido: tente mais tarde.</summary>
+    RateLimited = 2,
+
+    /// <summary>Plataforma indisponível no momento (atualização, sincronização em andamento).</summary>
+    Unavailable = 3
+}
+
+/// <summary>Falha de leitura da plataforma de saúde; a mensagem é exibida ao usuário.</summary>
+public sealed class HealthDataException(HealthReadError error, string message, Exception? inner = null) : Exception(message, inner)
+{
+    public HealthReadError Error { get; } = error;
+}
+
+/// <summary>
+/// Plataforma de saúde do aparelho (Health Connect, HealthKit). Só leitura: o GymTrack não grava na plataforma.
+/// As implementações ficam no projeto de cada sistema; sem plataforma, <see cref="UnavailableHealthDataProvider"/>.
+/// As leituras podem ser chamadas fora da thread da interface; o pedido de permissões, só nela.
+/// </summary>
+public interface IHealthDataProvider
+{
+    DataSource Source { get; }
+
+    /// <summary>Nome exibido ("Health Connect").</summary>
+    string Name { get; }
+
+    HealthDataCategory SupportedCategories { get; }
+
+    /// <summary>A plataforma tem permissão própria para ler mais de 30 dias antes da primeira permissão.</summary>
+    bool SupportsHistoryAccess { get; }
+
+    HealthPlatformStatus GetStatus();
+
+    /// <summary>Categorias com todas as permissões de leitura concedidas.</summary>
+    Task<HealthDataCategory> GetGrantedAsync(CancellationToken ct = default);
+
+    Task<bool> HasHistoryAccessAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Pede ao sistema as permissões das categorias (e, com <paramref name="history"/>, a do histórico).
+    /// Chame na thread da interface, a partir de um toque/clique. Devolve as categorias concedidas.
+    /// </summary>
+    Task<HealthDataCategory> RequestAccessAsync(HealthDataCategory categories, bool history);
+
+    /// <summary>Totais diários (dias locais, inclusivos) das métricas das categorias pedidas.</summary>
+    Task<IReadOnlyList<HealthDailyTotal>> ReadDailyTotalsAsync(DateOnly from, DateOnly to, HealthDataCategory categories, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sessões de exercício iniciadas entre as datas; distância e energia de cada sessão quando
+    /// <paramref name="metrics"/> inclui as categorias correspondentes.
+    /// </summary>
+    Task<IReadOnlyList<HealthExerciseRecord>> ReadExercisesAsync(DateOnly from, DateOnly to, HealthDataCategory metrics, CancellationToken ct = default);
+
+    /// <summary>Peso (<see cref="HealthDataCategory.Weight"/>), gordura e massa magra (<see cref="HealthDataCategory.BodyComposition"/>).</summary>
+    Task<IReadOnlyList<HealthBodyRecord>> ReadBodyAsync(DateOnly from, DateOnly to, HealthDataCategory categories, CancellationToken ct = default);
+
+    /// <summary>Abre a tela do sistema para ver ou retirar as permissões do app.</summary>
+    Task<bool> OpenPermissionSettingsAsync();
+}
+
+/// <summary>Plataforma de saúde ausente neste sistema; o motivo exibido vem do projeto de cada sistema.</summary>
+public sealed class UnavailableHealthDataProvider(DataSource source, string name, string reason) : IHealthDataProvider
+{
+    public DataSource Source => source;
+    public string Name => name;
+    public HealthDataCategory SupportedCategories => HealthDataCategory.None;
+    public bool SupportsHistoryAccess => false;
+    public HealthPlatformStatus GetStatus() => new(false, reason);
+    public Task<HealthDataCategory> GetGrantedAsync(CancellationToken ct = default) => Task.FromResult(HealthDataCategory.None);
+    public Task<bool> HasHistoryAccessAsync(CancellationToken ct = default) => Task.FromResult(false);
+    public Task<HealthDataCategory> RequestAccessAsync(HealthDataCategory categories, bool history) => Task.FromResult(HealthDataCategory.None);
+    public Task<IReadOnlyList<HealthDailyTotal>> ReadDailyTotalsAsync(DateOnly from, DateOnly to, HealthDataCategory categories, CancellationToken ct = default) =>
+        throw new HealthDataException(HealthReadError.Unavailable, reason);
+    public Task<IReadOnlyList<HealthExerciseRecord>> ReadExercisesAsync(DateOnly from, DateOnly to, HealthDataCategory metrics, CancellationToken ct = default) =>
+        throw new HealthDataException(HealthReadError.Unavailable, reason);
+    public Task<IReadOnlyList<HealthBodyRecord>> ReadBodyAsync(DateOnly from, DateOnly to, HealthDataCategory categories, CancellationToken ct = default) =>
+        throw new HealthDataException(HealthReadError.Unavailable, reason);
+    public Task<bool> OpenPermissionSettingsAsync() => Task.FromResult(false);
 }

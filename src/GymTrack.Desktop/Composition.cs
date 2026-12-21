@@ -1,7 +1,9 @@
 using GymTrack.Application;
+using GymTrack.Application.Abstractions;
 using GymTrack.Desktop.Services;
 using GymTrack.Desktop.ViewModels;
 using GymTrack.Desktop.Views;
+using GymTrack.Domain.Enums;
 using GymTrack.Infrastructure;
 using GymTrack.Infrastructure.Media;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +33,16 @@ public static class Composition
         .Add<ExerciseProgressPage, ExerciseProgressViewModel>()
         .Add<WeightEntryPage, WeightEntryViewModel>()
         .Add<WeightHistoryPage, WeightHistoryViewModel>()
+        .Add<MeasurementsPage, MeasurementsViewModel>()
+        .Add<MeasurementEntryPage, MeasurementEntryViewModel>()
+        .Add<ProgressPhotosPage, ProgressPhotosViewModel>()
+        .Add<ProgressPhotoPage, ProgressPhotoViewModel>()
+        .Add<PhotoComparePage, PhotoCompareViewModel>()
+        .Add<ActivityDayPage, ActivityDayViewModel>()
+        .Add<ActivitySessionPage, ActivitySessionViewModel>()
+        .Add<HealthIntegrationPage, HealthIntegrationViewModel>()
+        .Add<DailyGoalsPage, DailyGoalsViewModel>()
+        .Add<ProfileSummaryPage, ProfileSummaryViewModel>()
         .Add<SettingsPage, SettingsViewModel>()
         .Add<ImageViewerPage, ImageViewerViewModel>()
         .Add<StartPage, StartViewModel>()
@@ -54,6 +66,12 @@ public static class Composition
         services
             .AddGymTrackInfrastructure(storage)
             .AddGymTrackApplication();
+
+        // O computador não lê plataformas de saúde (elas são do celular): os dados importados lá chegam pelo backup.
+        services.AddSingleton<IAppInstallation, DesktopInstallation>();
+        services.AddSingleton<IHealthDataProvider>(_ => new UnavailableHealthDataProvider(DataSource.HealthConnect, "Health Connect",
+            "As integrações com plataformas de saúde funcionam no app do celular. O que ele importa chega a este computador quando " +
+            "você restaura aqui um backup feito lá; neste computador, você pode importar e exportar arquivos CSV."));
 
         var pages = Pages();
         services.AddSingleton(pages);

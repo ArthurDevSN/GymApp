@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Fotos de evolução: linha do tempo por mês, filtro por ângulo, importação da galeria e comparação. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.ProgressPhotosPage"
+            x:DataType="vm:ProgressPhotosViewModel"
+            Title="Fotos de evolução">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="12">
+            <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Filters}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button Text="Adicionar foto" Command="{Binding AddCommand}" />
+                <Button Grid.Column="1" Text="Comparar" Style="{StaticResource SecondaryButton}" Command="{Binding CompareCommand}" />
+            </Grid>
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding IsEmpty}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{x:Static h:Icons.Camera}" Style="{StaticResource IconMuted}" FontSize="44" HorizontalOptions="Start" />
+                    <Label Text="Nenhuma foto de evolução" Style="{StaticResource H3}" />
+                    <Label Text="Escolha fotos da galeria (frente, lado e costas) para comparar a evolução ao longo do tempo. As fotos ficam só neste aparelho e entram no backup."
+                           Style="{StaticResource Secondary}" />
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="{Binding Summary}" Style="{StaticResource Caption}" IsVisible="{Binding Summary, Converter={StaticResource HasText}}" />
+
+            <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding Groups}" IsVisible="{Binding HasPhotos}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PhotoMonthGroup">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{Binding Title}" Style="{StaticResource SectionTitle}" />
+                            <FlexLayout Wrap="Wrap" JustifyContent="Start" BindableLayout.ItemsSource="{Binding .}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PhotoTileItem">
+                                        <Border Style="{StaticResource Card}" Padding="0" FlexLayout.Basis="32%" Margin="0,0,4,6">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding TapCommand}" CommandParameter="{Binding .}" />
+                                            </Border.GestureRecognizers>
+                                            <Grid RowDefinitions="140,Auto">
+                                                <Image Source="{Binding Image}" Aspect="AspectFill" />
+                                                <VerticalStackLayout Grid.Row="1" Padding="8,5" Spacing="0">
+                                                    <Label Text="{Binding Date}" FontFamily="InterSemiBold" FontSize="13" />
+                                                    <Label Text="{Binding Category}" Style="{StaticResource Caption}" FontSize="11" />
+                                                </VerticalStackLayout>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

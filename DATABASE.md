@@ -58,6 +58,12 @@ erDiagram
     Exercises ||--o{ PersonalRecords : ""
     WorkoutSessions ||--o{ PersonalRecords : ""
     Profiles ||--o{ BodyMeasurements : "ProfileId"
+    Profiles ||--o{ BodyCircumferences : "ProfileId"
+    Profiles ||--o{ ProgressPhotos : "ProfileId"
+    Profiles ||--o{ DailyHealthValues : "ProfileId"
+    Profiles ||--o{ ActivitySessions : "ProfileId"
+    Profiles ||--o{ ImportBatches : "ProfileId"
+    Profiles ||--o{ HealthConnections : "ProfileId"
 ```
 
 ## Tabelas
@@ -66,12 +72,15 @@ erDiagram
 
 **`Profiles`** — perfis locais.
 `Id`, `Name` (40), `PhotoPath` (400, em `media/user/`), `BirthDate`, `BiologicalSex` (0 não informado, 1 feminino, 2 masculino),
-`HeightCm` (`CK_Profiles_Height`: 50–260), `Goal` (0 não informado, 1 perder gordura, 2 manter, 3 ganhar massa, 4 desempenho, 5 saúde),
-`PinHash`, `RecoveryCodeHash` (200; PBKDF2-SHA256 com sal, nunca o PIN), `IsSample`, `CreatedAt`, `UpdatedAt`, `LastUsedAt`.
+`HeightCm` (`CK_Profiles_Height`: 50–260), `Goal` (0 não informado, 1 emagrecimento, 2 manutenção, 3 hipertrofia,
+4 condicionamento físico, 5 saúde e bem-estar — opção anterior ao 2.0, mantida —, 6 ganho de peso),
+`ExperienceLevel` (0 não informado, 1 iniciante, 2 intermediário, 3 avançado; não altera regras de treino), `PinHash`, `RecoveryCodeHash` (200; PBKDF2-SHA256 com sal, nunca o PIN), `IsSample`, `CreatedAt`, `UpdatedAt`, `LastUsedAt`.
 
 **`ProfileSettings`** — preferências de cada perfil (uma linha por perfil, `ProfileId` único): tema, unidade (kg/lb), descanso padrão,
-comportamento do cronômetro, som, vibração, notificações, feedback tátil, tela ligada, RPE/RIR, incremento de carga, primeiro dia da semana.
-Um perfil novo copia as preferências do perfil em uso.
+comportamento do cronômetro, som, vibração, notificações, feedback tátil, tela ligada, RPE/RIR, incremento de carga, primeiro dia da semana
+e as **metas diárias** opcionais (`DailyStepGoal`, `DailyCalorieGoalKcal`, `DailyProteinGoalG`, `DailyCarbsGoalG`, `DailyFatGoalG`,
+`DailyFiberGoalG`, `DailyWaterGoalMl`; nulas = sem meta; faixas em `DailyGoalLimits`, conferidas ao salvar e na restauração).
+Um perfil novo copia as preferências do perfil em uso — menos as metas, que são pessoais — e pode escolher a unidade de peso na criação.
 
 **`ProfileExerciseStates`** — camada pessoal do catálogo compartilhado: `ProfileId`, `ExerciseId` (FK, cascade; único por perfil),
 `IsFavorite`, `Notes` (2000), `DefaultRestSeconds` (`CK_ProfileExerciseStates_DefaultRest`: 0–1800 s), `IsArchived`,
@@ -156,19 +165,93 @@ As cargas são sempre gravadas em **kg**; a conversão para lb acontece apenas n
 
 ### Corpo
 
-**`BodyMeasurements`** — histórico de peso e gordura corporal de cada perfil (uma linha por medição).
+**`BodyMeasurements`** — histórico de peso e composição corporal de cada perfil (uma linha por medição).
 `Id`, `ProfileId`, `MeasuredAt` (UTC), `MeasuredOn` (dia local da medição), `WeightKg` (sempre em kg), `BodyFatPercent`,
-`Source` (1 manual, 2 arquivo, 3 Health Connect, 4 HealthKit, 5 reservado para o Samsung Health), `ExternalId` (200, identificador
-do registro na origem), `Origin` (120, nome legível da origem), `IsSample`, `CreatedAt`, `UpdatedAt`.
-- `CK_BodyMeasurements_HasValue` (peso ou gordura), `CK_BodyMeasurements_Weight` (> 0 e ≤ 1000 kg), `CK_BodyMeasurements_BodyFat`
-  (0–100%) e `CK_BodyMeasurements_Source`. A aplicação é mais estrita: peso de 20 a 400 kg (45 a 880 lb, conferido na unidade
-  digitada), gordura de 2% a 75%, sem data no futuro.
+`LeanMassKg`, `FatMassKg`, `MuscleMassKg` (kg), `Notes` (500), `Source` (1 manual, 2 arquivo, 3 Health Connect, 4 HealthKit,
+5 reservado para o Samsung Health), `ExternalId` (200, identificador do registro na origem), `Origin` (120, nome legível da origem),
+`IsSample`, `CreatedAt`, `UpdatedAt`.
+- `CK_BodyMeasurements_HasValue` (pelo menos um de peso, gordura, massa magra, massa de gordura ou massa muscular),
+  `CK_BodyMeasurements_Weight` (> 0 e ≤ 1000 kg), `CK_BodyMeasurements_BodyFat` (0–100%), `CK_BodyMeasurements_LeanMass`,
+  `CK_BodyMeasurements_FatMass` e `CK_BodyMeasurements_MuscleMass` (nulas ou > 0 e ≤ 1000 kg) e `CK_BodyMeasurements_Source`.
+  A aplicação é mais estrita: peso de 20 a 400 kg (45 a 880 lb, conferido na unidade digitada), gordura de 2% a 75%, massas de 1 a
+  400 kg (2 a 880 lb), nenhuma massa maior que o peso, massa magra + massa de gordura até o peso (tolerância de 0,5 kg), massa muscular
+  até a massa magra, sem data no futuro.
+- **Só o que foi informado é gravado.** Massa de gordura, massa magra e percentual que dá para calcular a partir do peso do mesmo
+  registro (`BodyComposition.Resolve`) são calculados na exibição e marcados como "calculada"; massa muscular nunca é estimada.
 - Índices: (`ProfileId`, `MeasuredOn`), `IsSample` e o único **filtrado** `IX_BodyMeasurements_ProfileId_Source_ExternalId`
   (`ExternalId IS NOT NULL`): o mesmo registro de uma origem entra uma vez só por perfil, então reimportar não duplica.
-- Registros manuais têm `ExternalId` e `Origin` nulos e podem ser corrigidos; os importados (próximas etapas) só podem ser excluídos.
+- Registros manuais têm `ExternalId` e `Origin` nulos e podem ser corrigidos. Os importados ficam como vieram: os de arquivo podem
+  ser excluídos, e os da plataforma de saúde (fase 3) só saem pela origem ou por "Apagar dados importados" (veja "Atividade e saúde").
 - Uma coluna por métrica (em vez de linhas "tipo + valor"): o registro manual guarda peso e gordura juntos e a correção não precisa
   manter pares de linhas; uma importação que traz cada métrica num registro próprio grava uma linha por registro.
 - O gráfico e os resumos usam o **último registro de cada dia** (`BodyMetrics.DailyLast`); a lista mostra todos.
+
+**`BodyCircumferences`** — medidas corporais (circunferências), uma linha por local medido em cada dia.
+`Id`, `ProfileId`, `MeasuredOn`, `Site` (1 cintura, 2 abdômen, 3 peito, 4 quadril, 5 pescoço, 6 braço esquerdo, 7 braço direito,
+8 antebraço, 9 coxa esquerda, 10 coxa direita, 11 panturrilha esquerda, 12 panturrilha direita), `ValueCm`, `Source`, `ExternalId`,
+`Origin`, `IsSample`, `CreatedAt`, `UpdatedAt`.
+- `CK_BodyCircumferences_Value` (> 0 e ≤ 400 cm), `CK_BodyCircumferences_Site` (1–12), `CK_BodyCircumferences_Source`.
+  A aplicação aceita de 10 a 300 cm, sem data no futuro.
+- Índices únicos **filtrados**: (`ProfileId`, `MeasuredOn`, `Site`) só para `Source = 1` (um valor manual por local e dia) e
+  (`ProfileId`, `Source`, `ExternalId`) com `ExternalId IS NOT NULL` (reimportar não duplica). Índice em `IsSample`.
+- Uma linha por local (em vez de 12 colunas): cada local tem histórico próprio e locais novos não exigem migração.
+  Quando há valor manual e importado para o mesmo local e dia, vale o manual; nunca se somam.
+
+**`ProgressPhotos`** — fotos de evolução. `Id`, `ProfileId`, `TakenOn`, `Category` (1 frente, 2 lado, 3 costas), `FilePath` (400,
+caminho relativo em `media/user/`), `Notes` (500), `CreatedAt`, `UpdatedAt`. `CK_ProgressPhotos_Category`; índice
+(`ProfileId`, `TakenOn`). O arquivo é apagado quando nenhuma linha (de nenhum perfil) o referencia mais. O peso mostrado com a foto
+vem de `BodyMeasurements` (mesmo dia ou até 7 dias antes), não é copiado.
+
+### Atividade e saúde
+
+**`DailyHealthValues`** — total de uma métrica de atividade num dia, **por fonte**.
+`Id`, `ProfileId`, `Date` (dia local), `Metric` (1 passos, 2 distância em metros, 3 energia ativa em kcal, 4 FC de repouso em bpm,
+5 FC média em bpm), `Source` (mesmos valores de `BodyMeasurements.Source`), `Value`, `Origin` (120, apps de origem ou nome do
+arquivo), `IsSample`, `CreatedAt`, `UpdatedAt`.
+- `CK_DailyHealthValues_Metric` (1–5), `CK_DailyHealthValues_Source` e `CK_DailyHealthValues_Value` (0–500.000). A aplicação é
+  mais estrita (`DailyMetricRules`): passos até 200.000, distância até 500 km, energia ativa até 20.000 kcal, frequência cardíaca de
+  20 a 250 bpm, valores inteiros, sem dia no futuro.
+- Índice **único** (`ProfileId`, `Date`, `Metric`, `Source`): uma linha por dia, métrica e fonte. Reimportar atualiza a linha da
+  fonte em vez de duplicar, e as fontes ficam separadas. Índice em `IsSample`.
+- **As fontes nunca são somadas.** A exibição, os resumos e o CSV usam uma fonte por dia e métrica (`ActivitySourcePolicy`):
+  digitado no GymTrack › plataforma de saúde do aparelho (Health Connect/HealthKit) › Samsung Health (reservado) › arquivo.
+  As demais continuam gravadas, com a origem, e aparecem em "Outras fontes" na tela do dia. Apagar o valor digitado volta a mostrar
+  o da fonte seguinte (plataforma ou arquivo).
+- Os totais da plataforma vêm da agregação do próprio Health Connect, que já resolve a sobreposição entre apps (o mesmo passo
+  contado pelo relógio e pelo celular entra uma vez); por isso não há `ExternalId` aqui.
+
+**`ActivitySessions`** — atividade física com início e fim (caminhada, corrida, bicicleta…), fora da musculação do GymTrack.
+`Id`, `ProfileId`, `StartedAt` e `EndedAt` (UTC), `Date` (dia local do início), `Kind` (1 caminhada, 2 corrida, 3 bicicleta,
+4 natação, 5 trilha, 6 musculação, 7 ioga, 8 pilates, 9 dança, 10 elíptico, 11 remo, 12 escada, 13 esportes, 14 HIIT, 15 artes
+marciais, 16 alongamento, 99 outra), `Title` (120), `DistanceMeters`, `ActiveEnergyKcal`, `Steps`, `AverageHeartRate` (anuláveis:
+só o que foi medido ou informado), `Notes` (500), `Source`, `ExternalId` (200), `Origin` (120), `IsSample`, `CreatedAt`, `UpdatedAt`.
+- `CK_ActivitySessions_Period` (fim ≥ início), `CK_ActivitySessions_Kind`, `CK_ActivitySessions_Source` e faixas de distância
+  (até 1.000 km), energia (até 20.000 kcal), passos (até 200.000) e frequência cardíaca (20–250 bpm). A aplicação aceita até 24 h
+  de duração e nada no futuro.
+- Índices: (`ProfileId`, `Date`), `IsSample` e o único **filtrado** (`ProfileId`, `Source`, `ExternalId`) com
+  `ExternalId IS NOT NULL`: cada sessão da origem entra uma vez por perfil.
+- Digitadas podem ser corrigidas e excluídas. As da plataforma de saúde são espelho da origem: não são editadas nem excluídas uma a
+  uma (voltariam na próxima atualização); saem pela origem ou por "Apagar dados importados". Uma atividade que coincide no horário
+  com um treino concluído do GymTrack (o mesmo esforço visto por dois apps) é só sinalizada na tela, nunca somada ao treino.
+
+**`ImportBatches`** — registro de cada importação (arquivo ou plataforma): `Id`, `ProfileId`, `Source`, `Kind` (1 atualização,
+2 histórico, 3 arquivo), `Status` (1 concluída, 2 parcial, 3 falhou), `StartedAt`, `FinishedAt`, `FromDate`, `ToDate`, `Added`,
+`Updated`, `Removed`, `Skipped`, `Origin` (120), `Message` (500). `CK_ImportBatches_Source`, `CK_ImportBatches_Kind`,
+`CK_ImportBatches_Status`; índice (`ProfileId`, `StartedAt`). Ficam os 100 mais recentes de cada perfil.
+
+**`HealthConnections`** — ligação de um perfil com a plataforma de saúde de um aparelho: `Id`, `ProfileId`, `Provider`
+(3 Health Connect, 4 HealthKit; `CK_HealthConnections_Provider`), `DeviceInstallationId` (64, identificador aleatório desta
+instalação do app, gerado no aparelho; não identifica a pessoa), `Categories` (bits: 1 passos, 2 distância, 4 energia ativa,
+8 exercícios, 16 peso, 32 composição corporal, 64 frequência cardíaca), `ConnectedAt`, `LastSyncAt` (última tentativa),
+`LastSuccessAt` (última leitura completa), `HistoryFrom`, `HistoryImportedAt`, `CreatedAt`, `UpdatedAt`.
+- Índices únicos (`ProfileId`, `Provider`) — uma ligação por perfil e plataforma — e (`Provider`, `DeviceInstallationId`) — um
+  perfil por plataforma em cada aparelho, porque os dados de saúde do aparelho são de uma pessoa só.
+- As permissões são do sistema operacional: a tabela guarda só as categorias escolhidas e o estado da sincronização. Uma ligação
+  restaurada de um backup feito em outro aparelho fica **inativa** (o identificador não confere) até ser refeita.
+
+As medições corporais da plataforma (peso, gordura, massa magra) entram em `BodyMeasurements` com `Source = 3` e `ExternalId`
+`weight:`/`bodyfat:`/`lean:` + identificador do registro no Health Connect; não podem ser editadas nem excluídas uma a uma.
+As importadas de arquivo podem ser excluídas, mas não editadas.
 
 ### Aparelho
 
@@ -197,7 +280,8 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   o banco — nem nas aberturas seguintes, para não copiar de novo um banco atualizado pela metade por cima da cópia boa. A tela
   inicial explica o problema e oferece restaurar a cópia de antes da atualização (o banco que falhou é guardado ao lado, como
   `.falhou`, para análise); a próxima abertura tenta atualizar de novo.
-- Migrações: `20261205124209_InitialCreate`, `20261218191126_AddProfiles` e `20261219130722_AddBodyMeasurements`.
+- Migrações: `20261205124209_InitialCreate`, `20261218191126_AddProfiles`, `20261219130722_AddBodyMeasurements`,
+  `20261220084147_AddProfileDetails`, `20261220090627_AddBodyEvolution` e `20261220095213_AddDailyActivity`.
 - **`AddProfiles`** (perfis locais): cria `Profiles`, `ProfileSettings` e `ProfileExerciseStates`, acrescenta `ProfileId` às 8 tabelas
   do treino e `OwnerProfileId` a exercícios e imagens, e refaz os índices por perfil. Num banco já usado, tudo o que existe vai para
   um **"Perfil principal"**: preferências copiadas de `UserSettings`, camada pessoal do catálogo copiada de `Exercises` (a imagem
@@ -209,6 +293,17 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   O `Down` existe só para desenvolvimento: devolve às colunas antigas os dados do perfil ativo, e os demais perfis ficam misturados.
 - **`AddBodyMeasurements`** (corpo e peso): só cria a tabela `BodyMeasurements`, com os índices e as verificações acima e a FK
   `RESTRICT` para `Profiles`; nenhuma tabela existente muda. O peso inicial informado ao criar um perfil vira o primeiro registro.
+- **`AddProfileDetails`** (GymTrack 2.0, fase 1): só `ADD COLUMN` — `Profiles.ExperienceLevel` (padrão 0, "não informado") e as
+  sete metas diárias anuláveis em `ProfileSettings`. Nenhuma tabela é recriada e nenhum dado muda.
+- **`AddBodyEvolution`** (GymTrack 2.0, fase 2): acrescenta `LeanMassKg`, `FatMassKg`, `MuscleMassKg` e `Notes` (anuláveis) a
+  `BodyMeasurements` e cria `BodyCircumferences` e `ProgressPhotos` (FK `RESTRICT` para `Profiles`). Como a verificação
+  `CK_BodyMeasurements_HasValue` muda, o EF Core **recria** `BodyMeasurements` no SQLite (tabela temporária, `INSERT … SELECT` de
+  todas as colunas, troca de nome, com as chaves estrangeiras desligadas durante a troca). Os registros existentes são copiados sem
+  alteração; o teste `Body_evolution_migration_rebuilds_the_weight_table_without_losing_rows` desce até `AddProfileDetails`, grava
+  pesos, sobe pelo `DatabaseInitializer` e confere linhas e valores.
+- **`AddDailyActivity`** (GymTrack 2.0, fase 3): só cria `DailyHealthValues`, `ActivitySessions`, `ImportBatches` e
+  `HealthConnections`, com os índices e as verificações acima e FK `RESTRICT` para `Profiles`. Nenhuma tabela existente muda e
+  nenhum dado é copiado; o `Down` só apaga as quatro tabelas.
 - Criar uma nova migração (sem perda de dados):
 
   ```bash
@@ -232,14 +327,26 @@ Arquivo `.zip`:
 
 | Entrada | Conteúdo |
 |---|---|
-| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 3, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
-| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e gordura corporal, estado do aparelho) |
-| `media/user/*` | imagens importadas e fotos de perfil |
+| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 6, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
+| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e composição corporal, medidas, fotos de evolução, atividade diária por fonte, atividades físicas, registro de importações, ligações com plataformas de saúde, estado do aparelho) |
+| `media/user/*` | imagens importadas, fotos de perfil e fotos de evolução |
 
 A restauração valida formato, versão, hash e consistência referencial (inclusive que nenhuma linha aponte para dados de outro perfil)
 antes de alterar qualquer coisa, salva uma cópia de segurança dos dados atuais e substitui os dados de todos os perfis em uma única
 transação (falha = nada muda); depois recalcula os recordes de cada perfil. Backups do **formato 1** (antes dos perfis) são convertidos
 com as mesmas regras da migração `AddProfiles` (tudo vai para o "Perfil principal"); os do **formato 2** (antes do peso) restauram
-sem registros de peso. Medições sem valor, fora das faixas do banco, com origem desconhecida ou importadas em duplicidade no mesmo
-perfil são recusadas na validação. As exportações CSV trazem os treinos (`gymtrack-historico-….csv`) e o peso (`gymtrack-peso-….csv`: data, hora,
-peso em kg, gordura e origem) do perfil em uso, com `;` e decimais com vírgula (Excel pt-BR).
+sem registros de peso; os do **formato 3** (antes das metas) restauram com experiência "não informada" e sem metas diárias; os do
+**formato 4** (antes da evolução corporal) restauram sem medidas, sem fotos de evolução e sem composição/observações nos pesos; os do
+**formato 5** (antes da atividade) restauram sem atividade diária, atividades físicas, importações e ligações.
+Ligações com plataformas de saúde restauradas em outro aparelho (ou depois de reinstalar o app) ficam inativas até serem refeitas:
+as permissões do sistema não vão no backup.
+Medições sem valor, fora das faixas do banco, com origem desconhecida ou importadas em duplicidade no mesmo perfil são recusadas na
+validação, assim como medidas com local ou valor inválido, duas medidas manuais do mesmo local no mesmo dia e fotos com ângulo
+inválido ou caminho fora de `media/user/`, atividade diária ou física fora das faixas do banco ou repetida (dia, métrica e fonte;
+origem e identificador externo), importações com tipo ou situação desconhecidos e ligações com plataforma desconhecida, sem
+identificador do aparelho ou repetidas (perfil e plataforma; plataforma e aparelho).
+
+As exportações CSV trazem os treinos (`gymtrack-historico-….csv`), o peso (`gymtrack-peso-….csv`: data, hora, peso em kg, gordura, origem, massa magra, massa de gordura, massa muscular e observações — só os
+valores gravados, sem os calculados) e a atividade diária (`gymtrack-atividade-….csv`: data, passos, distância em km, energia ativa,
+FC de repouso, FC média e fontes — um valor por dia e métrica, como exibido) do perfil em uso, com `;` e decimais com vírgula
+(Excel pt-BR). O CSV de atividade tem as mesmas colunas aceitas pela importação de atividade.

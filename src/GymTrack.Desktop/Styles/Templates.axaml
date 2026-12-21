@@ -1,7 +1,8 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="using:GymTrack.Desktop.ViewModels"
-                    xmlns:h="using:GymTrack.Mobile.Helpers">
+                    xmlns:h="using:GymTrack.Mobile.Helpers"
+                    xmlns:t="using:GymTrack.Application.Text">
     <!-- Modelos reutilizados por várias telas. -->
 
     <!-- Chip de filtro/seleção: o próprio item traz o comando e o estado selecionado. -->
@@ -72,6 +73,15 @@
                 <TextBlock Classes="small trim" Text="{Binding Label}" />
             </StackPanel>
         </Border>
+    </DataTemplate>
+
+    <!-- Linha "rótulo — valor" dos resumos (perfil, tendência do peso, medidas, fotos). -->
+    <DataTemplate x:Key="SummaryLineTemplate" x:DataType="t:SummaryLine">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,7">
+            <TextBlock Classes="body secondary wrap" Text="{Binding Label}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="body semibold wrap" Text="{Binding Value}" TextAlignment="Right"
+                       MaxWidth="320" VerticalAlignment="Center" />
+        </Grid>
     </DataTemplate>
 
     <!-- Painel horizontal com quebra de linha para listas de chips. -->

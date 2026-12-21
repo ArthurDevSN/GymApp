@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Registrar ou corrigir as medidas de um dia (em cm; só os locais medidos precisam ser preenchidos). -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            x:Class="GymTrack.Mobile.Views.MeasurementEntryPage"
+            x:DataType="vm:MeasurementEntryViewModel"
+            Title="{Binding PageTitle}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
+            <Label Text="Data" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Field}">
+                <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+            </Border>
+
+            <Label Text="Medidas (cm)" Style="{StaticResource Overline}" Margin="0,8,0,0" />
+            <Label Text="Preencha só o que mediu. Deixar um campo vazio apaga a medida desse local neste dia." Style="{StaticResource Caption}" />
+            <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Fields}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SiteField">
+                        <Grid ColumnDefinitions="*,120" ColumnSpacing="10">
+                            <Label Text="{Binding Name}" VerticalOptions="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource Field}">
+                                <Entry Text="{Binding Text}" Placeholder="{Binding Placeholder}" Keyboard="Numeric" MaxLength="6" HorizontalTextAlignment="End" />
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Label Text="Para comparar melhor, meça sempre no mesmo ponto do corpo, com a fita firme e sem apertar." Style="{StaticResource Caption}" Margin="0,4,0,0" />
+            <Label Text="Medidas de exemplo: saem junto com os dados de exemplo." Style="{StaticResource Caption}" IsVisible="{Binding IsSample}" />
+            <Label Text="Este dia também tem medidas importadas, que não são alteradas aqui." Style="{StaticResource Caption}" IsVisible="{Binding HasImported}" />
+
+            <Button Text="Salvar" Command="{Binding SaveCommand}" Margin="0,14,0,0" />
+            <Button Text="Excluir medidas do dia" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditing}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

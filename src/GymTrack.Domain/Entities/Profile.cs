@@ -26,6 +26,7 @@ public sealed class Profile : Entity
     public BiologicalSex BiologicalSex { get; set; } = BiologicalSex.NotInformed;
     public decimal? HeightCm { get; set; }
     public BodyGoal Goal { get; set; } = BodyGoal.NotInformed;
+    public ExperienceLevel ExperienceLevel { get; set; } = ExperienceLevel.NotInformed;
 
     /// <summary>Hash do PIN com sal (nulo = sem PIN). Protege as telas do perfil, não o arquivo do banco.</summary>
     public string? PinHash { get; set; }
@@ -41,6 +42,16 @@ public sealed class Profile : Entity
     public DateTime? LastUsedAt { get; set; }
 
     public bool HasPin => PinHash is not null;
+
+    /// <summary>Idade completa na data (nula sem data de nascimento).</summary>
+    public int? AgeOn(DateOnly date) => BirthDate is { } birth ? YearsBetween(birth, date) : null;
+
+    public static int YearsBetween(DateOnly birth, DateOnly on)
+    {
+        var years = on.Year - birth.Year;
+        if (on < birth.AddYears(years)) years--;
+        return Math.Max(0, years);
+    }
 
     /// <summary>Até duas iniciais do nome, para o avatar sem foto.</summary>
     public string Initials => InitialsOf(Name);

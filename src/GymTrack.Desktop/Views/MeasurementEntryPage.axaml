@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             x:Class="GymTrack.Desktop.Views.MeasurementEntryPage"
+             x:DataType="vm:MeasurementEntryViewModel">
+    <!-- Registrar ou corrigir as medidas de um dia: só os locais medidos precisam ser preenchidos. -->
+    <ScrollViewer>
+        <StackPanel Classes="page narrow">
+            <c:PageHeader Title="{Binding PageTitle}" Subtitle="Circunferências em centímetros do perfil em uso" BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Border Classes="card" Padding="24">
+                <StackPanel Spacing="18">
+                    <StackPanel Spacing="6" Width="280" HorizontalAlignment="Left">
+                        <TextBlock Classes="overline" Text="DATA" />
+                        <CalendarDatePicker SelectedDate="{Binding Date}" DisplayDateStart="{Binding MinDate}" DisplayDateEnd="{Binding MaxDate}"
+                                            HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="overline" Text="MEDIDAS (CM)" />
+                        <TextBlock Classes="small wrap" Text="Preencha só o que mediu. Deixar um campo vazio apaga a medida desse local neste dia." />
+                        <ItemsControl ItemsSource="{Binding Fields}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3" ColumnSpacing="16" RowSpacing="12" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SiteField">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="small" Text="{Binding Name}" />
+                                        <TextBox Text="{Binding Text}" PlaceholderText="{Binding Placeholder}" MaxLength="6" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="small wrap" Text="Para comparar melhor, meça sempre no mesmo ponto do corpo, com a fita firme e sem apertar." />
+                        <TextBlock Classes="small accent wrap" Text="Medidas de exemplo: saem junto com os dados de exemplo." IsVisible="{Binding IsSample}" />
+                        <TextBlock Classes="small wrap" Text="Este dia também tem medidas importadas, que não são alteradas aqui." IsVisible="{Binding HasImported}" />
+                    </StackPanel>
+
+                    <WrapPanel ItemSpacing="10" LineSpacing="10">
+                        <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" />
+                        <Button Classes="danger" Content="Excluir medidas do dia" Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditing}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

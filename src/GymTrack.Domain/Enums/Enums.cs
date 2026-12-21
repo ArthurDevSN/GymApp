@@ -111,11 +111,27 @@ public enum BiologicalSex
 public enum BodyGoal
 {
     NotInformed = 0,
+    /// <summary>Emagrecimento.</summary>
     LoseFat = 1,
+    /// <summary>Manutenção.</summary>
     Maintain = 2,
+    /// <summary>Hipertrofia.</summary>
     GainMuscle = 3,
+    /// <summary>Condicionamento físico.</summary>
     Performance = 4,
-    Health = 5
+    /// <summary>Saúde e bem-estar (opção anterior ao GymTrack 2.0, mantida para os perfis que a escolheram).</summary>
+    Health = 5,
+    /// <summary>Ganho de peso.</summary>
+    GainWeight = 6
+}
+
+/// <summary>Experiência com musculação informada pelo perfil (não altera regras de treino).</summary>
+public enum ExperienceLevel
+{
+    NotInformed = 0,
+    Beginner = 1,
+    Intermediate = 2,
+    Advanced = 3
 }
 
 /// <summary>
@@ -161,4 +177,107 @@ public static class WeekDaysExtensions
     public static WeekDays ToFlag(this DayOfWeek day) => (WeekDays)(1 << (int)day);
 
     public static bool Includes(this WeekDays days, DayOfWeek day) => (days & day.ToFlag()) != 0;
+}
+
+/// <summary>Local de uma medida corporal (perímetro, em cm). Os valores são gravados no banco: não renumere.</summary>
+public enum CircumferenceSite
+{
+    Waist = 1,
+    Abdomen = 2,
+    Chest = 3,
+    Hips = 4,
+    Neck = 5,
+    LeftArm = 6,
+    RightArm = 7,
+    Forearm = 8,
+    LeftThigh = 9,
+    RightThigh = 10,
+    LeftCalf = 11,
+    RightCalf = 12
+}
+
+/// <summary>Ângulo de uma foto de evolução.</summary>
+public enum PhotoCategory
+{
+    Front = 1,
+    Side = 2,
+    Back = 3
+}
+
+/// <summary>Métrica diária de atividade. Os valores são gravados no banco: não renumere.</summary>
+public enum DailyMetric
+{
+    /// <summary>Passos no dia.</summary>
+    Steps = 1,
+
+    /// <summary>Distância percorrida no dia, em metros.</summary>
+    Distance = 2,
+
+    /// <summary>Energia ativa (gasto além do metabolismo de repouso) no dia, em kcal.</summary>
+    ActiveEnergy = 3,
+
+    /// <summary>Frequência cardíaca de repouso do dia, em bpm.</summary>
+    RestingHeartRate = 4,
+
+    /// <summary>Frequência cardíaca média do dia, em bpm.</summary>
+    AverageHeartRate = 5
+}
+
+/// <summary>Tipo de uma atividade física fora do treino de musculação. Os valores são gravados no banco: não renumere.</summary>
+public enum ActivityKind
+{
+    Walking = 1,
+    Running = 2,
+    Cycling = 3,
+    Swimming = 4,
+    Hiking = 5,
+    StrengthTraining = 6,
+    Yoga = 7,
+    Pilates = 8,
+    Dancing = 9,
+    Elliptical = 10,
+    Rowing = 11,
+    StairClimbing = 12,
+    Sports = 13,
+    Hiit = 14,
+    MartialArts = 15,
+    Stretching = 16,
+    Other = 99
+}
+
+/// <summary>Categorias de dados que uma plataforma de saúde pode entregar (uma ou mais permissões cada).</summary>
+[Flags]
+public enum HealthDataCategory
+{
+    None = 0,
+    Steps = 1,
+    Distance = 2,
+    ActiveEnergy = 4,
+    Exercise = 8,
+    Weight = 16,
+    BodyComposition = 32,
+    HeartRate = 64
+}
+
+/// <summary>Como os dados de uma importação chegaram.</summary>
+public enum ImportKind
+{
+    /// <summary>Atualização dos últimos dias de uma plataforma de saúde.</summary>
+    Refresh = 1,
+
+    /// <summary>Importação do histórico de uma plataforma de saúde.</summary>
+    History = 2,
+
+    /// <summary>Arquivo escolhido por quem usa o app.</summary>
+    File = 3
+}
+
+public enum ImportStatus
+{
+    Succeeded = 1,
+
+    /// <summary>Parte dos dados entrou; o restante falhou ou foi ignorado (veja a mensagem).</summary>
+    Partial = 2,
+
+    Failed = 3
 }

@@ -411,14 +411,168 @@ internal sealed class BodyMeasurementRepository(GymTrackDbContext db) : IBodyMea
             .OrderByDescending(x => x.MeasuredAt).ThenByDescending(x => x.Id)
             .FirstOrDefaultAsync(ct);
 
+    public Task<BodyMeasurement?> GetEarliestAsync(bool bodyFat, CancellationToken ct = default) =>
+        db.BodyMeasurements.AsNoTracking()
+            .Where(x => bodyFat ? x.BodyFatPercent != null : x.WeightKg != null)
+            .OrderBy(x => x.MeasuredAt).ThenBy(x => x.Id)
+            .FirstOrDefaultAsync(ct);
+
     public Task<int> CountAsync(CancellationToken ct = default) => db.BodyMeasurements.CountAsync(ct);
 
     public async Task<IReadOnlyList<BodyMeasurement>> GetSamplesAsync(CancellationToken ct = default) =>
         await db.BodyMeasurements.Where(x => x.IsSample).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<BodyMeasurement>> ListTrackedAsync(DataSource source, DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        await db.BodyMeasurements.Where(x => x.Source == source && x.MeasuredOn >= from && x.MeasuredOn <= to).ToListAsync(ct);
+
+    public Task<int> CountSourceAsync(DataSource source, CancellationToken ct = default) =>
+        db.BodyMeasurements.CountAsync(x => x.Source == source, ct);
+
+    // O filtro global limita a exclusão ao perfil desta unidade de trabalho.
+    public Task<int> DeleteSourceAsync(DataSource source, CancellationToken ct = default) =>
+        db.BodyMeasurements.Where(x => x.Source == source).ExecuteDeleteAsync(ct);
+
     public void Add(BodyMeasurement measurement) => db.BodyMeasurements.Add(measurement);
 
     public void Remove(BodyMeasurement measurement) => db.BodyMeasurements.Remove(measurement);
+}
+
+internal sealed class BodyCircumferenceRepository(GymTrackDbContext db) : IBodyCircumferenceRepository
+{
+    public async Task<IReadOnlyList<BodyCircumference>> ListAsync(CancellationToken ct = default) =>
+        await db.BodyCircumferences.AsNoTracking()
+            .OrderBy(x => x.MeasuredOn).ThenBy(x => x.Site).ThenBy(x => x.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<BodyCircumference>> ListDayAsync(DateOnly day, CancellationToken ct = default) =>
+        await db.BodyCircumferences.Where(x => x.MeasuredOn == day).OrderBy(x => x.Site).ToListAsync(ct);
+
+    public Task<int> CountDaysAsync(CancellationToken ct = default) =>
+        db.BodyCircumferences.Select(x => x.MeasuredOn).Distinct().CountAsync(ct);
+
+    public void Add(BodyCircumference value) => db.BodyCircumferences.Add(value);
+
+    public void Remove(BodyCircumference value) => db.BodyCircumferences.Remove(value);
+}
+
+internal sealed class DailyHealthValueRepository(GymTrackDbContext db) : IDailyHealthValueRepository
+{
+    public async Task<IReadOnlyList<DailyHealthValue>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        await db.DailyHealthValues.AsNoTracking()
+            .Where(x => x.Date >= from && x.Date <= to)
+            .OrderBy(x => x.Date).ThenBy(x => x.Metric).ThenBy(x => x.Source)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<DailyHealthValue>> ListTrackedAsync(DataSource source, DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        await db.DailyHealthValues.Where(x => x.Source == source && x.Date >= from && x.Date <= to).ToListAsync(ct);
+
+    public async Task<DateOnly?> GetFirstDateAsync(CancellationToken ct = default) =>
+        await db.DailyHealthValues.OrderBy(x => x.Date).Select(x => (DateOnly?)x.Date).FirstOrDefaultAsync(ct);
+
+    public Task<int> CountDaysAsync(CancellationToken ct = default) =>
+        db.DailyHealthValues.Select(x => x.Date).Distinct().CountAsync(ct);
+
+    public Task<int> CountSourceDaysAsync(DataSource source, CancellationToken ct = default) =>
+        db.DailyHealthValues.Where(x => x.Source == source).Select(x => x.Date).Distinct().CountAsync(ct);
+
+    public async Task<IReadOnlyList<DailyHealthValue>> GetSamplesAsync(CancellationToken ct = default) =>
+        await db.DailyHealthValues.Where(x => x.IsSample).ToListAsync(ct);
+
+    public void Add(DailyHealthValue value) => db.DailyHealthValues.Add(value);
+
+    public void Remove(DailyHealthValue value) => db.DailyHealthValues.Remove(value);
+
+    // O filtro global limita a exclusão ao perfil desta unidade de trabalho.
+    public Task<int> DeleteSourceAsync(DataSource source, CancellationToken ct = default) =>
+        db.DailyHealthValues.Where(x => x.Source == source).ExecuteDeleteAsync(ct);
+}
+
+internal sealed class ActivitySessionRepository(GymTrackDbContext db) : IActivitySessionRepository
+{
+    public Task<ActivitySession?> GetAsync(Guid id, CancellationToken ct = default) =>
+        db.ActivitySessions.FirstOrDefaultAsync(x => x.Id == id, ct);
+
+    public async Task<IReadOnlyList<ActivitySession>> ListAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        await db.ActivitySessions.AsNoTracking()
+            .Where(x => x.Date >= from && x.Date <= to)
+            .OrderByDescending(x => x.StartedAt).ThenBy(x => x.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ActivitySession>> ListRecentAsync(int take, CancellationToken ct = default) =>
+        await db.ActivitySessions.AsNoTracking().OrderByDescending(x => x.StartedAt).ThenBy(x => x.Id).Take(take).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ActivitySession>> ListTrackedAsync(DataSource source, DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        await db.ActivitySessions.Where(x => x.Source == source && x.Date >= from && x.Date <= to).ToListAsync(ct);
+
+    public Task<int> CountAsync(CancellationToken ct = default) => db.ActivitySessions.CountAsync(ct);
+
+    public Task<int> CountSourceAsync(DataSource source, CancellationToken ct = default) =>
+        db.ActivitySessions.CountAsync(x => x.Source == source, ct);
+
+    public async Task<IReadOnlyList<ActivitySession>> GetSamplesAsync(CancellationToken ct = default) =>
+        await db.ActivitySessions.Where(x => x.IsSample).ToListAsync(ct);
+
+    public void Add(ActivitySession session) => db.ActivitySessions.Add(session);
+
+    public void Remove(ActivitySession session) => db.ActivitySessions.Remove(session);
+
+    public Task<int> DeleteSourceAsync(DataSource source, CancellationToken ct = default) =>
+        db.ActivitySessions.Where(x => x.Source == source).ExecuteDeleteAsync(ct);
+}
+
+internal sealed class ImportBatchRepository(GymTrackDbContext db) : IImportBatchRepository
+{
+    public async Task<IReadOnlyList<ImportBatch>> ListRecentAsync(int take, DataSource? source = null, CancellationToken ct = default)
+    {
+        var query = db.ImportBatches.AsNoTracking();
+        if (source is { } s) query = query.Where(x => x.Source == s);
+        return await query.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Take(take).ToListAsync(ct);
+    }
+
+    public void Add(ImportBatch batch) => db.ImportBatches.Add(batch);
+
+    public async Task PruneAsync(int keep, CancellationToken ct = default)
+    {
+        var cutoff = await db.ImportBatches.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id)
+            .Skip(keep).Select(x => (DateTime?)x.StartedAt).FirstOrDefaultAsync(ct);
+        if (cutoff is { } oldest)
+            await db.ImportBatches.Where(x => x.StartedAt <= oldest).ExecuteDeleteAsync(ct);
+    }
+}
+
+internal sealed class HealthConnectionRepository(GymTrackDbContext db) : IHealthConnectionRepository
+{
+    public Task<HealthConnection?> GetAsync(DataSource provider, CancellationToken ct = default) =>
+        db.HealthConnections.FirstOrDefaultAsync(x => x.Provider == provider, ct);
+
+    // Exceção ao filtro de perfil (como a verificação de mídia compartilhada): só o id do perfil ligado neste aparelho.
+    public async Task<Guid?> FindProfileOnDeviceAsync(DataSource provider, string deviceInstallationId, CancellationToken ct = default) =>
+        await db.HealthConnections.IgnoreQueryFilters()
+            .Where(x => x.Provider == provider && x.DeviceInstallationId == deviceInstallationId)
+            .Select(x => (Guid?)x.ProfileId).FirstOrDefaultAsync(ct);
+
+    public void Add(HealthConnection connection) => db.HealthConnections.Add(connection);
+
+    public void Remove(HealthConnection connection) => db.HealthConnections.Remove(connection);
+}
+
+internal sealed class ProgressPhotoRepository(GymTrackDbContext db) : IProgressPhotoRepository
+{
+    public Task<ProgressPhoto?> GetAsync(Guid id, CancellationToken ct = default) =>
+        db.ProgressPhotos.FirstOrDefaultAsync(x => x.Id == id, ct);
+
+    public async Task<IReadOnlyList<ProgressPhoto>> ListAsync(PhotoCategory? category, CancellationToken ct = default)
+    {
+        var query = db.ProgressPhotos.AsNoTracking();
+        if (category is { } c) query = query.Where(x => x.Category == c);
+        return await query.OrderByDescending(x => x.TakenOn).ThenBy(x => x.Category).ThenByDescending(x => x.CreatedAt).ToListAsync(ct);
+    }
+
+    public Task<int> CountAsync(CancellationToken ct = default) => db.ProgressPhotos.CountAsync(ct);
+
+    public void Add(ProgressPhoto photo) => db.ProgressPhotos.Add(photo);
+
+    public void Remove(ProgressPhoto photo) => db.ProgressPhotos.Remove(photo);
 }
 
 internal sealed class SettingsRepository(GymTrackDbContext db) : ISettingsRepository
@@ -470,7 +624,11 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
         await db.Programs.IgnoreQueryFilters().CountAsync(p => p.ProfileId == profileId, ct),
         await db.Sessions.IgnoreQueryFilters().CountAsync(s => s.ProfileId == profileId && s.Status == SessionStatus.Completed, ct),
         await db.Exercises.IgnoreQueryFilters().CountAsync(e => e.OwnerProfileId == profileId, ct),
-        await db.BodyMeasurements.IgnoreQueryFilters().CountAsync(m => m.ProfileId == profileId, ct));
+        await db.BodyMeasurements.IgnoreQueryFilters().CountAsync(m => m.ProfileId == profileId, ct),
+        await db.BodyCircumferences.IgnoreQueryFilters().Where(m => m.ProfileId == profileId).Select(m => m.MeasuredOn).Distinct().CountAsync(ct),
+        await db.ProgressPhotos.IgnoreQueryFilters().CountAsync(p => p.ProfileId == profileId, ct),
+        await db.DailyHealthValues.IgnoreQueryFilters().Where(v => v.ProfileId == profileId).Select(v => v.Date).Distinct().CountAsync(ct),
+        await db.ActivitySessions.IgnoreQueryFilters().CountAsync(a => a.ProfileId == profileId, ct));
 
     public void Add(Profile profile) => db.Profiles.Add(profile);
 
@@ -485,9 +643,17 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
             .Where(m => m.OwnerProfileId == profileId).Select(m => m.Path).ToListAsync(ct);
         var snapshotPaths = await db.SessionExercises.IgnoreQueryFilters()
             .Where(e => e.ProfileId == profileId && e.ImagePath != null).Select(e => e.ImagePath!).Distinct().ToListAsync(ct);
+        var progressPhotoPaths = await db.ProgressPhotos.IgnoreQueryFilters()
+            .Where(p => p.ProfileId == profileId).Select(p => p.FilePath).ToListAsync(ct);
 
         await db.PersonalRecords.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.BodyMeasurements.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.BodyCircumferences.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.ProgressPhotos.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.DailyHealthValues.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.ActivitySessions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.ImportBatches.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.HealthConnections.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.SessionSets.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.SessionExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.Sessions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
@@ -513,12 +679,13 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.ActiveProfileId, (Guid?)null), ct);
         await db.Profiles.Where(p => p.Id == profileId).ExecuteDeleteAsync(ct);
 
-        return mediaPaths.Concat(snapshotPaths).Append(photo).OfType<string>().Distinct().ToList();
+        return mediaPaths.Concat(snapshotPaths).Concat(progressPhotoPaths).Append(photo).OfType<string>().Distinct().ToList();
     }
 
     // Decisão sobre arquivo compartilhado: procura o caminho em todos os perfis (só devolve sim/não).
     public async Task<bool> IsMediaReferencedAsync(string relativePath, CancellationToken ct = default) =>
         await db.Profiles.AnyAsync(p => p.PhotoPath == relativePath, ct)
         || await db.ExerciseMedia.IgnoreQueryFilters().AnyAsync(m => m.Path == relativePath, ct)
-        || await db.SessionExercises.IgnoreQueryFilters().AnyAsync(e => e.ImagePath == relativePath, ct);
+        || await db.SessionExercises.IgnoreQueryFilters().AnyAsync(e => e.ImagePath == relativePath, ct)
+        || await db.ProgressPhotos.IgnoreQueryFilters().AnyAsync(p => p.FilePath == relativePath, ct);
 }

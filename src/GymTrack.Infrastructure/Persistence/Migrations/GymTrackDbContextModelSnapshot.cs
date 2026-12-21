@@ -17,6 +17,155 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.ActivitySession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("ActiveEnergyKcal")
+                        .HasColumnType("REAL");
+
+                    b.Property<int?>("AverageHeartRate")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("DistanceMeters")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTime>("EndedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Origin")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Steps")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsSample");
+
+                    b.HasIndex("ProfileId", "Date");
+
+                    b.HasIndex("ProfileId", "Source", "ExternalId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" IS NOT NULL");
+
+                    b.ToTable("ActivitySessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ActivitySessions_Distance", "\"DistanceMeters\" IS NULL OR \"DistanceMeters\" BETWEEN 0 AND 1000000");
+
+                            t.HasCheckConstraint("CK_ActivitySessions_Energy", "\"ActiveEnergyKcal\" IS NULL OR \"ActiveEnergyKcal\" BETWEEN 0 AND 20000");
+
+                            t.HasCheckConstraint("CK_ActivitySessions_HeartRate", "\"AverageHeartRate\" IS NULL OR \"AverageHeartRate\" BETWEEN 20 AND 250");
+
+                            t.HasCheckConstraint("CK_ActivitySessions_Kind", "\"Kind\" BETWEEN 1 AND 16 OR \"Kind\" = 99");
+
+                            t.HasCheckConstraint("CK_ActivitySessions_Period", "\"EndedAt\" >= \"StartedAt\"");
+
+                            t.HasCheckConstraint("CK_ActivitySessions_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_ActivitySessions_Steps", "\"Steps\" IS NULL OR \"Steps\" BETWEEN 0 AND 200000");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.BodyCircumference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("MeasuredOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Origin")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Site")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("ValueCm")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsSample");
+
+                    b.HasIndex("ProfileId", "MeasuredOn", "Site")
+                        .IsUnique()
+                        .HasFilter("\"Source\" = 1");
+
+                    b.HasIndex("ProfileId", "Source", "ExternalId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" IS NOT NULL");
+
+                    b.ToTable("BodyCircumferences", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BodyCircumferences_Site", "\"Site\" BETWEEN 1 AND 12");
+
+                            t.HasCheckConstraint("CK_BodyCircumferences_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_BodyCircumferences_Value", "\"ValueCm\" > 0 AND \"ValueCm\" <= 400");
+                        });
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.BodyMeasurement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -33,13 +182,26 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("FatMassKg")
+                        .HasColumnType("REAL");
+
                     b.Property<bool>("IsSample")
                         .HasColumnType("INTEGER");
+
+                    b.Property<double?>("LeanMassKg")
+                        .HasColumnType("REAL");
 
                     b.Property<DateTime>("MeasuredAt")
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly>("MeasuredOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("MuscleMassKg")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Origin")
@@ -72,11 +234,68 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_BodyMeasurements_BodyFat", "\"BodyFatPercent\" IS NULL OR \"BodyFatPercent\" BETWEEN 0 AND 100");
 
-                            t.HasCheckConstraint("CK_BodyMeasurements_HasValue", "\"WeightKg\" IS NOT NULL OR \"BodyFatPercent\" IS NOT NULL");
+                            t.HasCheckConstraint("CK_BodyMeasurements_FatMass", "\"FatMassKg\" IS NULL OR (\"FatMassKg\" > 0 AND \"FatMassKg\" <= 1000)");
+
+                            t.HasCheckConstraint("CK_BodyMeasurements_HasValue", "\"WeightKg\" IS NOT NULL OR \"BodyFatPercent\" IS NOT NULL OR \"LeanMassKg\" IS NOT NULL OR \"FatMassKg\" IS NOT NULL OR \"MuscleMassKg\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_BodyMeasurements_LeanMass", "\"LeanMassKg\" IS NULL OR (\"LeanMassKg\" > 0 AND \"LeanMassKg\" <= 1000)");
+
+                            t.HasCheckConstraint("CK_BodyMeasurements_MuscleMass", "\"MuscleMassKg\" IS NULL OR (\"MuscleMassKg\" > 0 AND \"MuscleMassKg\" <= 1000)");
 
                             t.HasCheckConstraint("CK_BodyMeasurements_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
 
                             t.HasCheckConstraint("CK_BodyMeasurements_Weight", "\"WeightKg\" IS NULL OR (\"WeightKg\" > 0 AND \"WeightKg\" <= 1000)");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.DailyHealthValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Metric")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Origin")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsSample");
+
+                    b.HasIndex("ProfileId", "Date", "Metric", "Source")
+                        .IsUnique();
+
+                    b.ToTable("DailyHealthValues", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DailyHealthValues_Metric", "\"Metric\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_DailyHealthValues_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_DailyHealthValues_Value", "\"Value\" >= 0 AND \"Value\" <= 500000");
                         });
                 });
 
@@ -311,6 +530,125 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.ToTable("ExerciseSecondaryMuscles", (string)null);
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.HealthConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Categories")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ConnectedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeviceInstallationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("HistoryFrom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("HistoryImportedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastSuccessAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastSyncAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Provider")
+                        .IsUnique();
+
+                    b.HasIndex("Provider", "DeviceInstallationId")
+                        .IsUnique();
+
+                    b.ToTable("HealthConnections", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_HealthConnections_Provider", "\"Provider\" IN (3, 4)");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.ImportBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Added")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("FromDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Origin")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Removed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("ToDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Updated")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "StartedAt");
+
+                    b.ToTable("ImportBatches", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ImportBatches_Kind", "\"Kind\" BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_ImportBatches_Source", "\"Source\" IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_ImportBatches_Status", "\"Status\" BETWEEN 1 AND 3");
+                        });
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.MuscleGroup", b =>
                 {
                     b.Property<int>("Id")
@@ -504,6 +842,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("ExperienceLevel")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Goal")
                         .HasColumnType("INTEGER");
 
@@ -599,6 +940,27 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<bool>("AutoStartRestTimer")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("DailyCalorieGoalKcal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DailyCarbsGoalG")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DailyFatGoalG")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DailyFiberGoalG")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DailyProteinGoalG")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DailyStepGoal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DailyWaterGoalMl")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("DefaultRestSeconds")
                         .HasColumnType("INTEGER");
 
@@ -647,6 +1009,46 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ProfileSettings", (string)null);
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.ProgressPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("TakenOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "TakenOn");
+
+                    b.ToTable("ProgressPhotos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProgressPhotos_Category", "\"Category\" IN (1, 2, 3)");
+                        });
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.TrainingProgram", b =>
@@ -1105,7 +1507,34 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.ToTable("WorkoutTemplateVersions", (string)null);
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.ActivitySession", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.BodyCircumference", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.BodyMeasurement", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.DailyHealthValue", b =>
                 {
                     b.HasOne("GymTrack.Domain.Entities.Profile", null)
                         .WithMany()
@@ -1159,6 +1588,24 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.HealthConnection", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.ImportBatch", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.PersonalRecord", b =>
                 {
                     b.HasOne("GymTrack.Domain.Entities.Exercise", null)
@@ -1201,6 +1648,15 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.ProfileSettings", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.ProgressPhoto", b =>
                 {
                     b.HasOne("GymTrack.Domain.Entities.Profile", null)
                         .WithMany()

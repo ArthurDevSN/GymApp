@@ -47,9 +47,30 @@ public sealed class ProfileSettings : Entity, IProfileOwned
     public bool ShowRir { get; set; }
     public decimal WeightIncrementKg { get; set; } = 2.5m;
     public DayOfWeek FirstDayOfWeek { get; set; } = DayOfWeek.Monday;
+
+    // Metas diárias (nulas = sem meta). São escolhidas pela pessoa: o GymTrack não define metas sozinho.
+    public int? DailyStepGoal { get; set; }
+    public int? DailyCalorieGoalKcal { get; set; }
+    public int? DailyProteinGoalG { get; set; }
+    public int? DailyCarbsGoalG { get; set; }
+    public int? DailyFatGoalG { get; set; }
+    public int? DailyFiberGoalG { get; set; }
+    public int? DailyWaterGoalMl { get; set; }
+
     public DateTime UpdatedAt { get; set; }
 
-    /// <summary>Copia as preferências de outro perfil (um perfil novo começa com as do perfil que o criou).</summary>
+    /// <summary>Metas fora das faixas aceitas (vazio = todas válidas).</summary>
+    public IEnumerable<string> InvalidGoals()
+    {
+        foreach (var (range, value) in DailyGoalLimits.Of(this))
+            if (!range.Accepts(value))
+                yield return range.Message;
+    }
+
+    /// <summary>
+    /// Copia as preferências de outro perfil (um perfil novo começa com as do perfil que o criou).
+    /// As metas diárias são pessoais e não são copiadas.
+    /// </summary>
     public void CopyPreferencesFrom(ProfileSettings other)
     {
         Theme = other.Theme;
@@ -66,4 +87,37 @@ public sealed class ProfileSettings : Entity, IProfileOwned
         WeightIncrementKg = other.WeightIncrementKg;
         FirstDayOfWeek = other.FirstDayOfWeek;
     }
+}
+
+/// <summary>Faixa aceita para uma meta diária.</summary>
+public sealed record GoalRange(string Name, string Unit, int Min, int Max)
+{
+    public bool Accepts(int? value) => value is null || (value >= Min && value <= Max);
+
+    public string Message => string.Create(PtBr, $"{Name}: informe um valor entre {Min:N0} e {Max:N0} {Unit}.");
+
+    private static readonly System.Globalization.CultureInfo PtBr = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+}
+
+/// <summary>Faixas das metas diárias (usadas pela tela de metas e pela validação do backup).</summary>
+public static class DailyGoalLimits
+{
+    public static readonly GoalRange Steps = new("Passos", "passos", 500, 100_000);
+    public static readonly GoalRange Calories = new("Calorias", "kcal", 800, 8_000);
+    public static readonly GoalRange Protein = new("Proteína", "g", 10, 500);
+    public static readonly GoalRange Carbs = new("Carboidratos", "g", 10, 1_500);
+    public static readonly GoalRange Fat = new("Gorduras", "g", 10, 500);
+    public static readonly GoalRange Fiber = new("Fibras", "g", 5, 150);
+    public static readonly GoalRange Water = new("Água", "ml", 250, 10_000);
+
+    public static IEnumerable<(GoalRange Range, int? Value)> Of(ProfileSettings s) =>
+    [
+        (Steps, s.DailyStepGoal),
+        (Calories, s.DailyCalorieGoalKcal),
+        (Protein, s.DailyProteinGoalG),
+        (Carbs, s.DailyCarbsGoalG),
+        (Fat, s.DailyFatGoalG),
+        (Fiber, s.DailyFiberGoalG),
+        (Water, s.DailyWaterGoalMl)
+    ];
 }

@@ -124,9 +124,12 @@ public class ProfileMigrationTests(ITestOutputHelper output)
                 var history = Rows(c, """SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId" """)
                     .Select(r => (string)r["MigrationId"]!).ToList();
                 Assert.Contains(history, m => m.EndsWith("_AddProfiles"));
-                Assert.EndsWith("_AddBodyMeasurements", history[^1]); // o banco antigo recebe todas as migrações, em ordem
+                // O banco antigo recebe todas as migrações, em ordem (inclusive as que vierem depois desta versão).
+                await using (var db = app.CreateDb())
+                    Assert.Equal(db.Database.GetMigrations().ToList(), history);
                 Assert.Equal(0, Count(c, """SELECT COUNT(*) FROM "BodyMeasurements" """));
                 var profile = Assert.Single(Rows(c, """SELECT * FROM "Profiles" """));
+                Assert.Equal(0L, profile["ExperienceLevel"]); // colunas novas chegam com o valor "não informado"
                 main = (string)profile["Id"]!;
                 Assert.Equal(("Perfil principal", 0L, null), (profile["Name"], profile["IsSample"], profile["PinHash"]));
                 Assert.Equal(7, Guid.Parse(main).Version); // GUID v7 gerado ao migrar

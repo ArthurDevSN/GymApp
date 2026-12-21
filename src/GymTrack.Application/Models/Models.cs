@@ -30,15 +30,85 @@ public sealed record ProgramInput(
 
 public sealed record TemplateInput(string Name, string? Notes, WeekDays ScheduledDays);
 
+/// <summary>
+/// Dados do perfil. <paramref name="WeightUnit"/> nulo mantém a unidade atual (na criação: a do perfil que criou).
+/// </summary>
 public sealed record ProfileInput(
     string Name,
     DateOnly? BirthDate,
     BiologicalSex BiologicalSex,
     decimal? HeightCm,
-    BodyGoal Goal);
+    BodyGoal Goal,
+    ExperienceLevel ExperienceLevel = ExperienceLevel.NotInformed,
+    WeightUnit? WeightUnit = null);
+
+/// <summary>Metas diárias do perfil (nulas = sem meta).</summary>
+public sealed record DailyGoals(
+    int? Steps = null,
+    int? CaloriesKcal = null,
+    int? ProteinG = null,
+    int? CarbsG = null,
+    int? FatG = null,
+    int? FiberG = null,
+    int? WaterMl = null)
+{
+    public bool IsEmpty => this == new DailyGoals();
+
+    /// <summary>
+    /// Metas digitadas: números inteiros (aceita "8.000"); campo vazio = sem meta. Lança
+    /// <see cref="Common.ValidationException"/> com todos os campos inválidos (as faixas são conferidas ao salvar).
+    /// </summary>
+    public static DailyGoals Parse(string? steps, string? calories, string? protein, string? carbs, string? fat, string? fiber, string? water)
+    {
+        var errors = new List<string>();
+        var goals = new DailyGoals(
+            ParseOne(steps, DailyGoalLimits.Steps, errors),
+            ParseOne(calories, DailyGoalLimits.Calories, errors),
+            ParseOne(protein, DailyGoalLimits.Protein, errors),
+            ParseOne(carbs, DailyGoalLimits.Carbs, errors),
+            ParseOne(fat, DailyGoalLimits.Fat, errors),
+            ParseOne(fiber, DailyGoalLimits.Fiber, errors),
+            ParseOne(water, DailyGoalLimits.Water, errors));
+        if (errors.Count > 0) throw new Common.ValidationException(errors);
+        return goals;
+    }
+
+    private static int? ParseOne(string? text, GoalRange range, List<string> errors)
+    {
+        var digits = (text ?? "").Trim().Replace(".", "").Replace(" ", "");
+        if (digits.Length == 0) return null;
+        if (int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value))
+            return value;
+        errors.Add($"{range.Name}: digite só números.");
+        return null;
+    }
+
+    public static DailyGoals From(ProfileSettings s) =>
+        new(s.DailyStepGoal, s.DailyCalorieGoalKcal, s.DailyProteinGoalG, s.DailyCarbsGoalG, s.DailyFatGoalG, s.DailyFiberGoalG, s.DailyWaterGoalMl);
+
+    public void ApplyTo(ProfileSettings s)
+    {
+        s.DailyStepGoal = Steps;
+        s.DailyCalorieGoalKcal = CaloriesKcal;
+        s.DailyProteinGoalG = ProteinG;
+        s.DailyCarbsGoalG = CarbsG;
+        s.DailyFatGoalG = FatG;
+        s.DailyFiberGoalG = FiberG;
+        s.DailyWaterGoalMl = WaterMl;
+    }
+}
 
 /// <summary>Registro de peso digitado: data e hora locais, peso em kg e gordura corporal opcional.</summary>
-public sealed record BodyEntryInput(DateOnly Date, TimeOnly Time, decimal? WeightKg, decimal? BodyFatPercent);
+/// <summary>Registro corporal digitado: peso (obrigatório), gordura, composição em kg e observações (opcionais).</summary>
+public sealed record BodyEntryInput(
+    DateOnly Date,
+    TimeOnly Time,
+    decimal? WeightKg,
+    decimal? BodyFatPercent,
+    string? Notes = null,
+    decimal? LeanMassKg = null,
+    decimal? FatMassKg = null,
+    decimal? MuscleMassKg = null);
 
 public sealed record SetUpdate(
     Guid SetId,
@@ -65,7 +135,11 @@ public sealed record BackupInfo(
     int Exercises,
     int MediaFiles,
     int BodyMeasurements,
-    IReadOnlyList<string> ProfileNames);
+    IReadOnlyList<string> ProfileNames,
+    int MeasurementDays = 0,
+    int ProgressPhotos = 0,
+    int ActivityDays = 0,
+    int ActivitySessions = 0);
 
 // ---------- Perfis ----------
 
@@ -79,8 +153,41 @@ public sealed record ProfileSummary(
     bool HasPin,
     DateTime? LastUsedAt);
 
+/// <summary>Resumo individual do perfil ativo: dados pessoais, metas, corpo e treinos.</summary>
+public sealed record ProfileOverview(
+    ProfileSummary Profile,
+    DateOnly? BirthDate,
+    int? AgeYears,
+    BiologicalSex BiologicalSex,
+    decimal? HeightCm,
+    BodyGoal Goal,
+    ExperienceLevel ExperienceLevel,
+    WeightUnit WeightUnit,
+    DailyGoals Goals,
+    DateTime CreatedAt,
+    BodyEntry? FirstWeight,
+    BodyEntry? LatestWeight,
+    BodyEntry? LatestBodyFat,
+    int BodyEntries,
+    int MeasurementDays,
+    int ProgressPhotos,
+    int CompletedSessions,
+    DateOnly? FirstSessionDate,
+    DateOnly? LastSessionDate,
+    int TotalDurationSeconds,
+    decimal TotalVolumeKg,
+    string? ActiveProgramName,
+    int Programs,
+    int CustomExercises)
+{
+    /// <summary>Variação do primeiro ao último peso (nula com menos de dois registros).</summary>
+    public decimal? WeightChangeKg =>
+        FirstWeight?.WeightKg is { } first && LatestWeight?.WeightKg is { } last && FirstWeight.Id != LatestWeight.Id ? last - first : null;
+}
+
 /// <summary>Dados de um perfil que a exclusão apagaria (mostrados na confirmação).</summary>
-public sealed record ProfileDataCounts(int Programs, int Sessions, int CustomExercises, int BodyMeasurements);
+public sealed record ProfileDataCounts(int Programs, int Sessions, int CustomExercises, int BodyMeasurements, int MeasurementDays, int ProgressPhotos,
+    int ActivityDays = 0, int ActivitySessions = 0);
 
 /// <summary>PIN definido: o código de recuperação aparece uma única vez e não fica guardado.</summary>
 public sealed record PinSetupResult(string RecoveryCode);
@@ -268,7 +375,7 @@ public sealed record OverviewProgress(
 
 // ---------- Corpo ----------
 
-/// <summary>Medição de peso/gordura com data e hora locais.</summary>
+/// <summary>Medição corporal com data e hora locais (as colunas de composição trazem só o que foi informado).</summary>
 public sealed record BodyEntry(
     Guid Id,
     DateOnly Date,
@@ -277,9 +384,23 @@ public sealed record BodyEntry(
     decimal? BodyFatPercent,
     DataSource Source,
     string? Origin,
-    bool IsSample);
+    bool IsSample,
+    string? Notes = null,
+    decimal? LeanMassKg = null,
+    decimal? FatMassKg = null,
+    decimal? MuscleMassKg = null)
+{
+    /// <summary>Composição informada e a calculada a partir dela (marcada como calculada).</summary>
+    public BodyCompositionResult Composition => BodyComposition.Resolve(WeightKg, BodyFatPercent, FatMassKg, LeanMassKg, MuscleMassKg);
+
+    public bool HasComposition => BodyFatPercent is not null || LeanMassKg is not null || FatMassKg is not null || MuscleMassKg is not null;
+}
 
 /// <summary>Evolução › Corpo no período escolhido (as séries trazem o último valor de cada dia).</summary>
+/// <param name="Analysis">Todo o histórico de peso: atual, inicial, média de 7 dias, variação semanal, tendência e janelas.</param>
+/// <param name="TrendInRange">Pesos do período com a média móvel e a tendência de cada dia.</param>
+/// <param name="Comparison">O período comparado com o anterior de mesma duração (nulo em "Tudo").</param>
+/// <param name="LatestComposition">Registro mais recente com gordura ou composição corporal.</param>
 public sealed record BodyProgress(
     DateOnly? From,
     DateOnly To,
@@ -290,9 +411,63 @@ public sealed record BodyProgress(
     MetricSummary WeightSummary,
     int EntriesInRange,
     int TotalEntries,
-    IReadOnlyList<BodyEntry> Recent)
+    IReadOnlyList<BodyEntry> Recent,
+    WeightAnalysis Analysis,
+    IReadOnlyList<WeightTrendPoint> TrendInRange,
+    PeriodComparison? Comparison,
+    BodyEntry? LatestComposition)
 {
     public bool HasAny => TotalEntries > 0;
+}
+
+// ---------- Medidas corporais ----------
+
+/// <summary>Medida digitada para um local (nula = não medido nesse dia).</summary>
+public sealed record CircumferenceInput(CircumferenceSite Site, decimal? ValueCm);
+
+/// <summary>Valor de um local num dia, com a variação em relação à medida anterior do mesmo local.</summary>
+public sealed record CircumferencePoint(DateOnly Date, decimal ValueCm, decimal? ChangeFromPrevious, DataSource Source, bool IsSample);
+
+/// <summary>Situação de um local: última medida e variações em relação à anterior e à primeira.</summary>
+public sealed record CircumferenceSiteSummary(
+    CircumferenceSite Site,
+    decimal? LatestCm,
+    DateOnly? LatestDate,
+    decimal? ChangeFromPrevious,
+    decimal? ChangeFromFirst,
+    DateOnly? FirstDate,
+    int Count);
+
+/// <summary>Um dia com medidas (um valor por local).</summary>
+public sealed record CircumferenceDay(DateOnly Date, IReadOnlyDictionary<CircumferenceSite, decimal> Values, bool IsSample, bool HasImported);
+
+/// <summary>Medidas do perfil: a situação de cada local e os dias com medidas (do mais recente ao mais antigo).</summary>
+public sealed record CircumferenceOverview(IReadOnlyList<CircumferenceSiteSummary> Sites, IReadOnlyList<CircumferenceDay> Days)
+{
+    public bool HasAny => Days.Count > 0;
+}
+
+/// <summary>Um local nas duas datas comparadas.</summary>
+public sealed record CircumferenceComparisonLine(CircumferenceSite Site, decimal? FirstCm, decimal? SecondCm)
+{
+    public decimal? Difference => FirstCm is { } first && SecondCm is { } second ? second - first : null;
+}
+
+public sealed record CircumferenceComparison(DateOnly First, DateOnly Second, IReadOnlyList<CircumferenceComparisonLine> Lines);
+
+// ---------- Fotos de evolução ----------
+
+public sealed record ProgressPhotoInput(DateOnly TakenOn, PhotoCategory Category, string? Notes);
+
+/// <summary>Foto de evolução com o peso registrado no dia (ou até 7 dias antes), quando houver.</summary>
+public sealed record ProgressPhotoItem(Guid Id, DateOnly TakenOn, PhotoCategory Category, string FilePath, string? Notes, decimal? WeightKg, DateOnly? WeightDate);
+
+/// <summary>Duas fotos lado a lado: a mais antiga primeiro.</summary>
+public sealed record PhotoComparison(ProgressPhotoItem Before, ProgressPhotoItem After)
+{
+    public int DaysBetween => After.TakenOn.DayNumber - Before.TakenOn.DayNumber;
+
+    public decimal? WeightChangeKg => Before.WeightKg is { } before && After.WeightKg is { } after ? after - before : null;
 }
 
 public sealed record TemplateOverview(Guid Id, string Name, int ExerciseCount, int EstimatedMinutes, IReadOnlyList<int> MuscleGroupIds, WeekDays ScheduledDays);

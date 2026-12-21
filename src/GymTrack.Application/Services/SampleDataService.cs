@@ -57,7 +57,10 @@ public sealed class SampleDataService(
         {
             await using var uow = await uowFactory.CreateForProfileAsync(profile.Id);
             if ((await uow.Programs.GetSamplesAsync(ct)).Count > 0 || (await uow.Sessions.GetSamplesAsync(ct)).Count > 0
-                || (await uow.BodyMeasurements.GetSamplesAsync(ct)).Count > 0)
+                || (await uow.BodyMeasurements.GetSamplesAsync(ct)).Count > 0
+                || (await uow.BodyCircumferences.ListAsync(ct)).Any(c => c.IsSample)
+                || (await uow.DailyHealthValues.GetSamplesAsync(ct)).Count > 0
+                || (await uow.ActivitySessions.GetSamplesAsync(ct)).Count > 0)
                 return true;
         }
         return false;
@@ -135,6 +138,12 @@ public sealed class SampleDataService(
                     uow.Sessions.Add(session);
                 foreach (var measurement in BuildBodyHistory(today, now))
                     uow.BodyMeasurements.Add(measurement);
+                foreach (var circumference in BuildCircumferences(today, now))
+                    uow.BodyCircumferences.Add(circumference);
+                foreach (var value in BuildDailyActivity(today, now))
+                    uow.DailyHealthValues.Add(value);
+                foreach (var activity in BuildActivitySessions(today, now))
+                    uow.ActivitySessions.Add(activity);
                 await uow.SaveChangesAsync(c);
                 await PersonalRecordService.RebuildAllAsync(uow, c);
             }
@@ -179,9 +188,19 @@ public sealed class SampleDataService(
             var sessions = await uow.Sessions.GetSamplesAsync(c);
             var programs = await uow.Programs.GetSamplesAsync(c);
             var measurements = await uow.BodyMeasurements.GetSamplesAsync(c);
-            if (sessions.Count == 0 && programs.Count == 0 && measurements.Count == 0) return false;
+            var circumferences = (await uow.BodyCircumferences.ListAsync(c)).Where(x => x.IsSample).ToList();
+            var dailyValues = await uow.DailyHealthValues.GetSamplesAsync(c);
+            var activities = await uow.ActivitySessions.GetSamplesAsync(c);
+            if (sessions.Count == 0 && programs.Count == 0 && measurements.Count == 0 && circumferences.Count == 0
+                && dailyValues.Count == 0 && activities.Count == 0) return false;
+            foreach (var value in dailyValues)
+                uow.DailyHealthValues.Remove(value);
+            foreach (var activity in activities)
+                uow.ActivitySessions.Remove(activity);
             foreach (var measurement in measurements)
                 uow.BodyMeasurements.Remove(measurement);
+            foreach (var circumference in circumferences)
+                uow.BodyCircumferences.Remove(circumference);
             foreach (var session in sessions)
                 uow.Sessions.Remove(session);
             await uow.SaveChangesAsync(c);
@@ -291,6 +310,75 @@ public sealed class SampleDataService(
             if (date.DayOfWeek == DayOfWeek.Monday && days / 7 % 2 == 0)
                 measurement.BodyFatPercent = Math.Round(22m - 0.025m * days, 1);
             yield return measurement;
+        }
+    }
+
+    /// <summary>Medidas de exemplo a cada 4 semanas: cintura e abdômen diminuem, braços e coxas variam pouco.</summary>
+    /// <summary>Passos, distância e energia ativa digitados nos últimos 21 dias (valores de demonstração, sem relação com a pessoa).</summary>
+    private static IEnumerable<DailyHealthValue> BuildDailyActivity(DateOnly today, DateTime now)
+    {
+        for (var day = 0; day < 21; day++)
+        {
+            var date = today.AddDays(-day);
+            var steps = 5200 + (day * 2711 + 1300) % 6400;
+            (DailyMetric Metric, decimal Value)[] values =
+            [
+                (DailyMetric.Steps, steps),
+                (DailyMetric.Distance, Math.Round(steps * 0.74m)),
+                (DailyMetric.ActiveEnergy, Math.Round(steps * 0.042m))
+            ];
+            foreach (var (metric, value) in values)
+                yield return new DailyHealthValue
+                {
+                    Date = date, Metric = metric, Source = DataSource.Manual, Value = value, IsSample = true,
+                    CreatedAt = now, UpdatedAt = now
+                };
+        }
+    }
+
+    /// <summary>Três atividades físicas de demonstração nas duas últimas semanas (de manhã, longe dos treinos de exemplo).</summary>
+    private IEnumerable<ActivitySession> BuildActivitySessions(DateOnly today, DateTime now)
+    {
+        (int DaysAgo, ActivityKind Kind, int Minutes, decimal Meters, decimal Kcal)[] plan =
+        [
+            (2, ActivityKind.Walking, 40, 3800, 160),
+            (6, ActivityKind.Running, 28, 4600, 290),
+            (11, ActivityKind.Cycling, 55, 18500, 410)
+        ];
+        foreach (var (daysAgo, kind, minutes, meters, kcal) in plan)
+        {
+            var date = today.AddDays(-daysAgo);
+            var start = clock.ToUtc(date.ToDateTime(new TimeOnly(7, 0)));
+            yield return new ActivitySession
+            {
+                Date = date, StartedAt = start, EndedAt = start.AddMinutes(minutes), Kind = kind, DistanceMeters = meters,
+                ActiveEnergyKcal = kcal, Source = DataSource.Manual, IsSample = true, CreatedAt = now, UpdatedAt = now
+            };
+        }
+    }
+
+    private static IEnumerable<BodyCircumference> BuildCircumferences(DateOnly today, DateTime now)
+    {
+        (CircumferenceSite Site, decimal Start, decimal Step)[] plan =
+        [
+            (CircumferenceSite.Waist, 92m, -1.2m), (CircumferenceSite.Abdomen, 96m, -1.5m), (CircumferenceSite.Chest, 104m, -0.4m),
+            (CircumferenceSite.Hips, 102m, -0.6m), (CircumferenceSite.LeftArm, 35.5m, 0.2m), (CircumferenceSite.RightArm, 36m, 0.2m),
+            (CircumferenceSite.LeftThigh, 58m, -0.3m), (CircumferenceSite.RightThigh, 58.5m, -0.3m)
+        ];
+        for (var step = 0; step < 3; step++)
+        {
+            var date = today.AddDays(-56 + 28 * step);
+            foreach (var (site, start, change) in plan)
+                yield return new BodyCircumference
+                {
+                    MeasuredOn = date,
+                    Site = site,
+                    ValueCm = start + change * step,
+                    Source = DataSource.Manual,
+                    IsSample = true,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
         }
     }
 

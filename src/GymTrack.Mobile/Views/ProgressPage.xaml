@@ -4,6 +4,7 @@
             xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
             xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
             xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            xmlns:t="clr-namespace:GymTrack.Application.Text;assembly=GymTrack.Application"
             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
             x:Class="GymTrack.Mobile.Views.ProgressPage"
             x:DataType="vm:ProgressViewModel"
@@ -20,9 +21,9 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="16,4,16,28" Spacing="14">
-            <!-- Segmentos: Treino e Corpo (o período vale para os dois) -->
+            <!-- Segmentos: Treino, Corpo e Atividade (o período vale para Treino e Corpo; a atividade mostra os últimos 30 dias) -->
             <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Segments}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" Margin="0,0,0,-8" />
-            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" IsVisible="{Binding ShowRanges}">
                 <HorizontalStackLayout Spacing="2" BindableLayout.ItemsSource="{Binding Ranges}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
             </ScrollView>
 
@@ -117,8 +118,35 @@
             </VerticalStackLayout>
             </VerticalStackLayout>
 
-            <!-- Corpo: peso e gordura corporal -->
+            <!-- Corpo: peso, tendência, composição; atalhos para medidas e fotos -->
             <VerticalStackLayout Spacing="14" IsVisible="{Binding IsBody}">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Border Style="{StaticResource Card}" Padding="12">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenMeasurementsCommand}" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout Spacing="10">
+                            <Label Text="{x:Static h:Icons.TapeMeasure}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label Text="Medidas" FontFamily="InterSemiBold" />
+                                <Label Text="Cintura, braços…" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </HorizontalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Padding="12">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenPhotosCommand}" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout Spacing="10">
+                            <Label Text="{x:Static h:Icons.Camera}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label Text="Fotos" FontFamily="InterSemiBold" />
+                                <Label Text="Evolução visual" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </HorizontalStackLayout>
+                    </Border>
+                </Grid>
+
                 <Border Style="{StaticResource Card}" IsVisible="{Binding ShowNoBodyData}">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="{x:Static h:Icons.Weight}" Style="{StaticResource IconMuted}" FontSize="44" HorizontalOptions="Start" />
@@ -139,8 +167,40 @@
                                                 TooltipPosition="Top" IsVisible="{Binding HasWeightChart}" />
                             <Label Text="Nenhum peso registrado no período selecionado." Style="{StaticResource Caption}" Margin="6,4"
                                    IsVisible="{Binding ShowNoWeightInRange}" />
+                            <Label Text="Linha contínua: peso de cada dia · tracejada: tendência" Style="{StaticResource Caption}" Margin="6,4,6,0"
+                                   IsVisible="{Binding HasWeightChart}" />
                         </VerticalStackLayout>
                     </Border>
+
+                    <Label Text="Tendência do peso" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}" Padding="14,6">
+                        <VerticalStackLayout>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding TrendLines}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                            <Label Text="{x:Static t:BodyText.TrendExplanation}" Style="{StaticResource Caption}" Padding="0,4,0,8" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label Text="Evolução pela tendência" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}" Padding="14,6">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding WindowLines}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                    </Border>
+
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding HasComparison}">
+                        <Label Text="Comparação com o período anterior" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Card}" Padding="14,6">
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding ComparisonLines}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding HasComposition}">
+                        <Label Text="Composição corporal" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Card}" Padding="14,6">
+                            <VerticalStackLayout>
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding CompositionLines}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                                <Label Text="{Binding CompositionCaption}" Style="{StaticResource Caption}" Padding="0,4,0,8" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
                     <Border Style="{StaticResource Card}" Padding="10,14" IsVisible="{Binding HasBodyFatChart}">
                         <VerticalStackLayout Spacing="4">
                             <Label Text="Gordura corporal (%)" Style="{StaticResource Overline}" Margin="6,0" />
@@ -152,6 +212,128 @@
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding RecentWeights}" BindableLayout.ItemTemplate="{StaticResource WeightEntryTemplate}" />
                     <Button Text="Ver histórico completo" Style="{StaticResource SecondaryButton}" Command="{Binding OpenWeightHistoryCommand}" />
                 </VerticalStackLayout>
+            </VerticalStackLayout>
+            <!-- Atividade: passos, distância, energia ativa e atividades físicas (últimos 30 dias) -->
+            <VerticalStackLayout Spacing="14" IsVisible="{Binding IsActivity}">
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowNoActivity}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{x:Static h:Icons.Walk}" Style="{StaticResource IconMuted}" FontSize="44" HorizontalOptions="Start" />
+                        <Label Text="Nenhuma atividade registrada" Style="{StaticResource H3}" />
+                        <Label Text="Registre os passos do dia e as atividades físicas fora da musculação, importe um arquivo CSV ou ligue a plataforma de saúde do aparelho em Integrações."
+                               Style="{StaticResource Secondary}" />
+                        <Button Text="Registrar o dia" Command="{Binding RegisterActivityDayCommand}" Margin="0,6,0,0" />
+                        <Button Text="Nova atividade física" Style="{StaticResource SecondaryButton}" Command="{Binding NewActivitySessionCommand}" />
+                        <Button Text="Integrações e importação" Style="{StaticResource SecondaryButton}" Command="{Binding OpenIntegrationsCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout Spacing="14" IsVisible="{Binding HasActivity}">
+                    <Border Style="{StaticResource Card}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding RegisterActivityDayCommand}" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Hoje" Style="{StaticResource Overline}" />
+                            <HorizontalStackLayout Spacing="10">
+                                <Label Text="{x:Static h:Icons.Steps}" Style="{StaticResource IconAccent}" FontSize="28" VerticalOptions="Center" />
+                                <Label Text="{Binding TodaySteps}" Style="{StaticResource StatValue}" FontSize="32" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <Label Text="{Binding TodayCaption}" Style="{StaticResource Secondary}" />
+                            <ProgressBar Progress="{Binding GoalProgress}" HeightRequest="6" IsVisible="{Binding HasGoal}" />
+                            <Label Text="{Binding TodayDetails}" Style="{StaticResource Caption}" IsVisible="{Binding TodayDetails, Converter={StaticResource HasText}}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding ActivityStats}" BindableLayout.ItemTemplate="{StaticResource StatTemplate}" Margin="0,0,0,-10" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button Text="Registrar o dia" Command="{Binding RegisterActivityDayCommand}" />
+                        <Button Grid.Column="1" Text="Nova atividade" Style="{StaticResource SecondaryButton}" Command="{Binding NewActivitySessionCommand}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Card}" Padding="10,14">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Passos por dia" Style="{StaticResource Overline}" Margin="6,0" />
+                            <lvc:CartesianChart HeightRequest="190" Series="{Binding StepsSeries}" XAxes="{Binding StepsX}" YAxes="{Binding StepsY}"
+                                                TooltipPosition="Top" IsVisible="{Binding HasStepsChart}" />
+                            <Label Text="Nenhum passo nos últimos 30 dias." Style="{StaticResource Caption}" Margin="6,4"
+                                   IsVisible="{Binding HasStepsChart, Converter={StaticResource Not}}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="10,14" IsVisible="{Binding HasEnergyChart}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Energia ativa por dia (kcal)" Style="{StaticResource Overline}" Margin="6,0" />
+                            <lvc:CartesianChart HeightRequest="170" Series="{Binding EnergySeries}" XAxes="{Binding EnergyX}" YAxes="{Binding EnergyY}" TooltipPosition="Top" />
+                            <Label Text="{Binding EnergyExplanation}" Style="{StaticResource Caption}" Margin="6,4,6,0" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label Text="Atividades físicas" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Nenhuma atividade física registrada." Style="{StaticResource Caption}" IsVisible="{Binding HasRecentSessions, Converter={StaticResource Not}}" />
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding RecentSessions}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ActivitySessionRow">
+                                <Border Style="{StaticResource Card}" Padding="14,10">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenActivitySessionCommand, Source={RelativeSource AncestorType={x:Type vm:ProgressViewModel}}, x:DataType=vm:ProgressViewModel}" CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                        <Label Text="{Binding Icon}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                            <Label Text="{Binding Title}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
+                                            <Label Text="{Binding Meta}" Style="{StaticResource Caption}" FontSize="11" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding Warning}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasWarning}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <Label Text="Últimos dias" Style="{StaticResource SectionTitle}" IsVisible="{Binding HasRecentDays}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding RecentDays}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ActivityDayRow">
+                                <Border Style="{StaticResource Card}" Padding="12" Margin="0,0,0,8">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenActivityDayCommand, Source={RelativeSource AncestorType={x:Type vm:ProgressViewModel}}, x:DataType=vm:ProgressViewModel}" CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                        <Border Style="{StaticResource CardAlt}" Padding="8,6" WidthRequest="54" VerticalOptions="Center">
+                                            <VerticalStackLayout>
+                                                <Label Text="{Binding Day}" FontFamily="InterExtraBold" FontSize="19" HorizontalOptions="Center" />
+                                                <Label Text="{Binding Month}" Style="{StaticResource Caption}" FontSize="11" HorizontalOptions="Center" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Main}" FontFamily="InterSemiBold" FontSize="16" />
+                                            <Label Text="{Binding Details}" Style="{StaticResource Caption}" IsVisible="{Binding Details, Converter={StaticResource HasText}}" />
+                                            <Label Text="{Binding Source}" Style="{StaticResource Caption}" FontSize="11" LineBreakMode="TailTruncation" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <Label Text="{Binding PolicyExplanation}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+
+                <Border Style="{StaticResource Card}" Padding="14,12">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenIntegrationsCommand}" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Label Text="{x:Static h:Icons.Link}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="Integrações e importação" FontFamily="InterSemiBold" />
+                            <Label Text="Plataforma de saúde do aparelho, arquivos CSV e registro de importações" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
             </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>

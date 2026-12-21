@@ -62,6 +62,16 @@ Regras práticas:
    carimbo e falha fechada no `GymTrackDbContext`) e entra no backup e na exclusão de perfil. Bibliotecas são compartilhadas;
    itens personalizados delas têm `OwnerProfileId`. `IgnoreQueryFilters()` só no código de manutenção (backup, exclusão de perfil)
    e em verificações de referência entre perfis antes de apagar algo compartilhado (exercício, arquivo de mídia).
+   Exceção documentada: `HealthConnectionRepository.FindProfileOnDeviceAsync` lê as ligações de todos os perfis só para devolver
+   qual perfil já usa a plataforma de saúde do aparelho (um perfil por aparelho). Não crie outras sem documentar aqui.
+7. Backup: dado novo entra em `BackupData`, `CreateBackupAsync`, `RestoreAsync` (ordem das FKs), `Counts` e `ValidateIntegrity`
+   (ids, dono, faixas); a fase que acrescenta dados sobe `BackupService.CurrentFormatVersion`. Backups antigos continuam aceitos.
+8. Dados importados guardam a origem (`DataSource`, identificador externo) e não são contados duas vezes (índice único por origem).
+   Fontes diferentes nunca se somam: a atividade diária usa uma fonte por dia e métrica (`ActivitySourcePolicy`). Registros da
+   plataforma de saúde são espelho da origem: não são editados nem excluídos um a um (saem por "Apagar dados importados").
+9. Medição ≠ estimativa: grave só o que foi medido ou informado; valores calculados (composição, tendência, gasto energético)
+   são derivados na exibição e identificados como cálculo/estimativa. Arquivos do usuário (fotos) saem só quando nenhuma linha
+   de nenhum perfil os usa (`MediaCleanup`).
 
 ## XAML e MAUI
 
@@ -75,11 +85,21 @@ Regras práticas:
 - Estilos e cores só em `Resources/Styles` (`AppThemeBinding` para claro/escuro). Cor nova ou alterada em `Colors.xaml`
   precisa ser repetida em `Helpers/Palette` (gráficos e controles desenhados em código). No tema claro, texto e ícones
   dourados usam `LightAccentText`, nunca `Accent` (contraste). Ícones: constantes em `Helpers/Icons.cs`;
-  a fonte `MaterialDesignIcons.ttf` é um **subconjunto** (97 glifos) — um ícone novo exige regerar o subconjunto da fonte MDI.
+  a fonte `MaterialDesignIcons.ttf` é um **subconjunto** (124 glifos) — um ícone novo exige regerar o subconjunto da fonte MDI
+  (`pyftsubset` sobre o `materialdesignicons-webfont.ttf` do pacote `@mdi/font` 7.4.47, com todos os códigos de `Icons.cs`).
 - Ajustes nativos ficam em `Platforms/<Plataforma>/HandlerCustomizations.cs` (Android e iOS).
 - Código de plataforma só dentro de `Platforms/Android` ou `Platforms/iOS`, ou sob `#if ANDROID` / `#if IOS`.
   Toda nova abstração de plataforma precisa de implementação para os dois sistemas (veja `IRestTimerPlatform` e `IFileExporter`).
 - Textos visíveis não citam uma plataforma específica ("Downloads", "Android"…); quando inevitável, venham da implementação de plataforma.
+  Exceção: o nome da origem de um dado importado ("Health Connect", "Samsung Health"), que vem de `Labels.Source` ou do provedor.
+- Saúde (`IHealthDataProvider`): Android usa a API do sistema `android.health.connect` (Android 14+, sem a biblioteca Jetpack);
+  Android 10–13, iOS (HealthKit ainda não implementado) e computador usam `UnavailableHealthDataProvider`. Só leitura, sem
+  gravar nada na plataforma. Permissões pedidas só quando a pessoa liga a integração; a de histórico, só em "Importar
+  histórico". Permissão nova de saúde: `uses-permission` no manifesto, categoria em `HealthConnectProvider.CategoryPermissions`
+  e o texto de `HealthPrivacyText`. A `HealthPrivacyActivity` e o alias `ViewPermissionUsageActivity` (declarado depois dela)
+  são exigidos pelo Health Connect para mostrar o pedido de permissões: não remova. Leituras só com o app aberto.
+- O build Debug do Android recebe `INTERNET` do SDK (depurador); o Release não pode ter: confira o manifesto gerado em
+  `obj/Release/net10.0-android/android/AndroidManifest.xml` ao mexer em dependências.
 - Telas que escondem a barra de navegação ou de abas do Shell usam `SafeAreaEdges="Container"`.
   `Platforms/Android/EmulationQuirks.cs` corrige emuladores com CPU emulada por software; não remova.
 
@@ -92,6 +112,8 @@ Regras práticas:
 - `Icons.cs` e `MaterialDesignIcons.ttf` são os do celular (arquivos ligados no csproj). Cores em `Styles/Colors.axaml`
   e repetidas em `Helpers/Palette`, iguais às do celular. Não use a classe `accent` em `Button` (já é do tema Fluent);
   para ícone dourado em botão use `gold`.
+- O computador não lê plataformas de saúde: dados importados no celular chegam pelo backup e aparecem só leitura.
+  Campos inteiros usam `NumberParser.ParseInt` (igual nos dois apps): "9.500" é 9500, nunca 9,5.
 - Telas: `UserControl` em `Views/` com o mesmo nome da página do celular, `x:DataType` em tudo, cabeçalho `c:PageHeader`
   e registro em `Composition.Pages()`. Navegação por `INavigationService` com as rotas do Shell (veja ARCHITECTURE.md);
   o treino abre sempre em `//home/SessionPage`. Sem perfil ativo, a janela mostra só a tela de abertura (`ProfileFlow.Gate`).

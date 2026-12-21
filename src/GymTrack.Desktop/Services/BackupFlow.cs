@@ -1,3 +1,4 @@
+using System.Text;
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Services;
 using GymTrack.Desktop.Helpers;
@@ -7,6 +8,7 @@ namespace GymTrack.Desktop.Services;
 /// <summary>
 /// Exportar e restaurar o backup completo (todos os perfis). Usado nas Configurações, antes de excluir um perfil
 /// e na criação do primeiro perfil (quem troca de computador restaura o backup do anterior ou do celular).
+/// Também salva as planilhas CSV (Configurações e Integrações).
 /// </summary>
 public sealed class BackupFlow(
     IBackupService backup,
@@ -26,6 +28,22 @@ public sealed class BackupFlow(
             $"Arquivo salvo em:\n{saved}\n\nGuarde uma cópia fora deste computador (pen drive, nuvem...) para maior segurança. " +
             "O mesmo arquivo pode ser restaurado no GymTrack do celular.");
         return true;
+    }
+
+    /// <summary>
+    /// Pergunta onde salvar e só então gera o CSV (UTF-8 com BOM, para abrir certo em planilhas). Falso se a pessoa desistiu.
+    /// </summary>
+    public async Task<bool> SaveCsvAsync(string name, string title, Func<Task<string>> build)
+    {
+        var saved = await files.SaveGeneratedAsync($"{name}-{DateTime.Now:yyyyMMdd-HHmmss}.csv", title, "Planilha CSV", ".csv",
+            async folder =>
+            {
+                var content = await build();
+                var path = Path.Combine(folder, $"{name}.csv");
+                await File.WriteAllTextAsync(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                return path;
+            });
+        return saved is not null;
     }
 
     /// <summary>
@@ -51,7 +69,8 @@ public sealed class BackupFlow(
                 $"• {info.Programs} programa(s) e {info.Templates} ficha(s)\n" +
                 $"• {info.Sessions} treino(s) e {info.Sets} série(s)\n" +
                 $"• {info.Exercises} exercício(s) e {info.MediaFiles} imagem(ns)\n" +
-                $"• {info.BodyMeasurements} registro(s) de peso\n\n" +
+                $"• {info.BodyMeasurements} registro(s) de peso, {info.MeasurementDays} dia(s) de medidas e {info.ProgressPhotos} foto(s) de evolução\n" +
+                $"• {info.ActivityDays} dia(s) de atividade e {info.ActivitySessions} atividade(s) física(s)\n\n" +
                 replaced;
             if (!await dialogs.ConfirmAsync("Restaurar backup?", message, current.Count == 0 ? "Restaurar" : "Substituir dados", "Cancelar"))
                 return false;

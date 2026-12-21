@@ -50,7 +50,7 @@
                         <TextBlock Classes="overline" Text="NOME" />
                         <TextBox Text="{Binding Name}" PlaceholderText="Ex.: Ana" MaxLength="{Binding NameMaxLength}" />
                     </StackPanel>
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="16">
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="16">
                         <StackPanel Spacing="6">
                             <CheckBox IsChecked="{Binding HasBirthDate}" Padding="6,0,0,0" MinHeight="0">
                                 <TextBlock Classes="overline" Text="DATA DE NASCIMENTO" />
@@ -71,13 +71,21 @@
                             <TextBlock Classes="overline" Text="OBJETIVO" />
                             <ComboBox ItemsSource="{Binding GoalNames}" SelectedIndex="{Binding GoalIndex}" />
                         </StackPanel>
+                        <StackPanel Grid.Row="2" Spacing="6">
+                            <TextBlock Classes="overline" Text="EXPERIÊNCIA COM MUSCULAÇÃO" />
+                            <ComboBox ItemsSource="{Binding ExperienceNames}" SelectedIndex="{Binding ExperienceIndex}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="overline" Text="UNIDADE DE PESO" />
+                            <ComboBox ItemsSource="{Binding UnitNames}" SelectedIndex="{Binding UnitIndex}" />
+                        </StackPanel>
                         <!-- Novo perfil: o peso inicial vira o primeiro registro do histórico de peso -->
-                        <StackPanel Grid.Row="2" Spacing="6" IsVisible="{Binding !IsEditing}">
+                        <StackPanel Grid.Row="3" Spacing="6" IsVisible="{Binding !IsEditing}">
                             <TextBlock Classes="overline" Text="{Binding WeightLabel}" />
                             <TextBox Text="{Binding WeightText}" PlaceholderText="Ex.: 72,5" MaxLength="6" />
                         </StackPanel>
                         <!-- Perfil em uso: o peso é um histórico, com registro próprio -->
-                        <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="6" IsVisible="{Binding IsEditing}">
+                        <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="6" IsVisible="{Binding IsEditing}">
                             <TextBlock Classes="overline" Text="PESO" />
                             <Border Classes="soft" Padding="14,10">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
@@ -88,7 +96,23 @@
                             </Border>
                         </StackPanel>
                     </Grid>
-                    <TextBlock Classes="small wrap" Text="Nascimento, sexo biológico, altura, peso e objetivo são opcionais e ficam só neste computador." />
+                    <TextBlock Classes="small wrap" Text="Nascimento, sexo biológico, altura, peso, objetivo e experiência são opcionais e ficam só neste computador." />
+
+                    <!-- Perfil em uso: metas diárias e resumo individual -->
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10" IsVisible="{Binding IsEditing}">
+                        <Button Classes="outline" Command="{Binding OpenGoalsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Target}" VerticalAlignment="Center" />
+                                <TextBlock Text="Metas diárias" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="outline" Command="{Binding OpenSummaryCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Classes="icon accent" Text="{x:Static h:Icons.AccountDetails}" VerticalAlignment="Center" />
+                                <TextBlock Text="Resumo do perfil" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
 
                     <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
                         <Button Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" MinWidth="140" />

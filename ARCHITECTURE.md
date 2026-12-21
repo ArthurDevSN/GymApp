@@ -17,7 +17,7 @@ GymTrack.Desktop ──┘                                      ▲
 | **Domain** (`net10.0`) | Entidades, enums e regras de negócio puras e testáveis: `VolumeCalculator`, `OneRepMaxCalculator`, `PersonalRecordCalculator`, `LoadSuggestionCalculator`, `TemplateVersioningPolicy`, `NextTemplateSuggester`, `PerformanceComparer`, `ProgressCalculator`, `FrequencyCalculator`, máquina de estados da sessão (pausar/retomar/finalizar). | — |
 | **Application** (`net10.0`) | Casos de uso (serviços), contratos de persistência (`IUnitOfWork`, repositórios), `IBackupService`, `IMediaStorage`, `IClock`, validação com mensagens em pt-BR, DTOs e textos/formatadores (`Labels`). | Domain |
 | **Infrastructure** (`net10.0`) | EF Core 10 + SQLite (`GymTrackDbContext`, migrações, repositórios, unidade de trabalho), inicializador do banco (WAL + backup antes de migrar), seed da biblioteca de exercícios (JSON embutido), armazenamento de mídia em disco, backup/restauração. | Application |
-| **Mobile** (`net10.0-android`, `net10.0-ios`) | .NET MAUI: Shell com 5 abas, páginas XAML com bindings compilados, ViewModels (CommunityToolkit.Mvvm), design system, serviços de plataforma (cronômetro, exportação de arquivos, compartilhamento, seletor de fotos, permissões). | Infrastructure (composição) |
+| **Mobile** (`net10.0-android`, `net10.0-ios`) | .NET MAUI: Shell com 5 abas, páginas XAML com bindings compilados, ViewModels (CommunityToolkit.Mvvm), design system, serviços de plataforma (cronômetro, exportação de arquivos, compartilhamento, seletor de fotos, permissões, leitura do Health Connect). | Infrastructure (composição) |
 | **Desktop** (`net10.0`) | Avalonia UI 12 para Windows, macOS e Linux: menu lateral, telas desenhadas para mouse e teclado, ViewModels adaptados dos do celular, serviços de computador (janelas de arquivo, aviso sonoro, notificações). | Infrastructure (composição) |
 
 ## Decisões principais
@@ -91,6 +91,18 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
 - **Exclusão** (`ProfileService.DeleteAsync`): definitiva e sem cópia oculta. A tela oferece fazer um backup antes, mostra o que
   será apagado e pede o nome digitado e o PIN, se houver. O último perfil não pode ser excluído. Apaga todas as linhas e
   arquivos do perfil (fotos e imagens importadas) e mantém os dos outros.
+- **Dados do perfil** (GymTrack 2.0, fase 1): nome, foto, nascimento (a idade é calculada, `Profile.AgeOn`), sexo biológico,
+  altura, objetivo (emagrecimento, hipertrofia, ganho de peso, manutenção, condicionamento físico; "saúde e bem-estar" continua
+  aceito para quem já escolheu), **experiência com musculação** (informativa: não muda nenhuma regra de treino) e a **unidade de
+  peso**, escolhida já na criação (o peso inicial é lido nessa unidade) e alterável na edição (grava a preferência).
+- **Metas diárias** (`ProfileSettings.Daily*`, `DailyGoals`, `SettingsService.UpdateGoalsAsync`): passos, calorias, proteína,
+  carboidratos, gorduras, fibras e água, todas opcionais. As faixas aceitas ficam no Domain (`DailyGoalLimits`) e são conferidas
+  ao salvar e ao restaurar um backup; a entrada aceita números inteiros com separador de milhar ("8.000"). Metas são pessoais:
+  um perfil novo copia as preferências do perfil em uso, mas não as metas. Nenhuma meta é sugerida ou calculada sem dados.
+- **Resumo do perfil** (`ProfileService.GetOverviewAsync`, textos em `OverviewText`): dados pessoais, metas definidas, corpo
+  (peso atual, inicial, variação, gordura) e treino (treinos concluídos, primeiro e último, tempo e volume totais, programa
+  ativo, exercícios personalizados), sempre do **perfil ativo**. Telas `ProfileSummaryPage` e `DailyGoalsPage` nos dois apps,
+  abertas pela edição do perfil e por Ajustes.
 - **Dados de exemplo** (`SampleDataService`): ficam num **perfil de exemplo próprio**, criado sem trocar de perfil (a tela
   oferece entrar nele) e removido por inteiro; o perfil de exemplo não usa PIN.
 - **Atualização do banco que falha**: se a migração falhar ou não passar na verificação (chaves estrangeiras, integridade e a
@@ -98,21 +110,102 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
   inicial oferece restaurar a cópia feita antes da atualização (veja DATABASE.md).
 
 ### Corpo e peso
-- **Dados** (`BodyMeasurement`, tabela pessoal `BodyMeasurements`): uma linha por medição, com peso (kg) e gordura corporal (%)
-  opcionais, momento em UTC e o dia local (`MeasuredOn`), **origem** (`DataSource`: manual, arquivo, Health Connect, HealthKit;
+- **Dados** (`BodyMeasurement`, tabela pessoal `BodyMeasurements`): uma linha por medição, com peso (kg), gordura corporal (%),
+  massa magra, massa de gordura e massa muscular (kg) e observações opcionais, momento em UTC e o dia local (`MeasuredOn`), **origem** (`DataSource`: manual, arquivo, Health Connect, HealthKit;
   Samsung reservado), identificador externo e nome da origem. O índice único por perfil + origem + identificador externo
-  impede que um registro importado entre duas vezes; os importados não são editáveis, só excluíveis.
+  impede que um registro importado entre duas vezes; os importados não são editáveis. Os de arquivo podem ser excluídos; os da
+  plataforma de saúde acompanham a origem e só saem por lá ou por "Apagar dados importados" (a tela de registro fica só leitura). O nome da origem aparece
+  como ela é (`Labels.Source`: "Health Connect", "Apple Saúde", "Samsung Health") — exceção deliberada à regra de não citar
+  plataformas, porque identifica de onde o dado veio.
 - **Regras** (`BodyMeasurementService`): peso obrigatório no registro, de 20 a 400 kg ou de 45 a 880 lb (conferido na unidade
   das preferências), gordura de 2% a 75%, data e hora locais convertidas para UTC (`IClock.ToUtc`) e nunca no futuro.
   O peso é gravado em kg com 4 casas (ida e volta em lb sem desvio) e exibido na unidade das preferências.
+  Massas de 1 a 400 kg (2 a 880 lb), nenhuma maior que o peso, magra + gordura até o peso (tolerância de 0,5 kg, arredondamentos
+  de balança) e muscular até a magra; observações até 500 caracteres.
+- **Composição** (`BodyComposition.Resolve`, Domain): grava só o que foi informado; na exibição completa o que dá para calcular
+  com o peso do mesmo registro — massa de gordura = peso × % ou peso − massa magra; massa magra = peso − massa de gordura;
+  % = massa de gordura ÷ peso — e marca esses valores como **calculados** ("· calculada", com a explicação de que são estimativas).
+  Massa muscular nunca é estimada (não se deduz de peso e gordura). Medições informadas nunca são sobrescritas por cálculos.
+- **Tendência** (`WeightTrend`, Domain): média móvel exponencial que respeita o tempo entre pesagens —
+  `tendência += (1 − (1 − α)^dias) × (peso − tendência)`, com α = 0,1 por dia — para que uma semana sem pesagens não valha como
+  um dia só. Sobre o último registro de cada dia, calcula também a média móvel de 7 dias de calendário, a variação contra a
+  semana anterior (média dos últimos 7 dias − média dos 7 anteriores), o peso inicial e atual, a variação total e a variação da
+  tendência em 30, 90, 180 e 365 dias (vazia quando não há pesagem antes do início da janela: "histórico mais curto").
+  `CompareWithPrevious` compara o período escolhido com o anterior de mesma duração. Pesagens com data futura são ignoradas.
 - **Evolução › Corpo** (`GetProgressAsync`): o mesmo período da Evolução de treino; gráficos e resumos usam o **último registro de
   cada dia** (`BodyMetrics.DailyLast`); variação = último dia − primeiro dia do período (só com dois dias ou mais); último peso e
-  última gordura independem do período. Telas: segmento Corpo em Evolução, registro/correção (`WeightEntryPage`) e histórico
-  por mês com a variação em relação ao registro anterior (`WeightHistoryPage`), nos dois apps.
+  última gordura independem do período. A análise da tendência usa o histórico inteiro (o período só recorta o gráfico); o gráfico
+  mostra o peso de cada dia e a tendência tracejada; a composição mostrada é a do registro mais recente que tenha alguma.
+  Telas: segmento Corpo em Evolução (atalhos para Medidas e Fotos), registro/correção com composição e observações
+  (`WeightEntryPage`) e histórico por mês com a variação em relação ao registro anterior (`WeightHistoryPage`), nos dois apps.
+  Os textos dos resumos ficam em `BodyText` (Application), iguais no celular e no computador.
+- **Medidas** (`BodyCircumference`, `BodyCircumferenceService`): 12 locais (cintura, abdômen, peito, quadril, pescoço, braços,
+  antebraço, coxas e panturrilhas), uma linha por local e dia, de 10 a 300 cm. O registro é por dia: preencher só o que mediu;
+  esvaziar um campo apaga aquele local naquele dia; mudar a data move o dia inteiro (recusa se a nova data já tem medidas).
+  Cada local tem histórico próprio (variação desde a anterior e desde a primeira) e há comparação entre duas datas. Valor manual
+  vale mais que importado do mesmo local e dia; os dois nunca se somam. Telas: `MeasurementsPage` e `MeasurementEntryPage`.
+- **Fotos de evolução** (`ProgressPhoto`, `ProgressPhotoService`): a imagem vem da galeria (celular) ou de um arquivo
+  (computador), reduzida a 1600 px, e é guardada por `IMediaStorage` em `media/user/`; a linha guarda data, ângulo (frente,
+  lado, costas) e observações. Se a gravação no banco falhar, o arquivo é apagado. A linha do tempo agrupa por mês com filtro por
+  ângulo; a comparação põe duas fotos lado a lado com o intervalo, o peso de cada dia (mesmo dia ou até 7 dias antes) e um aviso
+  quando os ângulos diferem. Excluir uma foto apaga o arquivo se nenhuma outra linha de nenhum perfil o usa (`MediaCleanup`,
+  o mesmo usado na exclusão de perfil). Telas: `ProgressPhotosPage`, `ProgressPhotoPage` e `PhotoComparePage`.
 - **Peso inicial**: ao criar um perfil, o peso informado (opcional) vira o primeiro registro, na mesma gravação do perfil; na
   edição do perfil o peso não é um campo, e sim o último registro com o botão "Registrar".
-- Entra no backup (formato 3), na exclusão de perfil, nos dados de exemplo (16 pesagens em 8 semanas, 4 com gordura) e no
-  CSV de peso. Uma coluna por métrica em vez de linhas "tipo + valor": a correção manual não precisa manter pares de linhas.
+- Entra no backup (peso desde o formato 3; composição, observações, medidas e fotos desde o formato 5), na exclusão de perfil
+  (linhas e arquivos das fotos), nos dados de exemplo (16 pesagens em 8 semanas, 4 com gordura; medidas de 8 locais em 3 datas;
+  nenhuma foto) e no CSV de peso (só valores gravados). Uma coluna por métrica em vez de linhas "tipo + valor": a correção manual
+  não precisa manter pares de linhas.
+
+### Atividade e saúde (GymTrack 2.0, fase 3)
+- **Dados** (veja DATABASE.md): totais diários por fonte (`DailyHealthValues`: passos, distância, energia ativa, FC de repouso e
+  média), atividades físicas com início e fim (`ActivitySessions`), registro das importações (`ImportBatches`) e a ligação do
+  perfil com a plataforma de saúde do aparelho (`HealthConnections`). Todas são tabelas pessoais (`IProfileOwned`): filtro,
+  backup (formato 6) e exclusão de perfil.
+- **Uma fonte por dia e métrica** (`ActivitySourcePolicy`, Domain): digitado › plataforma de saúde › Samsung Health (reservado)
+  › arquivo. As fontes **nunca se somam** (somar o relógio, o celular e um arquivo contaria o mesmo dia duas ou três vezes); as
+  demais ficam guardadas e aparecem como "outras fontes". Médias contam só dias com dado (dia sem dado não é zero). Faixas e
+  arredondamento em `DailyMetricRules`. Atividade que coincide no horário com um treino concluído é só sinalizada.
+- **Casos de uso** (Application): `ActivityService` (visão de 30 dias, dia, registro manual do dia e de atividades),
+  `ActivityImportService` (CSV de atividade diária, registro das importações) e `HealthSyncService` (ligar, desligar, atualizar,
+  importar histórico, apagar importados). Textos em `ActivityText` e `HealthPrivacyText`.
+- **Contrato de plataforma** (`IHealthDataProvider`, Application): estado da plataforma, categorias suportadas e concedidas,
+  pedido de permissões, totais diários, sessões e medições corporais de um período, acesso ao histórico e tela de permissões
+  do sistema. Implementações: `HealthConnectProvider` (Android 14+, API `android.health.connect` do próprio sistema, só
+  leitura) e `UnavailableHealthDataProvider` (Android 10–13, iOS — HealthKit pendente — e computador), que explica por que a
+  integração não está disponível e mantém o CSV. `IAppInstallation` dá um identificador aleatório desta instalação
+  (`Preferences` no celular, arquivo `installation-id` na pasta de dados do computador).
+- **Regras da sincronização** (`HealthSyncService`):
+  - Permissões pedidas só quando a pessoa liga a integração e escolhe as categorias; a de histórico, só em "Importar histórico".
+    Uma categoria conta como concedida apenas com todas as suas permissões. Categoria com permissão retirada não é lida nem
+    apagada: o que já entrou fica.
+  - **Um perfil por plataforma em cada aparelho** (os dados de saúde do aparelho são de uma pessoa): ligar num segundo perfil é
+    recusado com o nome do perfil já ligado. Essa verificação lê as ligações de todos os perfis
+    (`HealthConnectionRepository.FindProfileOnDeviceAsync`, `IgnoreQueryFilters()` só para devolver o id do perfil) — exceção
+    documentada à regra de usar `IgnoreQueryFilters()` só em manutenção.
+  - Atualização automática ao entrar no perfil e ao voltar ao app (`HealthFlow`, em segundo plano, no mínimo a cada 15 min) e
+    manual. Relê os últimos 30 dias e **espelha** esse período (o que mudou ou foi apagado na origem muda aqui); depois de uma
+    ausência, recupera também os dias desde a última leitura completa, até 365 dias, sem apagar nada neles.
+  - Histórico: escolhe-se o período (último ano, 2 ou 5 anos), lido em blocos de 30 dias do mais recente para o mais antigo,
+    com progresso; só acrescenta e atualiza (uma leitura vazia por falta de acesso nunca apaga dados antigos). Se o Health
+    Connect limitar as leituras (cota), a importação para, guarda o que leu e pode ser repetida depois sem duplicar.
+  - Leituras fora das transações; cada bloco gravado numa transação própria. A sincronização grava sempre no perfil em que
+    começou (unidade de trabalho do perfil fixada), mesmo que outro perfil seja aberto no meio. Uma sincronização por vez.
+  - Totais diários vêm da agregação do próprio Health Connect por dia local (ela já resolve a sobreposição entre apps);
+    sessões e medições entram uma vez por registro da origem (`ExternalId`); a distância e a energia de uma sessão vêm só dos
+    registros do mesmo app de origem no intervalo da sessão.
+  - Desligar mantém os dados (opção de apagá-los junto); "Apagar dados importados" remove só o que veio da plataforma, e o CSV
+    tem a própria exclusão. Nada é gravado no Health Connect.
+- **Telas** (celular e computador): Evolução › Atividade (hoje, últimos 30 dias com gráficos de passos e energia, atividades e
+  dias recentes), `ActivityDayPage` (registro manual do dia e outras fontes), `ActivitySessionPage` (atividade digitada ou
+  importada, só leitura quando importada) e `HealthIntegrationPage` (ligação, categorias, histórico, dados importados, CSV e
+  registro de importações). No computador não há leitura de plataforma: a tela mostra a ligação feita no celular (que chega pelo
+  backup), permite apagar os dados importados neste banco e importar/exportar CSV.
+- **Privacidade**: dados de saúde ficam no SQLite local, entram no backup do usuário e saem só por exportação dele. A tela de
+  privacidade exigida pelo Health Connect (`HealthPrivacyActivity`, aberta pelo alias `ViewPermissionUsageActivity`) mostra o
+  mesmo texto da seção de privacidade da tela de Integrações (`HealthPrivacyText`).
+- **Dados de exemplo**: 30 dias de atividade digitada e 3 atividades no perfil de exemplo, removíveis com ele. O CSV exportado
+  (`CsvExportService.BuildActivityCsvAsync`) usa as mesmas colunas da importação.
 
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
@@ -154,7 +247,8 @@ da última série. A duração desconta o tempo pausado.
 - `BasePage` repassa o ciclo de vida ao ViewModel; `BaseViewModel.RunAsync` converte exceções de validação/regra em diálogos amigáveis.
 - Navegação via Shell (rotas registradas) e `INavigationService`; diálogos via `IDialogService` (testáveis/substituíveis).
 - Design system em `Resources/Styles` (cores com `AppThemeBinding`, estilos de cards, chips, campos e botões), fonte Inter,
-  ícones Material Design Icons (subconjunto de 97 glifos, 12 KB), gráficos LiveCharts2, heatmap desenhado com `GraphicsView`.
+  ícones Material Design Icons (subconjunto de 124 glifos, 15 KB, gerado com `pyftsubset` a partir de `@mdi/font` 7.4.47
+  com os códigos de `Helpers/Icons.cs`), gráficos LiveCharts2, heatmap desenhado com `GraphicsView`.
 - Tema dourado com modo escuro (padrão) e claro. No claro, texto e ícones dourados usam um tom escuro (`LightAccentText`,
   contraste ≥ 4,5:1 sobre o branco) e gráficos/heatmap usam `LightChartAccent`. Cores usadas em código ficam em
   `Helpers/Palette` (espelho de `Colors.xaml`). O tema escolhido também fica em `Preferences` para a primeira tela já abrir
@@ -190,16 +284,21 @@ da última série. A duração desconta o tempo pausado.
 - `ExerciseMedia.MediaType` já prevê GIF e vídeo (os GIFs da biblioteca não são registros próprios: acompanham a imagem pelo manifesto).
 
 ### Backup
-- `.zip` com **todos os perfis** (formato 3): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
-  `data.json` (todas as tabelas, serializadas com *source generation* — sem navegações) e `media/user/*` (imagens importadas e
-  fotos de perfil). PINs e códigos de recuperação viajam como hash.
+- `.zip` com **todos os perfis** (formato 6): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
+  `data.json` (todas as tabelas, serializadas com *source generation* — sem navegações) e `media/user/*` (imagens importadas,
+  fotos de perfil e fotos de evolução). PINs e códigos de recuperação viajam como hash.
 - Restauração: valida formato, versão (rejeita backups de versões mais novas), integridade (hash) e consistência referencial —
   inclusive que nenhuma linha aponte para dados de outro perfil — **antes** de tocar no banco; cria backup de segurança dos dados
   atuais; substitui os dados de todos os perfis em **uma transação**; extrai mídias em pasta temporária (proteção contra *zip slip*)
   e troca a pasta só após o commit; depois atualiza a biblioteca e recalcula os recordes de cada perfil. A tela de confirmação
   lista os perfis atuais e os do backup; depois de restaurar, a abertura do app recomeça (perfil, PIN, tema e cronômetro).
 - Backups do formato 1 (antes dos perfis) continuam aceitos: são convertidos com as mesmas regras da migração `AddProfiles`
-  (tudo vai para o "Perfil principal"). Os do formato 2 (perfis, antes do peso) restauram sem registros de peso.
+  (tudo vai para o "Perfil principal"). Os do formato 2 (perfis, antes do peso) restauram sem registros de peso;
+  os do formato 3 (antes das metas), com experiência "não informada" e sem metas; os do formato 4 (antes da evolução corporal),
+  sem medidas, fotos, composição nem observações; os do formato 5 (antes da atividade), sem atividade, importações e ligações
+  com plataformas de saúde. Uma ligação restaurada em outro aparelho fica inativa até ser refeita (o identificador da
+  instalação não confere e as permissões do sistema não vão no backup). Cada fase que acrescenta dados ao backup sobe
+  o `CurrentFormatVersion`, para que uma versão antiga do app recuse um backup que não saberia restaurar por inteiro.
   A criptografia opcional do backup com senha está prevista para antes da etapa 4.
 - Salvamento em `Downloads/GymTrack` via MediaStore (sobrevive à desinstalação) ou compartilhamento pelo Android.
 
@@ -207,7 +306,9 @@ da última série. A duração desconta o tempo pausado.
 - Apenas `android-arm64` e `android-x64` (aparelhos atuais e emuladores).
 - *Trimming* parcial; Domain/Application/Infrastructure e EF Core/Microsoft.Data.Sqlite marcados como raiz (`TrimmerRootAssembly`)
   porque o EF Core usa reflexão. `SQLitePCL.Batteries_V2.Init()` explícito.
-- Sem permissão `INTERNET`; `allowBackup=false` (os dados não vão para a nuvem sem ação do usuário).
+- Sem permissão `INTERNET`; `allowBackup=false` (os dados não vão para a nuvem sem ação do usuário). O build **Debug** recebe
+  `INTERNET` do próprio SDK do .NET para Android (o depurador precisa dela); confira o manifesto do Release em
+  `obj/Release/net10.0-android/android/AndroidManifest.xml`.
 
 ### Ajustes de plataforma (Android)
 - `Platforms/Android/HandlerCustomizations.cs`: oculta o sublinhado nativo de `Entry`, `Editor`, `Picker`, `DatePicker` e `SearchBar`
@@ -217,6 +318,13 @@ da última série. A duração desconta o tempo pausado.
   definido (NaN) de cada view nativa em pixels e todas as views ficavam com mínimo "infinito" (só o primeiro elemento de cada
   tela aparecia — o mesmo acontece com o template padrão do MAUI). A detecção roda uma vez na inicialização; em celulares
   reais (ARM64) e emuladores com aceleração nada é registrado.
+- **Health Connect** (`Platforms/Android/HealthConnectProvider.cs`): API do sistema (Android 14+, `HealthConnectManager`),
+  sem a biblioteca Jetpack (que conflitava com as dependências do MAUI). Permissões `android.permission.health.READ_*` no
+  manifesto, pedidas pela tela do sistema só ao ligar; `READ_HEALTH_DATA_HISTORY` exige Android 15 ou 14 com a extensão 13.
+  O Health Connect só mostra o pedido de permissões se o app tiver a tela de política de privacidade: `HealthPrivacyActivity`
+  e o alias `ViewPermissionUsageActivity` (ação `VIEW_PERMISSION_USAGE`, categoria `HEALTH_PERMISSIONS`, protegido por
+  `START_VIEW_PERMISSION_USAGE`), declarado **depois** da atividade. O `<queries>` do manifesto serve só para mostrar o nome
+  dos apps de origem. Leituras só com o app aberto (o sistema não entrega dados em segundo plano sem outra permissão).
 
 ### Suporte a iOS
 
@@ -227,6 +335,7 @@ da última série. A duração desconta o tempo pausado.
 | Salvar backup/CSV no aparelho | MediaStore → `Downloads/GymTrack` | Pasta Documentos, visível em Arquivos › No meu iPhone › GymTrack |
 | Pasta de dados | `FileSystem.AppDataDirectory`, `allowBackup=false` | `Library/GymTrack`, excluída do backup do iCloud |
 | Ajustes visuais nativos | Sem sublinhado nos campos | Sem borda nos campos, barra "OK" no teclado numérico, busca sem fundo |
+| Plataforma de saúde | Health Connect (Android 14+; 10–13 sem integração) | HealthKit **não implementado**: exige Mac com Xcode, conta Apple, entitlement e iPhone para testar (`UnavailableHealthDataProvider`) |
 
 - **Projeto**: `net10.0-ios` entra automaticamente no macOS; no Windows é ativado por `GymTrackIncludeIos=true` (exige Mac pareado),
   para que o build Android não dependa de um Mac. iPhone, iOS 15+.
@@ -260,6 +369,9 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   banco, criar o primeiro perfil, escolher o perfil ou digitar o PIN), fora das pilhas de navegação e sem o menu lateral.
   O PIN é digitado num campo mascarado (Enter entra). O perfil em uso fica no alto do menu lateral, com um menu para trocar de
   perfil, editar o seu ou abrir a lista; Esc, Alt+← e Ctrl+S também funcionam nas telas de abertura.
+- **Saúde**: o computador não lê plataformas de saúde (`UnavailableHealthDataProvider` em `Composition`); os dados importados
+  no celular chegam pelo backup e aparecem como lá, só leitura. `DesktopInstallation` guarda o identificador da instalação.
+  CSV de atividade: `FileDialogService.ReadPickedAsync` (importar) e `BackupFlow.SaveCsvAsync` (exportar, com BOM UTF-8).
 - **Fechar a janela**: grava as edições ainda no atraso de 0,7 s do treino (`FlushPendingAsync`) e pergunta sobre fichas
   não salvas; o treino em andamento continua salvo e é retomado na próxima abertura (mesma recuperação do celular).
 - **Visual**: as cores de `Styles/Colors.axaml` repetem as do celular (escuro e claro) e `Helpers/Palette` as repete para
@@ -294,13 +406,34 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   filtro, backup e exclusão, troca com treino em andamento, PIN (hash, bloqueio e recuperação), exclusão e backup com vários
   perfis, inclusive o peso. Migração (`ProfileMigrationTests`): um banco real da versão 1 (`Fixtures/v1.zip`) e um backup do formato 1 chegam
   aos mesmos dados, cinco anos de histórico migram em tempo razoável e a atualização que falha preserva a cópia anterior.
+  Detalhes do perfil (`ProfileDetailsTests`, `ProfileRulesTests`): unidade escolhida na criação e na edição, experiência e
+  objetivo válidos, metas pessoais (validação, faixas, não copiadas a um perfil novo), resumo do perfil ativo e backup com
+  experiência e metas (restauração recusa metas fora da faixa).
+  Evolução corporal (`BodyEvolutionTests`, `WeightTrendTests`): fórmula da tendência com intervalos irregulares, média móvel,
+  janelas e período anterior, composição informada × calculada, observações e validações (kg e lb), medidas por local (correção,
+  troca de data, conflito, comparação, isolamento entre perfis), fotos (arquivo gravado e apagado, comparação, exclusão de perfil),
+  backup com medidas, fotos e composição (e recusa de linhas inconsistentes) e a migração `AddBodyEvolution` preservando os pesos.
+  Atividade e saúde (`ActivityTests`, com uma plataforma de saúde falsa em `HealthFakes.cs` — só nos testes): valor digitado
+  vence o importado sem alterá-lo, atualização que importa uma vez, espelha os 30 dias e espera 15 min entre as automáticas,
+  recuperação depois de semanas sem abrir, permissão retirada ou leitura que falha sem apagar nada, histórico que exige a sua
+  permissão e só acrescenta, cota de leituras, sincronização fixada no perfil de origem, um perfil por aparelho e ligação
+  restaurada que espera o aparelho, desligar com ou sem apagar, CSV (reimportar atualiza, registro, exclusão), importados só
+  leitura, atividades digitadas (validação e treino no mesmo horário), backup do formato 6 (ida e volta e recusa de linhas
+  inconsistentes), exclusão de perfil, dados de exemplo e plataforma indisponível nunca lida. Nos testes de unidade
+  (`ActivityRulesTests`): política de fontes, médias e metas, validação do dia, CSV no formato do Excel pt-BR e em inglês,
+  linhas inválidas, CSV exportado lido de volta, blocos de sincronização e textos.
 - **Desktop.Tests**: o app de computador real (mesmo `App.axaml`, DI e SQLite) renderizado sem janela (Avalonia Headless):
   cria o primeiro perfil pela tela de abertura, percorre todas as telas com dados de exemplo (no perfil de exemplo), as de peso
-  (Evolução › Corpo, histórico, registro e correção) e as de perfis (menu de troca, lista, edição com PIN e exclusão,
+  e evolução corporal (Evolução › Corpo com tendência e composição, histórico, registro e correção, medidas, fotos e comparação)
+  e as de perfis (menu de troca, lista, edição com PIN e exclusão,
   desbloqueio, telas de abertura) nos temas escuro e claro e falha com erro de binding, exceção registrada ou alerta de erro;
   executa um treino completo (série, descanso, diálogo, resumo); valida
-  as rotas da navegação, a troca de perfil com treino em andamento e com PIN, registrar, corrigir e excluir um peso pelas telas,
-  o peso inicial de um perfil novo, e que fechar a janela grava séries recém-digitadas e pergunta sobre fichas não salvas.
+  as rotas da navegação, a troca de perfil com treino em andamento e com PIN, registrar, corrigir e excluir um peso pelas telas
+  (inclusive composição e observações), registrar, comparar, corrigir e excluir medidas, ver, corrigir, comparar e excluir fotos,
+  o peso inicial de um perfil novo, as metas diárias (mensagens de validação, gravação e resumo) e a edição de experiência,
+  objetivo e unidade, e que fechar a janela grava séries recém-digitadas e pergunta sobre fichas não salvas.
+  Atividade (`ActivityTests`): registrar, corrigir e excluir o dia e atividades pelas telas ("9.500" passos = 9.500), dados
+  vindos do celular só leitura (atividade e peso), textos da tela de integrações, importar e apagar CSV e apagar importados.
   `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
 
 ## Pontos de extensão (preparados)
@@ -310,7 +443,9 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
 - `IRestTimerPlatform`, `IFileExporter` têm implementações para Android e iOS e versões nulas para outras plataformas
   (Windows/Mac Catalyst: adicionar o TFM e implementar as duas interfaces).
 - `ExerciseMedia` preparado para GIF/vídeo; `ProfileSettings`, `DeviceSettings` e o schema aceitam novas colunas via migrações.
-- Perfis com `ProfileId` em toda tabela pessoal: as próximas etapas (passos e calorias) entram como novas tabelas pessoais
-  (`IProfileOwned`), já cobertas por filtro, backup e exclusão, como o peso (`BodyMeasurements`) entrou na etapa 2.
-- `DataSource`, `ExternalId` e o índice único por origem preparam as importações (arquivo, Health Connect, HealthKit) sem
-  dupla contagem: reimportar o mesmo registro é recusado pelo banco.
+- Perfis com `ProfileId` em toda tabela pessoal: as próximas fases (alimentação, hidratação e energia) entram como novas tabelas
+  pessoais (`IProfileOwned`), já cobertas por filtro, backup e exclusão, como o peso (`BodyMeasurements`) entrou na etapa 2, as
+  medidas e fotos na fase 2 e a atividade (`DailyHealthValues`, `ActivitySessions`, `ImportBatches`, `HealthConnections`) na fase 3.
+- `DataSource`, `ExternalId` e o índice único por origem garantem as importações sem dupla contagem (reimportar o mesmo
+  registro atualiza, não duplica). HealthKit: implementar `IHealthDataProvider` em `Platforms/iOS` e registrá-lo no lugar do
+  provedor indisponível (veja docs/integracoes-saude.md); as regras de sincronização já são as mesmas.

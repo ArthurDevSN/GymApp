@@ -9,8 +9,8 @@ namespace GymTrack.Mobile.Services;
 
 /// <summary>
 /// Abertura e troca de perfil no celular. Decide a primeira tela (criar o primeiro perfil, escolher o perfil ou
-/// digitar o PIN) e, ao entrar num perfil, aplica o tema dele, restaura o cronômetro dele e troca a janela por um
-/// AppShell novo: o Início do perfil, com todas as pilhas vazias.
+/// digitar o PIN) e, ao entrar num perfil, aplica o tema dele, restaura o cronômetro dele, troca a janela por um
+/// AppShell novo (o Início do perfil, com todas as pilhas vazias) e atualiza a atividade da plataforma de saúde.
 /// </summary>
 public sealed class ProfileFlow(
     IServiceProvider services,
@@ -19,6 +19,7 @@ public sealed class ProfileFlow(
     SessionService sessions,
     SettingsService settings,
     RestTimerService timer,
+    HealthFlow health,
     INavigationService navigation,
     IDialogService dialogs)
 {
@@ -121,6 +122,8 @@ public sealed class ProfileFlow(
             timer.Restore(profileId);
             SetPage(services.GetRequiredService<AppShell>());
         });
+        // Atividade do Health Connect/app Saúde, se este perfil estiver ligado neste aparelho.
+        health.RefreshInBackground();
     }
 
     private async Task RouteAsync()

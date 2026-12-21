@@ -7,6 +7,7 @@ using GymTrack.Application.Models;
 using GymTrack.Application.Services;
 using GymTrack.Application.Text;
 using GymTrack.Domain.Enums;
+using GymTrack.Domain.Services;
 using GymTrack.Infrastructure.Persistence;
 using GymTrack.Mobile.Helpers;
 using GymTrack.Mobile.Services;
@@ -182,8 +183,9 @@ public sealed partial class ProfileEditViewModel(
 {
     private static readonly BiologicalSex[] Sexes = [BiologicalSex.NotInformed, BiologicalSex.Female, BiologicalSex.Male];
 
-    private static readonly BodyGoal[] Goals =
-        [BodyGoal.NotInformed, BodyGoal.LoseFat, BodyGoal.Maintain, BodyGoal.GainMuscle, BodyGoal.Performance, BodyGoal.Health];
+    private static readonly BodyGoal[] Goals = [.. Labels.BodyGoalChoices];
+    private static readonly ExperienceLevel[] Experiences = [.. Labels.ExperienceChoices];
+    private static readonly WeightUnit[] Units = [.. Labels.UnitChoices];
 
     private enum PinAction { Set, Change, Remove }
 
@@ -191,10 +193,13 @@ public sealed partial class ProfileEditViewModel(
     private string _mode = "create";
     private string _savedName = "";
     private bool _loaded;
+    private bool _unitReady;
     private PinAction _pinAction;
 
     public IReadOnlyList<string> SexNames { get; } = Sexes.Select(Labels.Sex).ToList();
     public IReadOnlyList<string> GoalNames { get; } = Goals.Select(Labels.BodyGoalName).ToList();
+    public IReadOnlyList<string> ExperienceNames { get; } = Experiences.Select(Labels.Experience).ToList();
+    public IReadOnlyList<string> UnitNames { get; } = Units.Select(Labels.UnitName).ToList();
     public DateTime MinBirthDate { get; } = new(1900, 1, 1);
     public DateTime MaxBirthDate { get; } = DateTime.Today;
     public int NameMaxLength => Domain.Entities.Profile.NameMaxLength;
@@ -216,8 +221,12 @@ public sealed partial class ProfileEditViewModel(
     [ObservableProperty] public partial int SexIndex { get; set; }
     [ObservableProperty] public partial string HeightText { get; set; } = "";
     [ObservableProperty] public partial int GoalIndex { get; set; }
+    [ObservableProperty] public partial int ExperienceIndex { get; set; }
 
-    /// <summary>Peso inicial (novo perfil): vira o primeiro registro de peso, na unidade das preferências.</summary>
+    /// <summary>Unidade de peso do perfil (a mesma de Configurações). No perfil novo, vale também para o peso inicial.</summary>
+    [ObservableProperty] public partial int UnitIndex { get; set; }
+
+    /// <summary>Peso inicial (novo perfil): vira o primeiro registro de peso, na unidade escolhida.</summary>
     [ObservableProperty] public partial string WeightText { get; set; } = "";
     [ObservableProperty] public partial string WeightLabel { get; set; } = "Peso";
 
@@ -287,9 +296,19 @@ public sealed partial class ProfileEditViewModel(
         };
     }
 
+    private WeightUnit SelectedUnit => Units[Math.Clamp(UnitIndex, 0, Units.Length - 1)];
+
+    partial void OnUnitIndexChanged(int value) => WeightLabel = $"Peso ({UnitConverter.Symbol(SelectedUnit)})";
+
     protected override async Task LoadAsync()
     {
-        WeightLabel = $"Peso ({UnitSymbol})";
+        if (!_unitReady)
+        {
+            // Perfil novo: começa com a unidade do perfil em uso (ou kg, na primeira abertura).
+            _unitReady = true;
+            UnitIndex = Math.Max(0, Array.IndexOf(Units, Unit));
+            OnUnitIndexChanged(UnitIndex);
+        }
         if (IsEditing)
             LatestWeightText = await body.GetLatestWeightAsync() is { WeightKg: { } kg } latest
                 ? $"Último peso: {Labels.Weight(kg, Unit)} em {Labels.Date(latest.Date)}."
@@ -307,6 +326,8 @@ public sealed partial class ProfileEditViewModel(
         SexIndex = Math.Max(0, Array.IndexOf(Sexes, profile.BiologicalSex));
         HeightText = profile.HeightCm is { } height ? NumberParser.Format(height) : "";
         GoalIndex = Math.Max(0, Array.IndexOf(Goals, profile.Goal));
+        ExperienceIndex = Math.Max(0, Array.IndexOf(Experiences, profile.ExperienceLevel));
+        UnitIndex = Math.Max(0, Array.IndexOf(Units, (await Services.Settings.GetAsync()).WeightUnit));
         CanUsePin = !profile.IsSample;
         HasPin = profile.HasPin;
         CanDelete = (await profiles.ListAsync()).Count > 1;
@@ -348,16 +369,25 @@ public sealed partial class ProfileEditViewModel(
             HasBirthDate && BirthDate is { } birth ? DateOnly.FromDateTime(birth) : null,
             Sexes[Math.Clamp(SexIndex, 0, Sexes.Length - 1)],
             height,
-            Goals[Math.Clamp(GoalIndex, 0, Goals.Length - 1)]);
+            Goals[Math.Clamp(GoalIndex, 0, Goals.Length - 1)],
+            Experiences[Math.Clamp(ExperienceIndex, 0, Experiences.Length - 1)],
+            SelectedUnit);
     }
 
     private decimal? ParseInitialWeight() =>
         string.IsNullOrWhiteSpace(WeightText)
             ? null
-            : NumberParser.WeightToKg(WeightText, Unit) ?? throw new ValidationException([$"Informe o peso em {UnitSymbol} (ex.: 72,5)."]);
+            : NumberParser.WeightToKg(WeightText, SelectedUnit)
+              ?? throw new ValidationException([$"Informe o peso em {UnitConverter.Symbol(SelectedUnit)} (ex.: 72,5)."]);
 
     [RelayCommand]
     private Task RegisterWeight() => Navigation.GoToAsync(nameof(WeightEntryPage));
+
+    [RelayCommand]
+    private Task OpenSummary() => Navigation.GoToAsync(nameof(ProfileSummaryPage));
+
+    [RelayCommand]
+    private Task OpenGoals() => Navigation.GoToAsync(nameof(DailyGoalsPage));
 
     /// <summary>Primeiro uso: quem troca de aparelho restaura o backup do aparelho antigo (com todos os perfis).</summary>
     [RelayCommand]
@@ -479,12 +509,7 @@ public sealed partial class ProfileEditViewModel(
         if (choice is null || (choice == backupFirst && !await backups.ExportAsync())) return;
 
         var counts = await profiles.CountDataAsync(id);
-        DeleteSummary =
-            $"Serão apagados para sempre {Labels.Count(counts.Programs, "programa", "programas")}, " +
-            $"{Labels.Count(counts.Sessions, "treino", "treinos")}, " +
-            $"{Labels.Count(counts.CustomExercises, "exercício personalizado", "exercícios personalizados")} e " +
-            $"{Labels.Count(counts.BodyMeasurements, "registro de peso", "registros de peso")}, " +
-            "além de recordes, fotos e preferências deste perfil. Nenhuma cópia fica guardada no aparelho.";
+        DeleteSummary = OverviewText.DeleteSummary(counts, "aparelho");
         DeleteNameHint = $"Digite “{_savedName}” para confirmar";
         DeleteName = DeletePin = "";
         IsPinFormVisible = false;

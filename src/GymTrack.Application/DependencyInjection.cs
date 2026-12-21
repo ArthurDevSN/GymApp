@@ -22,9 +22,15 @@ public static class DependencyInjection
         services.AddSingleton<HistoryService>();
         services.AddSingleton<ProgressService>();
         services.AddSingleton<BodyMeasurementService>();
+        services.AddSingleton<BodyCircumferenceService>();
+        services.AddSingleton<ProgressPhotoService>();
         services.AddSingleton<DashboardService>();
         services.AddSingleton<SampleDataService>();
         services.AddSingleton<CsvExportService>();
+        services.AddSingleton<ActivityService>();
+        services.AddSingleton<ActivityImportService>();
+        // Depende da plataforma de saúde (IHealthDataProvider) e da instalação (IAppInstallation), registradas por cada app.
+        services.AddSingleton<HealthSyncService>();
         return services;
     }
 }

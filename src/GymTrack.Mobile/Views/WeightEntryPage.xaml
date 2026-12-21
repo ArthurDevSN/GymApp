@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Registrar ou corrigir um peso: peso na unidade do perfil, gordura corporal opcional, data e hora. -->
+<!-- Registrar ou corrigir um peso: peso na unidade do perfil; gordura, composição e observações opcionais; data e hora. -->
 <c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
             xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
             xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
             x:Class="GymTrack.Mobile.Views.WeightEntryPage"
             x:DataType="vm:WeightEntryViewModel"
             Title="{Binding PageTitle}">
     <ScrollView>
         <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
+            <!-- Registro importado: só consulta (acompanha a origem) -->
+            <Border Style="{StaticResource CardAlt}" Padding="14,10" Margin="0,6,0,0" IsVisible="{Binding IsImported}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Label Text="{x:Static h:Icons.Info}" Style="{StaticResource IconMuted}" VerticalOptions="Start" />
+                    <Label Grid.Column="1" Text="{Binding ImportedNotice}" Style="{StaticResource Caption}" />
+                </Grid>
+            </Border>
+
+            <VerticalStackLayout Spacing="8" IsEnabled="{Binding CanEdit}">
             <Label Text="{Binding WeightLabel}" Style="{StaticResource Overline}" Margin="0,6,0,0" />
             <Border Style="{StaticResource Field}">
                 <Entry Text="{Binding WeightText}" Placeholder="{Binding WeightPlaceholder}" Keyboard="Numeric" MaxLength="6" />
@@ -17,6 +27,33 @@
             <Label Text="Gordura corporal (%)" Style="{StaticResource Overline}" Margin="0,6,0,0" />
             <Border Style="{StaticResource Field}">
                 <Entry Text="{Binding BodyFatText}" Placeholder="Opcional (ex.: 18,5)" Keyboard="Numeric" MaxLength="5" />
+            </Border>
+
+            <Button Text="Composição corporal (opcional)" Style="{StaticResource GhostButton}" HorizontalOptions="Start"
+                    Command="{Binding ToggleCompositionCommand}" Margin="0,4,0,0" IsVisible="{Binding ShowComposition, Converter={StaticResource Not}}" />
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowComposition}">
+                <Label Text="Composição corporal" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Label Text="Preencha só o que a balança ou o exame informou. Os valores que dá para calcular aparecem como calculados."
+                       Style="{StaticResource Caption}" />
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="6">
+                    <Label Text="Massa magra" Style="{StaticResource Caption}" />
+                    <Label Grid.Column="1" Text="Massa de gordura" Style="{StaticResource Caption}" />
+                    <Label Grid.Column="2" Text="Massa muscular" Style="{StaticResource Caption}" />
+                    <Border Grid.Row="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding LeanMassText}" Placeholder="{Binding MassUnitLabel}" Keyboard="Numeric" MaxLength="6" />
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
+                        <Entry Text="{Binding FatMassText}" Placeholder="{Binding MassUnitLabel}" Keyboard="Numeric" MaxLength="6" />
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Field}">
+                        <Entry Text="{Binding MuscleMassText}" Placeholder="{Binding MassUnitLabel}" Keyboard="Numeric" MaxLength="6" />
+                    </Border>
+                </Grid>
+            </VerticalStackLayout>
+
+            <Label Text="Observações" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+            <Border Style="{StaticResource Field}">
+                <Editor Text="{Binding NotesText}" Placeholder="Opcional (ex.: em jejum, depois do treino)" MaxLength="500" AutoSize="TextChanges" MinimumHeightRequest="48" />
             </Border>
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="8" Margin="0,6,0,0">
@@ -33,9 +70,10 @@
             <Label Text="Para comparar melhor, pese-se sempre nas mesmas condições (por exemplo, ao acordar)."
                    Style="{StaticResource Caption}" Margin="0,4,0,0" />
             <Label Text="Registro de exemplo: sai junto com os dados de exemplo." Style="{StaticResource Caption}" IsVisible="{Binding IsSample}" />
+            </VerticalStackLayout>
 
-            <Button Text="Salvar" Command="{Binding SaveCommand}" Margin="0,14,0,0" />
-            <Button Text="Excluir registro" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" IsVisible="{Binding IsEditing}" />
+            <Button Text="Salvar" Command="{Binding SaveCommand}" Margin="0,14,0,0" IsVisible="{Binding CanEdit}" />
+            <Button Text="Excluir registro" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}" />
         </VerticalStackLayout>
     </ScrollView>
 </c:BasePage>

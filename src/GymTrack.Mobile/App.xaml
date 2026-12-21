@@ -4,6 +4,7 @@
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
              xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+             xmlns:t="clr-namespace:GymTrack.Application.Text;assembly=GymTrack.Application"
              x:Class="GymTrack.Mobile.App">
     <Application.Resources>
         <ResourceDictionary>
@@ -89,6 +90,15 @@
                         <Label Grid.Column="3" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" />
                     </Grid>
                 </Border>
+            </DataTemplate>
+
+            <!-- Linha rótulo/valor dos resumos (perfil, corpo, medidas, fotos) -->
+            <DataTemplate x:Key="SummaryLineTemplate" x:DataType="t:SummaryLine">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="0,7">
+                    <Label Text="{Binding Label}" Style="{StaticResource Secondary}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="{Binding Value}" FontFamily="InterSemiBold" HorizontalTextAlignment="End"
+                           VerticalOptions="Center" MaximumWidthRequest="220" LineBreakMode="WordWrap" />
+                </Grid>
             </DataTemplate>
 
             <!-- Indicador (ícone, valor, rótulo) -->

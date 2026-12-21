@@ -87,6 +87,25 @@ public sealed class FileDialogService
         return local;
     }
 
+    /// <summary>
+    /// Escolhe um arquivo e o entrega aberto para leitura, com o nome original (que aparece no registro de importações).
+    /// Retorna nulo se a pessoa desistiu.
+    /// </summary>
+    public async Task<T?> ReadPickedAsync<T>(string title, string typeName, string[] extensions, Func<Stream, string, Task<T>> read)
+        where T : class
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType(typeName) { Patterns = extensions.Select(e => $"*{e}").ToArray() }]
+        });
+        if (files.Count == 0) return null;
+        using var file = files[0];
+        await using var stream = await file.OpenReadAsync();
+        return await read(stream, file.Name);
+    }
+
     /// <summary>Escolhe uma imagem do computador, já girada conforme a câmera e reduzida (1600 px no maior lado, por padrão).</summary>
     /// <param name="title">Título da janela (imagem do exercício, foto do perfil...).</param>
     /// <param name="maxSide">Maior lado da imagem, em pixels.</param>

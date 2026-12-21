@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GymTrack.Desktop.ViewModels"
+             xmlns:c="using:GymTrack.Desktop.Controls"
+             xmlns:h="using:GymTrack.Mobile.Helpers"
+             x:Class="GymTrack.Desktop.Views.ProgressPhotoPage"
+             x:DataType="vm:ProgressPhotoViewModel">
+    <!-- Uma foto de evolução: ver (clique para ampliar), corrigir data, ângulo e observações, comparar ou excluir. -->
+    <ScrollViewer>
+        <StackPanel Classes="page">
+            <c:PageHeader Title="Foto de evolução" Subtitle="{Binding WeightInfo}" BackCommand="{Binding BackCommand}">
+                <c:PageHeader.Actions>
+                    <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" />
+                </c:PageHeader.Actions>
+            </c:PageHeader>
+
+            <Grid ColumnDefinitions="3*,2*" ColumnSpacing="20">
+                <Border Classes="card" Padding="10">
+                    <Panel>
+                        <Button Classes="ghost" Padding="0" HorizontalAlignment="Center" Command="{Binding ZoomCommand}" IsVisible="{Binding HasImage}"
+                                ToolTip.Tip="Clique para ampliar">
+                            <Border CornerRadius="10" ClipToBounds="True">
+                                <Image Source="{Binding Image}" Stretch="Uniform" MaxHeight="560" />
+                            </Border>
+                        </Button>
+                        <StackPanel Spacing="10" Margin="24,60" HorizontalAlignment="Center" IsVisible="{Binding !HasImage}">
+                            <TextBlock Classes="icon" Text="{x:Static h:Icons.Images}" FontSize="44" HorizontalAlignment="Center" />
+                            <TextBlock Classes="body secondary wrap" TextAlignment="Center" Text="O arquivo desta foto não foi encontrado." />
+                        </StackPanel>
+                    </Panel>
+                </Border>
+
+                <Border Grid.Column="1" Classes="card" Padding="22" VerticalAlignment="Top">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="overline" Text="DATA" />
+                            <CalendarDatePicker SelectedDate="{Binding Date}" DisplayDateStart="{Binding MinDate}" DisplayDateEnd="{Binding MaxDate}"
+                                                HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="overline" Text="ÂNGULO" />
+                            <ComboBox ItemsSource="{Binding Categories}" SelectedIndex="{Binding CategoryIndex}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="overline" Text="OBSERVAÇÕES" />
+                            <TextBox Text="{Binding NotesText}" PlaceholderText="Opcional (ex.: luz da manhã, após 8 semanas)" MaxLength="500"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" />
+                        </StackPanel>
+                        <StackPanel Spacing="10">
+                            <Button Classes="primary" Content="Salvar" Command="{Binding SaveCommand}" HorizontalAlignment="Stretch" />
+                            <Button Classes="outline" Content="Comparar com outra foto" Command="{Binding CompareCommand}" HorizontalAlignment="Stretch" />
+                            <Button Classes="danger" Content="Excluir foto" Command="{Binding DeleteCommand}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
@@ -136,6 +137,15 @@ public sealed class ScreenTourTests
         Assert.True(progressView.HasWeightChart);
         Assert.NotEmpty(progressView.RecentWeights);
         Ui.Capture($"18b-evolucao-corpo-{theme}");
+        // Parte de baixo: tendência, evolução pela tendência, comparação com o período anterior e composição.
+        Assert.NotEmpty(progressView.TrendLines);
+        Assert.Equal(4, progressView.WindowLines.Count);
+        Assert.True(progressView.HasComparison);
+        var bodyScroll = nav.Current!.View.GetVisualDescendants().OfType<ScrollViewer>().First();
+        bodyScroll.Offset = new Avalonia.Vector(0, 640);
+        await Ui.SettleAsync(300);
+        Ui.Capture($"18b2-evolucao-corpo-analise-{theme}");
+        bodyScroll.Offset = default;
         await progressView.OpenWeightHistoryCommand.ExecuteAsync(null);
         await Ui.SettleAsync();
         Assert.Equal("WeightHistoryPage", nav.Current!.Route);
@@ -152,11 +162,92 @@ public sealed class ScreenTourTests
         await Ui.SettleAsync();
         await weights.AddCommand.ExecuteAsync(null);
         await Ui.SettleAsync();
-        Assert.False(((WeightEntryViewModel)nav.Current!.ViewModel).IsEditing);
+        var weightNew = (WeightEntryViewModel)nav.Current!.ViewModel;
+        Assert.False(weightNew.IsEditing);
+        weightNew.ToggleCompositionCommand.Execute(null); // composição aberta para conferir o formulário completo
+        await Ui.SettleAsync();
         Ui.Capture($"18e-peso-registrar-{theme}");
         await nav.GoBackAsync();
         await nav.GoBackAsync();
         await Ui.SettleAsync();
+
+        // Medidas do exemplo: locais, histórico, comparação e correção de um dia.
+        await progressView.OpenMeasurementsCommand.ExecuteAsync(null);
+        await Ui.SettleAsync(1500);
+        var measurements = (MeasurementsViewModel)nav.Current!.ViewModel;
+        Assert.True(measurements.HasData);
+        Assert.True(measurements.CanCompare);
+        Assert.NotEmpty(measurements.ComparisonLines);
+        Ui.Capture($"18f-medidas-{theme}");
+        await measurements.OpenDayCommand.ExecuteAsync(measurements.Days[0]);
+        await Ui.SettleAsync();
+        Assert.True(((MeasurementEntryViewModel)nav.Current!.ViewModel).IsSample);
+        Ui.Capture($"18g-medidas-editar-{theme}");
+        await nav.GoBackAsync();
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
+        // Fotos de evolução: não há fotos de exemplo; o tour adiciona três e as apaga no fim.
+        var photoService = Ui.Get<ProgressPhotoService>();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        foreach (var (days, category, color) in new[] { (84, PhotoCategory.Front, SkiaSharp.SKColors.SteelBlue),
+                     (0, PhotoCategory.Front, SkiaSharp.SKColors.IndianRed), (0, PhotoCategory.Side, SkiaSharp.SKColors.SeaGreen) })
+            await using (var image = BodyEvolutionTests.Png(color))
+                await photoService.AddAsync(image, ".png", new ProgressPhotoInput(today.AddDays(-days), category, null));
+        await progressView.OpenPhotosCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        var gallery = (ProgressPhotosViewModel)nav.Current!.ViewModel;
+        Assert.True(gallery.HasPhotos);
+        Ui.Capture($"18h-fotos-{theme}");
+        await gallery.OpenCommand.ExecuteAsync(gallery.Groups[0][0]);
+        await Ui.SettleAsync();
+        Assert.True(((ProgressPhotoViewModel)nav.Current!.ViewModel).HasImage);
+        Ui.Capture($"18i-foto-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        await gallery.CompareCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.True(((PhotoCompareViewModel)nav.Current!.ViewModel).HasComparison);
+        Ui.Capture($"18j-fotos-comparar-{theme}");
+        await nav.GoBackAsync();
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        foreach (var photo in await photoService.ListAsync()) await photoService.DeleteAsync(photo.Id);
+
+        // Evolução › Atividade (dias e atividades de exemplo), um dia, uma atividade física e as integrações.
+        await progressView.SelectSegmentCommand.ExecuteAsync(progressView.Segments.First(c => c.Label == "Atividade"));
+        await Ui.SettleAsync(1500); // gráficos de colunas
+        Assert.True(progressView.HasActivity);
+        Assert.False(progressView.ShowRanges);
+        Assert.NotEmpty(progressView.RecentSessions);
+        Assert.NotEmpty(progressView.RecentDays);
+        Ui.Capture($"18k-evolucao-atividade-{theme}");
+        var activityScroll = nav.Current!.View.GetVisualDescendants().OfType<ScrollViewer>().First();
+        activityScroll.Offset = new Avalonia.Vector(0, 700);
+        await Ui.SettleAsync(300);
+        Ui.Capture($"18k2-evolucao-atividade-listas-{theme}");
+        activityScroll.Offset = default;
+        await progressView.OpenActivityDayCommand.ExecuteAsync(progressView.RecentDays[0]);
+        await Ui.SettleAsync();
+        Assert.Equal("ActivityDayPage", nav.Current!.Route);
+        Assert.True(((ActivityDayViewModel)nav.Current.ViewModel).HasSampleValues);
+        Ui.Capture($"18l-atividade-dia-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        await progressView.OpenActivitySessionCommand.ExecuteAsync(progressView.RecentSessions[0]);
+        await Ui.SettleAsync();
+        Assert.Equal("ActivitySessionPage", nav.Current!.Route);
+        Assert.True(((ActivitySessionViewModel)nav.Current.ViewModel).IsSample);
+        Ui.Capture($"18m-atividade-fisica-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        await progressView.OpenIntegrationsCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.Equal("HealthIntegrationPage", nav.Current!.Route);
+        Ui.Capture($"18n-integracoes-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+
         // A Evolução volta ao segmento Treino para o tour do outro tema.
         await progressView.SelectSegmentCommand.ExecuteAsync(progressView.Segments.First(c => c.Label == "Treino"));
         await Ui.SettleAsync();
@@ -227,6 +318,20 @@ public sealed class ScreenTourTests
         await Ui.GoAsync("ProfileEditPage", ("id", mainProfile.Id));
         Ui.Capture($"27-perfil-editar-{theme}");
         var edit = (ProfileEditViewModel)nav.Current!.ViewModel;
+        await edit.OpenSummaryCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        var summary = (ProfileSummaryViewModel)nav.Current!.ViewModel;
+        Assert.Equal(Ui.MainProfileName, summary.Name);
+        Assert.NotEmpty(summary.Personal);
+        Ui.Capture($"27b-perfil-resumo-{theme}");
+        await nav.GoBackAsync();
+        await edit.OpenGoalsCommand.ExecuteAsync(null);
+        await Ui.SettleAsync();
+        Assert.IsType<DailyGoalsViewModel>(nav.Current!.ViewModel);
+        Ui.Capture($"27c-metas-{theme}");
+        await nav.GoBackAsync();
+        await Ui.SettleAsync();
+        Assert.Same(edit, nav.Current!.ViewModel);
         edit.StartSetPinCommand.Execute(null);
         await Ui.SettleAsync();
         Ui.Capture($"28-perfil-pin-{theme}");

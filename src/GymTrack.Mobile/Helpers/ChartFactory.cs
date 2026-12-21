@@ -30,6 +30,25 @@ public static class ChartFactory
         }
     ];
 
+    /// <summary>Linha principal (com pontos) e a linha de tendência suavizada, mais fina e tracejada.</summary>
+    public static ISeries[] LineWithTrend(IEnumerable<(DateTime X, double Y)> points, IEnumerable<(DateTime X, double Y)> trend,
+        string name, string trendName, Func<double, string> format) =>
+    [
+        .. Line(points, name, format),
+        new LineSeries<DateTimePoint>
+        {
+            Name = trendName,
+            Values = trend.Select(p => new DateTimePoint(p.X, p.Y)).ToArray(),
+            Stroke = new SolidColorPaint(Sk(Palette.TextSecondary)) { StrokeThickness = 2, PathEffect = new LiveChartsCore.SkiaSharpView.Painting.Effects.DashEffect([6, 4]) },
+            Fill = null,
+            GeometrySize = 0,
+            GeometryStroke = null,
+            GeometryFill = null,
+            LineSmoothness = 0.6,
+            YToolTipLabelFormatter = point => format(point.Coordinate.PrimaryValue)
+        }
+    ];
+
     public static ISeries[] Columns(IEnumerable<double> values, string name, Func<double, string> format) =>
     [
         new ColumnSeries<double>

@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Integrações e importação: ligação do perfil com a plataforma de saúde do aparelho (permissões pedidas só ao ligar
+  e ao importar o histórico), atualização, histórico, desligar e apagar o que foi importado, arquivos CSV,
+  registro de importações e privacidade.
+-->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.HealthIntegrationPage"
+            x:DataType="vm:HealthIntegrationViewModel"
+            Title="Integrações">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="12">
+            <!-- Plataforma de saúde do aparelho -->
+            <Label Text="{Binding ProviderName}" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="{x:Static h:Icons.Link}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding StateTitle}" Style="{StaticResource H3}" VerticalOptions="Center" />
+                    </Grid>
+                    <Label Text="{Binding StateText}" Style="{StaticResource Secondary}" />
+                    <Label Text="{Binding LastSyncText}" Style="{StaticResource Caption}" IsVisible="{Binding IsConnected}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource CardAlt}" Padding="14,10" IsVisible="{Binding HasRevoked}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Label Text="{x:Static h:Icons.Alert}" Style="{StaticResource IconAccent}" VerticalOptions="Start" />
+                    <Label Grid.Column="1" Text="{Binding RevokedText}" Style="{StaticResource Caption}" />
+                </Grid>
+            </Border>
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowCategories}">
+                <Label Text="O que ler" Style="{StaticResource Overline}" />
+                <Border Style="{StaticResource Card}" Padding="14,4">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Categories}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HealthCategoryOption">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="0,8">
+                                    <VerticalStackLayout VerticalOptions="Center">
+                                        <Label Text="{Binding Name}" />
+                                        <Label Text="{Binding Status}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasStatus}" />
+                                    </VerticalStackLayout>
+                                    <Switch Grid.Column="1" IsToggled="{Binding IsChecked}" VerticalOptions="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+                <Button Text="{Binding ApplyText}" Command="{Binding ApplyCommand}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsConnected}">
+                <Button Text="Atualizar agora" Style="{StaticResource SecondaryButton}" Command="{Binding RefreshNowCommand}" />
+                <Label Text="Histórico" Style="{StaticResource Overline}" Margin="0,6,0,0" />
+                <Label Text="{Binding HistoryText}" Style="{StaticResource Caption}" />
+                <Button Text="Importar histórico" Style="{StaticResource SecondaryButton}" Command="{Binding ImportHistoryCommand}" IsVisible="{Binding CanImportHistory}" />
+                <VerticalStackLayout Spacing="6" IsVisible="{Binding IsImporting}">
+                    <ProgressBar Progress="{Binding ProgressValue}" HeightRequest="6" />
+                    <Label Text="{Binding ProgressText}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
+            <Button Text="Gerenciar permissões" Style="{StaticResource SecondaryButton}" Command="{Binding ManagePermissionsCommand}" IsVisible="{Binding CanManagePermissions}" />
+            <Button Text="Desligar" Style="{StaticResource DangerButton}" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsConnected}" />
+
+            <!-- Dados importados -->
+            <Label Text="Dados importados" Style="{StaticResource SectionTitle}" Margin="0,8,0,0" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding ImportedText}" Style="{StaticResource Secondary}" />
+                    <Label Text="{Binding FileDaysText}" Style="{StaticResource Secondary}" />
+                    <Label Text="{Binding PolicyExplanation}" Style="{StaticResource Caption}" />
+                    <Button Text="{Binding ProviderName, StringFormat='Apagar os dados do {0}'}" Style="{StaticResource DangerButton}"
+                            Command="{Binding DeleteImportedCommand}" IsVisible="{Binding HasImported}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Arquivos CSV -->
+            <Label Text="Arquivos CSV" Style="{StaticResource SectionTitle}" Margin="0,8,0,0" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding FileFormatHelp}" Style="{StaticResource Caption}" />
+                    <Button Text="Importar arquivo CSV" Command="{Binding ImportCsvCommand}" />
+                    <Button Text="Exportar atividade (CSV)" Style="{StaticResource SecondaryButton}" Command="{Binding ExportCsvCommand}" />
+                    <Button Text="Apagar os dados de arquivos" Style="{StaticResource DangerButton}" Command="{Binding DeleteFileDataCommand}" IsVisible="{Binding HasFileDays}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Registro de importações -->
+            <Label Text="Registro de importações" Style="{StaticResource SectionTitle}" Margin="0,8,0,0" />
+            <Label Text="Nenhuma importação ainda." Style="{StaticResource Caption}" IsVisible="{Binding HasLogs, Converter={StaticResource Not}}" />
+            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Logs}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ImportLogRow">
+                        <Border Style="{StaticResource Card}" Padding="14,10">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Label Text="{Binding Icon}" Style="{StaticResource IconMuted}" VerticalOptions="Start" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                    <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
+                                    <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding Message}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasMessage}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <!-- Privacidade -->
+            <Label Text="{Binding PrivacyTitle}" Style="{StaticResource SectionTitle}" Margin="0,8,0,0" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding PrivacySections}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PrivacySection">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{Binding Heading}" FontFamily="InterSemiBold" />
+                                <Label Text="{Binding Body}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

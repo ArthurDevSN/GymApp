@@ -81,18 +81,28 @@ public sealed class SettingsService
         await using var uow = await _uowFactory.CreateAsync();
         var settings = await uow.Settings.GetAsync(ct);
         change(settings);
-        new Validator()
+        var validator = new Validator()
             .Range(settings.DefaultRestSeconds, "Descanso padrão (s)", 0, 1800)
             .Range(settings.WeightIncrementKg, "Incremento de carga", 0.25m, 50m)
             .Must(Enum.IsDefined(settings.WeightUnit), "Unidade inválida.")
-            .Must(Enum.IsDefined(settings.Theme), "Tema inválido.")
-            .ThrowIfInvalid();
+            .Must(Enum.IsDefined(settings.Theme), "Tema inválido.");
+        foreach (var message in settings.InvalidGoals())
+            validator.Must(false, message);
+        validator.ThrowIfInvalid();
         settings.UpdatedAt = _clock.UtcNow;
         await uow.SaveChangesAsync(ct);
         Store(settings, uow.ProfileId);
         Changed?.Invoke(this, settings);
         return settings;
     }
+
+    /// <summary>Metas diárias do perfil ativo (nulas = sem meta).</summary>
+    public async Task<Models.DailyGoals> GetGoalsAsync(CancellationToken ct = default) =>
+        Models.DailyGoals.From(await GetAsync(ct));
+
+    /// <summary>Grava as metas diárias do perfil ativo. Metas vazias ficam sem valor: nada é calculado automaticamente.</summary>
+    public Task<ProfileSettings> UpdateGoalsAsync(Models.DailyGoals goals, CancellationToken ct = default) =>
+        UpdateAsync(goals.ApplyTo, ct);
 
     /// <summary>Estado do aparelho (não depende do perfil).</summary>
     public async Task<DeviceSettings> GetDeviceAsync(CancellationToken ct = default)

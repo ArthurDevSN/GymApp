@@ -36,7 +36,25 @@
                     <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
                 </Grid>
             </Button>
-            <TextBlock Classes="small wrap" Text="Tema, unidades, cronômetro e alertas valem só para o perfil em uso." />
+            <Border Classes="card" Padding="8,6" IsVisible="{Binding Profile, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel>
+                    <Button Classes="item" Command="{Binding OpenProfileSummaryCommand}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <TextBlock Classes="icon accent" Text="{x:Static h:Icons.AccountDetails}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="body semibold" Text="Resumo do perfil" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Button Classes="item" Command="{Binding OpenDailyGoalsCommand}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <TextBlock Classes="icon accent" Text="{x:Static h:Icons.Target}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="body semibold" Text="Metas diárias" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Classes="icon" Text="{x:Static h:Icons.ChevronRight}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <TextBlock Classes="small wrap" Text="Tema, unidades, metas, cronômetro e alertas valem só para o perfil em uso." />
 
             <!-- Aparência -->
             <TextBlock Classes="section" Text="Aparência" />

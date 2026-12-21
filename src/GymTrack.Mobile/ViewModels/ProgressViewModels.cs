@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
 using GymTrack.Application.Text;
@@ -32,21 +33,63 @@ internal static class RangeChips
         ChipItem.Create(command, All.Select(r => (r.Label, (int)r.Range, r.Range == selected)).ToArray());
 }
 
-/// <summary>Evolução: segmentos Treino (volume, frequência, grupos e exercícios) e Corpo (peso e gordura corporal).</summary>
-public sealed partial class ProgressViewModel(AppServices services, ProgressService progress, BodyMeasurementService body) : BaseViewModel(services)
+/// <summary>
+/// Evolução: segmentos Treino (volume, frequência, grupos e exercícios), Corpo (peso e gordura corporal) e Atividade
+/// (passos, distância, energia ativa e atividades físicas dos últimos 30 dias).
+/// </summary>
+public sealed partial class ProgressViewModel(AppServices services, ProgressService progress, BodyMeasurementService body, ActivityService activity)
+    : BaseViewModel(services)
 {
+    private const int TrainingSegment = 0;
+    private const int BodySegment = 1;
+    private const int ActivitySegment = 2;
+
     private ObservableCollection<ChipItem>? _segments;
     private ObservableCollection<ChipItem>? _ranges;
     private ObservableCollection<ChipItem>? _modes;
     private OverviewProgress? _overview;
     private IReadOnlyList<ExerciseUsage> _usage = [];
 
-    public ObservableCollection<ChipItem> Segments => _segments ??= ChipItem.Create(SelectSegmentCommand, ("Treino", 0, true), ("Corpo", 1, false));
+    public ObservableCollection<ChipItem> Segments => _segments ??= ChipItem.Create(SelectSegmentCommand,
+        ("Treino", TrainingSegment, true), ("Corpo", BodySegment, false), ("Atividade", ActivitySegment, false));
     public ObservableCollection<ChipItem> Ranges => _ranges ??= RangeChips.Create(SelectRangeCommand, ProgressRange.Days90);
     public ObservableCollection<ChipItem> Modes => _modes ??= ChipItem.Create(SelectModeCommand, ("Semanal", 0, true), ("Mensal", 1, false));
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsTraining))] public partial bool IsBody { get; set; }
-    public bool IsTraining => !IsBody;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTraining), nameof(IsBody), nameof(IsActivity), nameof(ShowRanges))]
+    public partial int Segment { get; set; }
+
+    public bool IsTraining => Segment == TrainingSegment;
+    public bool IsBody => Segment == BodySegment;
+    public bool IsActivity => Segment == ActivitySegment;
+
+    /// <summary>A atividade mostra sempre os últimos 30 dias; o período vale para Treino e Corpo.</summary>
+    public bool ShowRanges => !IsActivity;
+
+    // ---------- Atividade ----------
+    [ObservableProperty] public partial bool HasActivity { get; set; }
+    [ObservableProperty] public partial bool ShowNoActivity { get; set; }
+    [ObservableProperty] public partial string TodaySteps { get; set; } = "—";
+    [ObservableProperty] public partial string TodayCaption { get; set; } = "";
+    [ObservableProperty] public partial string TodayDetails { get; set; } = "";
+    [ObservableProperty] public partial bool HasGoal { get; set; }
+    [ObservableProperty] public partial double GoalProgress { get; set; }
+    [ObservableProperty] public partial IReadOnlyList<StatItem> ActivityStats { get; set; } = [];
+    [ObservableProperty] public partial bool HasStepsChart { get; set; }
+    [ObservableProperty] public partial ISeries[] StepsSeries { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] StepsX { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] StepsY { get; set; } = [];
+    [ObservableProperty] public partial bool HasEnergyChart { get; set; }
+    [ObservableProperty] public partial ISeries[] EnergySeries { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] EnergyX { get; set; } = [];
+    [ObservableProperty] public partial ICartesianAxis[] EnergyY { get; set; } = [];
+    [ObservableProperty] public partial bool HasRecentSessions { get; set; }
+    [ObservableProperty] public partial bool HasRecentDays { get; set; }
+    public ObservableCollection<ActivityDayRow> RecentDays { get; } = [];
+    public ObservableCollection<ActivitySessionRow> RecentSessions { get; } = [];
+    public string PolicyExplanation => ActivityText.PolicyExplanation;
+    public string EnergyExplanation => ActivityText.EnergyExplanation;
+    private bool _listening;
 
     // ---------- Corpo ----------
     [ObservableProperty] public partial IReadOnlyList<StatItem> BodyStats { get; set; } = [];
@@ -63,6 +106,13 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
     [ObservableProperty] public partial ICartesianAxis[] BodyFatX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] BodyFatY { get; set; } = [];
     public ObservableCollection<WeightEntryItem> RecentWeights { get; } = [];
+    public ObservableCollection<SummaryLine> TrendLines { get; } = [];
+    public ObservableCollection<SummaryLine> WindowLines { get; } = [];
+    public ObservableCollection<SummaryLine> ComparisonLines { get; } = [];
+    public ObservableCollection<SummaryLine> CompositionLines { get; } = [];
+    [ObservableProperty] public partial bool HasComparison { get; set; }
+    [ObservableProperty] public partial bool HasComposition { get; set; }
+    [ObservableProperty] public partial string CompositionCaption { get; set; } = "";
 
     [ObservableProperty] public partial IReadOnlyList<StatItem> Stats { get; set; } = [];
     [ObservableProperty] public partial ISeries[] VolumeSeries { get; set; } = [];
@@ -82,8 +132,72 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
 
     private ProgressRange SelectedRange => (ProgressRange)(Ranges.FirstOrDefault(c => c.IsSelected)?.Value ?? (int)ProgressRange.Days90);
 
-    // Só o segmento visível é carregado (o outro carrega ao ser escolhido).
-    protected override Task LoadAsync() => IsBody ? LoadBodyAsync() : LoadTrainingAsync();
+    // Só o segmento visível é carregado (os outros carregam ao serem escolhidos).
+    protected override Task LoadAsync()
+    {
+        if (!_listening)
+        {
+            // Atualização em segundo plano (ao voltar ao app): recarrega se a atividade estiver na tela.
+            _listening = true;
+            WeakReferenceMessenger.Default.Register<ProgressViewModel, ActivityDataChangedMessage>(this,
+                static (vm, message) => { if (vm.IsActivity) _ = vm.RunAsync(vm.LoadActivityAsync, showBusy: false); });
+        }
+        return Segment switch
+        {
+            BodySegment => LoadBodyAsync(),
+            ActivitySegment => LoadActivityAsync(),
+            _ => LoadTrainingAsync()
+        };
+    }
+
+    private async Task LoadActivityAsync()
+    {
+        var o = await activity.GetOverviewAsync();
+        HasActivity = o.HasData;
+        ShowNoActivity = !o.HasData;
+        var today = o.TodayValues;
+        var steps = today?.Get(DailyMetric.Steps);
+        TodaySteps = steps is null ? "—" : Labels.Integer((int)steps.Value);
+        HasGoal = o.StepGoal is > 0;
+        GoalProgress = o.StepGoal is > 0 and var goal && steps is not null ? Math.Min(1d, (double)steps.Value / goal) : 0;
+        TodayCaption = o.StepGoal is > 0 and var g
+            ? $"de {ActivityText.Steps(g)} na meta diária" + (steps is null ? "" : $" · {Math.Round(steps.Value * 100m / g):0}%")
+            : steps is null ? "Nenhum passo registrado hoje" : "passos hoje";
+        TodayDetails = today is null ? "" : string.Join(" · ", today.Values
+            .Where(v => v.Metric != DailyMetric.Steps)
+            .Select(v => $"{ActivityText.MetricName(v.Metric)} {ActivityText.Value(v.Metric, v.Value)}")
+            .Append(steps is null ? null : ActivityText.SourceLabel(steps.Source, steps.Origin))
+            .OfType<string>());
+
+        string Average(DailyMetricSummary s, Func<decimal, string> format) => s.Average is { } avg ? format(avg) : "—";
+        var stats = new List<StatItem>
+        {
+            new("Média de passos (7 dias)", Average(o.Steps7, v => Labels.Integer((int)Math.Round(v))), Icons.Steps),
+            new("Média de passos (30 dias)", Average(o.Steps30, v => Labels.Integer((int)Math.Round(v))), Icons.Walk)
+        };
+        if (o.StepGoal is > 0)
+            stats.Add(new StatItem("Dias na meta (30 dias)", $"{o.Steps30.DaysGoalReached ?? 0} de {o.Steps30.DaysWithData}", Icons.Target));
+        stats.Add(new StatItem("Distância (30 dias)", o.Distance30.DaysWithData > 0 ? ActivityText.Kilometers(o.Distance30.Total) : "—", Icons.Run));
+        stats.Add(new StatItem("Energia ativa média", Average(o.ActiveEnergy30, ActivityText.Kcal), Icons.Fire));
+        stats.Add(new StatItem("FC de repouso média", Average(o.RestingHeartRate30, ActivityText.Bpm), Icons.Heart));
+        ActivityStats = stats;
+
+        HasStepsChart = o.Steps.Count > 0;
+        StepsSeries = ChartFactory.Columns(o.Steps.Select(p => (double)p.Value), "Passos", v => ActivityText.Steps((decimal)v));
+        StepsX = ChartFactory.LabelAxis(o.Steps.Select(p => p.Date.ToString("dd/MM", Labels.Culture)).ToList());
+        StepsY = ChartFactory.ValueAxis(v => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}");
+        HasEnergyChart = o.ActiveEnergy.Count > 0;
+        EnergySeries = ChartFactory.Columns(o.ActiveEnergy.Select(p => (double)p.Value), "Energia ativa", v => ActivityText.Kcal((decimal)v));
+        EnergyX = ChartFactory.LabelAxis(o.ActiveEnergy.Select(p => p.Date.ToString("dd/MM", Labels.Culture)).ToList());
+        EnergyY = ChartFactory.ValueAxis(v => $"{v:0}");
+
+        RecentSessions.Clear();
+        foreach (var s in o.RecentSessions) RecentSessions.Add(ActivitySessionRow.From(s));
+        HasRecentSessions = RecentSessions.Count > 0;
+        RecentDays.Clear();
+        foreach (var d in o.RecentDays) RecentDays.Add(ActivityDayRow.From(d));
+        HasRecentDays = RecentDays.Count > 0;
+    }
 
     private async Task LoadTrainingAsync()
     {
@@ -136,8 +250,10 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
         HasWeightChart = p.Weights.Count > 0;
         ShowNoWeightInRange = p.HasAny && !HasWeightChart;
         WeightChartTitle = $"Peso ({symbol})";
-        WeightSeries = ChartFactory.Line(p.Weights.Select(v => (v.Date.ToDateTime(TimeOnly.MinValue), (double)UnitConverter.ToDisplay(v.Value, unit))),
-            "Peso", v => $"{v:0.#} {symbol}");
+        WeightSeries = ChartFactory.LineWithTrend(
+            p.Weights.Select(v => (v.Date.ToDateTime(TimeOnly.MinValue), (double)UnitConverter.ToDisplay(v.Value, unit))),
+            p.TrendInRange.Select(t => (t.Date.ToDateTime(TimeOnly.MinValue), (double)UnitConverter.ToDisplay(t.Trend, unit))),
+            "Peso", "Tendência", v => $"{v:0.#} {symbol}");
         WeightX = ChartFactory.DateAxis(TimeSpan.FromDays(1), x => x.ToString("dd/MM", Labels.Culture));
         WeightY = ChartFactory.ValueAxis(v => $"{v:0.#}", null);
         HasBodyFatChart = p.BodyFat.Count > 0;
@@ -149,6 +265,20 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
         RecentWeights.Clear();
         foreach (var entry in p.Recent)
             RecentWeights.Add(WeightEntryItem.From(entry, null, unit, OpenWeightEntryCommand));
+
+        Fill(TrendLines, BodyText.Trend(p.Analysis, unit));
+        Fill(WindowLines, BodyText.Windows(p.Analysis, unit));
+        Fill(ComparisonLines, p.Comparison is { } comparison ? BodyText.Comparison(comparison, unit) : []);
+        HasComparison = p.Comparison is not null;
+        Fill(CompositionLines, p.LatestComposition is { } composition ? BodyText.Composition(composition, unit) : []);
+        HasComposition = CompositionLines.Count > 0;
+        CompositionCaption = p.LatestComposition is { } c ? BodyText.CompositionCaption(c) : "";
+    }
+
+    private static void Fill(ObservableCollection<SummaryLine> target, IEnumerable<SummaryLine> lines)
+    {
+        target.Clear();
+        foreach (var line in lines) target.Add(line);
     }
 
     private void BuildCharts()
@@ -181,9 +311,25 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
     private Task SelectSegment(ChipItem chip)
     {
         ChipItem.SelectOnly(Segments, chip);
-        IsBody = chip.Value == 1;
+        Segment = chip.Value;
         return RunAsync(LoadAsync);
     }
+
+    [RelayCommand]
+    private Task RegisterActivityDay() => Navigation.GoToAsync(nameof(ActivityDayPage));
+
+    [RelayCommand]
+    private Task OpenActivityDay(ActivityDayRow row) =>
+        Navigation.GoToAsync(nameof(ActivityDayPage), Params(("date", row.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))));
+
+    [RelayCommand]
+    private Task NewActivitySession() => Navigation.GoToAsync(nameof(ActivitySessionPage));
+
+    [RelayCommand]
+    private Task OpenActivitySession(ActivitySessionRow row) => Navigation.GoToAsync(nameof(ActivitySessionPage), Params(("id", row.Id)));
+
+    [RelayCommand]
+    private Task OpenIntegrations() => Navigation.GoToAsync(nameof(HealthIntegrationPage));
 
     [RelayCommand]
     private Task SelectRange(ChipItem chip)
@@ -200,6 +346,12 @@ public sealed partial class ProgressViewModel(AppServices services, ProgressServ
 
     [RelayCommand]
     private Task OpenWeightHistory() => Navigation.GoToAsync(nameof(WeightHistoryPage));
+
+    [RelayCommand]
+    private Task OpenMeasurements() => Navigation.GoToAsync(nameof(MeasurementsPage));
+
+    [RelayCommand]
+    private Task OpenPhotos() => Navigation.GoToAsync(nameof(ProgressPhotosPage));
 
     [RelayCommand]
     private void SelectMode(ChipItem chip)

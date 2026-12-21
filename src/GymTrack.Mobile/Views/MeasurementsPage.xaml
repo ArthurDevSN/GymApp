@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Medidas corporais: situação de cada local, histórico do local escolhido, comparação entre datas e dias registrados. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
+            x:Class="GymTrack.Mobile.Views.MeasurementsPage"
+            x:DataType="vm:MeasurementsViewModel"
+            Title="Medidas">
+    <ContentPage.Resources>
+        <DataTemplate x:Key="SiteTemplate" x:DataType="vm:SiteSummaryItem">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="4,8">
+                <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding TapCommand}" CommandParameter="{Binding .}" />
+                </Grid.GestureRecognizers>
+                <VerticalStackLayout Spacing="1">
+                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" />
+                    <Label Text="{Binding Details}" Style="{StaticResource Caption}" MaxLines="2" LineBreakMode="TailTruncation" />
+                </VerticalStackLayout>
+                <Border Grid.Column="1" Style="{StaticResource Chip}" Padding="10,4" VerticalOptions="Center">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                            <Setter Property="Style" Value="{StaticResource AccentChip}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Label Text="{Binding Value}" FontFamily="InterSemiBold" FontSize="14" />
+                </Border>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="DayTemplate" x:DataType="vm:MeasurementDayItem">
+            <Border Style="{StaticResource Card}" Padding="12" Margin="0,0,0,8">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding TapCommand}" CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Style="{StaticResource CardAlt}" Padding="8,6" WidthRequest="54" VerticalOptions="Center">
+                        <VerticalStackLayout>
+                            <Label Text="{Binding Day}" FontFamily="InterExtraBold" FontSize="19" HorizontalOptions="Center" />
+                            <Label Text="{Binding Month}" Style="{StaticResource Caption}" FontSize="11" HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                        <Label Text="{Binding Title}" FontFamily="InterSemiBold" />
+                        <Label Text="{Binding Details}" Style="{StaticResource Caption}" MaxLines="2" LineBreakMode="TailTruncation" />
+                        <Label Text="Exemplo" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding IsSample}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="12">
+            <Border Style="{StaticResource Card}" IsVisible="{Binding IsEmpty}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{x:Static h:Icons.TapeMeasure}" Style="{StaticResource IconMuted}" FontSize="44" HorizontalOptions="Start" />
+                    <Label Text="Nenhuma medida registrada" Style="{StaticResource H3}" />
+                    <Label Text="Registre cintura, abdômen, braços e outras medidas em centímetros. Cada medida tem histórico próprio: preencha só o que medir."
+                           Style="{StaticResource Secondary}" />
+                </VerticalStackLayout>
+            </Border>
+            <Button Text="Registrar medidas" Command="{Binding AddCommand}" />
+
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding HasData}">
+                <Label Text="Última medida de cada local" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource Card}" Padding="10,4">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Sites}" BindableLayout.ItemTemplate="{StaticResource SiteTemplate}" />
+                </Border>
+                <Label Text="Toque em um local para ver o histórico dele." Style="{StaticResource Caption}" Margin="0,-6,0,0" />
+
+                <Label Text="{Binding SelectedSiteTitle}" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource Card}" Padding="10,14" IsVisible="{Binding HasSiteChart}">
+                    <lvc:CartesianChart HeightRequest="170" Series="{Binding SiteSeries}" XAxes="{Binding SiteX}" YAxes="{Binding SiteY}" TooltipPosition="Top" />
+                </Border>
+                <Border Style="{StaticResource Card}" Padding="14,6">
+                    <VerticalStackLayout>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding SiteHistory}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}"
+                                             IsVisible="{Binding HasSiteHistory}" />
+                        <Label Text="Este local ainda não foi medido." Style="{StaticResource Caption}" Padding="0,8"
+                               IsVisible="{Binding HasSiteHistory, Converter={StaticResource Not}}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding CanCompare}">
+                    <Label Text="Comparar datas" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Border Style="{StaticResource Field}">
+                            <Picker ItemsSource="{Binding DayOptions}" SelectedIndex="{Binding CompareFirstIndex}" Title="Primeira data" />
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource Field}">
+                            <Picker ItemsSource="{Binding DayOptions}" SelectedIndex="{Binding CompareSecondIndex}" Title="Segunda data" />
+                        </Border>
+                    </Grid>
+                    <Border Style="{StaticResource Card}" Padding="14,6">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding ComparisonLines}" BindableLayout.ItemTemplate="{StaticResource SummaryLineTemplate}" />
+                    </Border>
+                </VerticalStackLayout>
+
+                <Label Text="Dias registrados" Style="{StaticResource SectionTitle}" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Days}" BindableLayout.ItemTemplate="{StaticResource DayTemplate}" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

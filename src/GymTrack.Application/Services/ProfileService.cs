@@ -40,7 +40,8 @@ public sealed class ProfileService(
     public async Task<Guid> CreateAsync(ProfileInput input, decimal? initialWeightKg = null, CancellationToken ct = default)
     {
         var template = await settings.GetAsync(ct);
-        Validate(input, clock.Today, initialWeightKg, template.WeightUnit);
+        var unit = input.WeightUnit ?? template.WeightUnit;
+        Validate(input, clock.Today, initialWeightKg, unit);
         var now = clock.UtcNow;
         var profile = NewProfile(input.Name, isSample: false, now);
         Apply(profile, input);
@@ -48,7 +49,7 @@ public sealed class ProfileService(
         await using var uow = await uowFactory.CreateForProfileAsync(profile.Id);
         if (await uow.Profiles.NameExistsAsync(profile.Name, null, ct))
             throw new ValidationException(["Já existe um perfil com este nome."]);
-        AddWithSettings(uow, profile, template);
+        AddWithSettings(uow, profile, template, unit);
         if (initialWeightKg is { } kg)
             uow.BodyMeasurements.Add(BodyMeasurementService.NewManual(kg, now, clock.Today, now));
         await uow.SaveChangesAsync(ct);
@@ -63,11 +64,15 @@ public sealed class ProfileService(
         UpdatedAt = now
     };
 
-    /// <summary>Inclui o perfil com as preferências copiadas de <paramref name="template"/> (na unidade de trabalho dele).</summary>
-    internal static void AddWithSettings(IUnitOfWork uow, Profile profile, ProfileSettings template)
+    /// <summary>
+    /// Inclui o perfil com as preferências copiadas de <paramref name="template"/> (na unidade de trabalho dele) e,
+    /// se informada, a unidade de peso escolhida na criação.
+    /// </summary>
+    internal static void AddWithSettings(IUnitOfWork uow, Profile profile, ProfileSettings template, WeightUnit? unit = null)
     {
         var profileSettings = new ProfileSettings { ProfileId = profile.Id, UpdatedAt = profile.CreatedAt };
         profileSettings.CopyPreferencesFrom(template);
+        if (unit is { } chosen) profileSettings.WeightUnit = chosen;
         uow.Profiles.Add(profile);
         uow.Profiles.AddSettings(profileSettings);
     }
@@ -83,7 +88,55 @@ public sealed class ProfileService(
         Apply(profile, input);
         profile.UpdatedAt = clock.UtcNow;
         await uow.SaveChangesAsync(ct);
+        // A unidade fica nas preferências do perfil (as mesmas de Configurações).
+        if (input.WeightUnit is { } unit && (await settings.GetAsync(ct)).WeightUnit != unit)
+            await settings.UpdateAsync(s => s.WeightUnit = unit, ct);
         await session.RefreshAsync(ct);
+    }
+
+    /// <summary>
+    /// Resumo individual do perfil ativo: dados pessoais, metas, corpo e treinos. Só o perfil em uso pode ser
+    /// resumido (os outros podem ter PIN).
+    /// </summary>
+    public async Task<ProfileOverview> GetOverviewAsync(CancellationToken ct = default)
+    {
+        var id = session.ProfileId ?? throw new DomainException("Entre em um perfil para ver o resumo.");
+        await using var uow = await uowFactory.CreateAsync();
+        var profile = await uow.Profiles.GetAsync(id, ct) ?? throw new NotFoundException("Perfil não encontrado.");
+        var prefs = await uow.Settings.GetAsync(ct);
+        var counts = await uow.Profiles.CountDataAsync(id, ct);
+        var firstWeight = await uow.BodyMeasurements.GetEarliestAsync(bodyFat: false, ct);
+        var latestWeight = await uow.BodyMeasurements.GetLatestAsync(bodyFat: false, ct);
+        var latestFat = await uow.BodyMeasurements.GetLatestAsync(bodyFat: true, ct);
+        var days = await uow.Sessions.GetSessionDaysAsync(null, null, ct);
+        var active = await uow.Programs.GetActiveAsync(ct);
+        var today = clock.Today;
+
+        return new ProfileOverview(
+            ToSummary(profile, isActive: true),
+            profile.BirthDate,
+            profile.AgeOn(today),
+            profile.BiologicalSex,
+            profile.HeightCm,
+            profile.Goal,
+            profile.ExperienceLevel,
+            prefs.WeightUnit,
+            DailyGoals.From(prefs),
+            profile.CreatedAt,
+            firstWeight is null ? null : BodyMeasurementService.ToEntry(firstWeight, clock),
+            latestWeight is null ? null : BodyMeasurementService.ToEntry(latestWeight, clock),
+            latestFat is null ? null : BodyMeasurementService.ToEntry(latestFat, clock),
+            counts.BodyMeasurements,
+            counts.MeasurementDays,
+            counts.ProgressPhotos,
+            days.Count,
+            days.Count == 0 ? null : days.Min(d => d.Date),
+            days.Count == 0 ? null : days.Max(d => d.Date),
+            days.Sum(d => d.DurationSeconds),
+            days.Sum(d => d.Volume),
+            active?.Name,
+            counts.Programs,
+            counts.CustomExercises);
     }
 
     /// <summary>Troca a foto do perfil. A foto anterior é apagada se nada mais a usar.</summary>
@@ -204,7 +257,9 @@ public sealed class ProfileService(
                 "Informe uma data de nascimento válida.")
             .Must(input.HeightCm is null || input.HeightCm is >= 50 and <= 260, "A altura deve ficar entre 50 e 260 cm.")
             .Must(Enum.IsDefined(input.BiologicalSex), "Sexo biológico inválido.")
-            .Must(Enum.IsDefined(input.Goal), "Objetivo inválido.");
+            .Must(Enum.IsDefined(input.Goal), "Objetivo inválido.")
+            .Must(Enum.IsDefined(input.ExperienceLevel), "Nível de experiência inválido.")
+            .Must(input.WeightUnit is null || Enum.IsDefined(input.WeightUnit.Value), "Unidade inválida.");
         BodyMeasurementService.ValidateWeight(validator, initialWeightKg, unit, required: false);
         validator.ThrowIfInvalid();
     }
@@ -215,6 +270,7 @@ public sealed class ProfileService(
         profile.BiologicalSex = input.BiologicalSex;
         profile.HeightCm = input.HeightCm is { } h ? Math.Round(h, 1) : null;
         profile.Goal = input.Goal;
+        profile.ExperienceLevel = input.ExperienceLevel;
     }
 
     /// <summary>Só o perfil ativo pode ser editado: para mudar outro perfil, entre nele (respeita o PIN de cada um).</summary>
@@ -235,23 +291,6 @@ public sealed class ProfileService(
     }
 
     /// <summary>Apaga os arquivos do usuário que nenhum perfil ou registro usa mais.</summary>
-    private async Task DeleteUnusedFilesAsync(IUnitOfWork uow, IEnumerable<string?> paths, CancellationToken ct)
-    {
-        foreach (var path in paths.OfType<string>().Where(MediaPaths.IsUserMedia).Distinct())
-        {
-            if (await uow.Profiles.IsMediaReferencedAsync(path, ct)) continue;
-            try
-            {
-                var full = mediaStorage.GetFullPath(path);
-                if (File.Exists(full)) File.Delete(full);
-            }
-            catch (IOException)
-            {
-                // Arquivo em uso: fica para trás sem prejuízo (não é referenciado por nenhum registro).
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-        }
-    }
+    private Task DeleteUnusedFilesAsync(IUnitOfWork uow, IEnumerable<string?> paths, CancellationToken ct) =>
+        MediaCleanup.DeleteUnusedAsync(uow, mediaStorage, paths, ct);
 }

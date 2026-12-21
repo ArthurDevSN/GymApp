@@ -66,6 +66,9 @@ public class BodyMetricsTests
         Assert.Equal("20%", Labels.Percent(20m));
         Assert.Equal("Manual", Labels.Source(DataSource.Manual));
         Assert.Equal("Arquivo", Labels.Source(DataSource.FileImport));
-        Assert.Equal("Plataforma de saúde", Labels.Source(DataSource.HealthKit));
+        // A origem identifica a fonte real do registro importado (pedido do GymTrack 2.0).
+        Assert.Equal("Health Connect", Labels.Source(DataSource.HealthConnect));
+        Assert.Equal("Apple Saúde", Labels.Source(DataSource.HealthKit));
+        Assert.Equal("Samsung Health", Labels.Source(DataSource.SamsungHealth));
     }
 }

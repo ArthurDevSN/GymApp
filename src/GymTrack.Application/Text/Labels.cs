@@ -30,13 +30,39 @@ public static class Labels
 
     public static string BodyGoalName(BodyGoal goal) => goal switch
     {
-        BodyGoal.LoseFat => "Perder gordura",
-        BodyGoal.Maintain => "Manter o peso",
-        BodyGoal.GainMuscle => "Ganhar massa muscular",
-        BodyGoal.Performance => "Melhorar o desempenho",
+        BodyGoal.LoseFat => "Emagrecimento",
+        BodyGoal.GainMuscle => "Hipertrofia",
+        BodyGoal.GainWeight => "Ganho de peso",
+        BodyGoal.Maintain => "Manutenção",
+        BodyGoal.Performance => "Condicionamento físico",
         BodyGoal.Health => "Saúde e bem-estar",
         _ => "Não informado"
     };
+
+    /// <summary>Ordem dos objetivos nas telas de perfil.</summary>
+    public static IReadOnlyList<BodyGoal> BodyGoalChoices { get; } =
+    [
+        BodyGoal.NotInformed, BodyGoal.LoseFat, BodyGoal.GainMuscle, BodyGoal.GainWeight,
+        BodyGoal.Maintain, BodyGoal.Performance, BodyGoal.Health
+    ];
+
+    public static string Experience(ExperienceLevel level) => level switch
+    {
+        ExperienceLevel.Beginner => "Iniciante",
+        ExperienceLevel.Intermediate => "Intermediário",
+        ExperienceLevel.Advanced => "Avançado",
+        _ => "Não informado"
+    };
+
+    public static IReadOnlyList<ExperienceLevel> ExperienceChoices { get; } =
+        [ExperienceLevel.NotInformed, ExperienceLevel.Beginner, ExperienceLevel.Intermediate, ExperienceLevel.Advanced];
+
+    public static string UnitName(WeightUnit unit) => unit == WeightUnit.Lb ? "Libras (lb)" : "Quilogramas (kg)";
+
+    public static IReadOnlyList<WeightUnit> UnitChoices { get; } = [WeightUnit.Kg, WeightUnit.Lb];
+
+    /// <summary>Número inteiro com separador de milhar: "8.000".</summary>
+    public static string Integer(int value) => value.ToString("N0", Culture);
 
     public static string Equipment(EquipmentType equipment) => equipment switch
     {
@@ -138,6 +164,14 @@ public static class Labels
     public static string Count(int value, string singular, string plural) =>
         $"{value} {(Math.Abs(value) == 1 ? singular : plural)}";
 
+    /// <summary>"a", "a e b", "a, b e c".</summary>
+    public static string JoinWithAnd(IReadOnlyList<string> items) => items.Count switch
+    {
+        0 => "",
+        1 => items[0],
+        _ => string.Join(", ", items.Take(items.Count - 1)) + " e " + items[^1]
+    };
+
     /// <summary>Diferença com sinal e singular/plural: SignedCount(-1, "série", "séries") → "-1 série".</summary>
     public static string SignedCount(int value, string singular, string plural) =>
         $"{value.ToString("+#;-#;0", Culture)} {(Math.Abs(value) == 1 ? singular : plural)}";
@@ -152,12 +186,66 @@ public static class Labels
     /// <summary>Porcentagem com uma casa: "18,5%".</summary>
     public static string Percent(decimal value) => $"{value.ToString("0.#", Culture)}%";
 
-    /// <summary>Origem de um registro de saúde, sem citar uma plataforma específica.</summary>
+    /// <summary>Diferença de porcentagens em pontos percentuais: "-1,2 p.p.".</summary>
+    public static string SignedPoints(decimal value) => $"{value.ToString("+0.#;-0.#;0", Culture)} p.p.";
+
+    /// <summary>Perímetro: "82,5 cm".</summary>
+    public static string Centimeters(decimal cm) => $"{cm.ToString("0.#", Culture)} cm";
+
+    /// <summary>Variação de perímetro com sinal: "-1,5 cm".</summary>
+    public static string SignedCentimeters(decimal cm) => $"{cm.ToString("+0.#;-0.#;0", Culture)} cm";
+
+    /// <summary>Nome do local de uma medida corporal.</summary>
+    public static string Site(CircumferenceSite site) => site switch
+    {
+        CircumferenceSite.Waist => "Cintura",
+        CircumferenceSite.Abdomen => "Abdômen",
+        CircumferenceSite.Chest => "Peito",
+        CircumferenceSite.Hips => "Quadril",
+        CircumferenceSite.Neck => "Pescoço",
+        CircumferenceSite.LeftArm => "Braço esquerdo",
+        CircumferenceSite.RightArm => "Braço direito",
+        CircumferenceSite.Forearm => "Antebraço",
+        CircumferenceSite.LeftThigh => "Coxa esquerda",
+        CircumferenceSite.RightThigh => "Coxa direita",
+        CircumferenceSite.LeftCalf => "Panturrilha esquerda",
+        CircumferenceSite.RightCalf => "Panturrilha direita",
+        _ => "Medida"
+    };
+
+    /// <summary>Ângulo de uma foto de evolução.</summary>
+    public static string PhotoCategoryName(PhotoCategory category) => category switch
+    {
+        PhotoCategory.Front => "Frente",
+        PhotoCategory.Side => "Lado",
+        PhotoCategory.Back => "Costas",
+        _ => "Foto"
+    };
+
+    public static IReadOnlyList<PhotoCategory> PhotoCategoryChoices { get; } = [PhotoCategory.Front, PhotoCategory.Side, PhotoCategory.Back];
+
+    /// <summary>Intervalo em dias, semanas ou meses aproximados: "12 dias", "3 semanas", "4 meses".</summary>
+    public static string DaysSpan(int days) => days switch
+    {
+        < 0 => DaysSpan(-days),
+        < 21 => Count(days, "dia", "dias"),
+        < 60 => Count((int)Math.Round(days / 7.0), "semana", "semanas"),
+        < 730 => Count((int)Math.Round(days / 30.44), "mês", "meses"),
+        _ => Count((int)Math.Round(days / 365.25), "ano", "anos")
+    };
+
+    /// <summary>
+    /// Origem de um registro de saúde. Nomeia a fonte real do dado (exceção à regra de não citar plataformas:
+    /// o registro veio daquela fonte, em qualquer aparelho em que o backup for aberto).
+    /// </summary>
     public static string Source(DataSource source) => source switch
     {
         DataSource.Manual => "Manual",
         DataSource.FileImport => "Arquivo",
-        _ => "Plataforma de saúde"
+        DataSource.HealthConnect => "Health Connect",
+        DataSource.HealthKit => "Apple Saúde",
+        DataSource.SamsungHealth => "Samsung Health",
+        _ => "Outra fonte"
     };
 
     public static string Volume(decimal kg, WeightUnit unit)

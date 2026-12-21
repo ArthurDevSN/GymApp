@@ -5,11 +5,54 @@
         <service android:name="com.gymtrack.app.RestTimerService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Cronômetro de descanso entre séries durante o treino, exibido na notificação e na tela de bloqueio." />
         </service>
+
+        <!--
+          Política de privacidade dos dados de saúde, aberta pelo Health Connect (Android 14 ou mais novo).
+          Sem ela o sistema não mostra o pedido de permissões. A atividade precisa vir antes do alias que a aponta;
+          o alias só pode ser aberto pelo sistema (START_VIEW_PERMISSION_USAGE).
+        -->
+        <activity android:name="com.gymtrack.app.HealthPrivacyActivity" android:exported="false" android:label="Privacidade dos dados de saúde" android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+        <activity-alias android:name="com.gymtrack.app.ViewPermissionUsageActivity" android:exported="true" android:targetActivity="com.gymtrack.app.HealthPrivacyActivity" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
     </application>
+
+    <!--
+      Visibilidade dos apps que gravam no Health Connect (todos declaram esta tela de justificativa),
+      só para mostrar o nome do app de origem dos dados importados.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent>
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
+    </queries>
+
     <!-- Somente o necessário: notificações e serviço em primeiro plano do cronômetro, vibração. Sem acesso à internet. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!--
+      Health Connect: só leitura. Cada permissão é pedida apenas quando o usuário liga a integração e escolhe a
+      categoria; a de histórico, só ao importar dados de mais de 30 dias. Nada é gravado no Health Connect.
+    -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+    <uses-permission android:name="android.permission.health.READ_LEAN_BODY_MASS" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 </manifest>

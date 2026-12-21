@@ -143,6 +143,12 @@ public sealed partial class SettingsViewModel(
     private Task OpenProfiles() => Navigation.GoToAsync(nameof(ProfilesPage));
 
     [RelayCommand]
+    private Task OpenProfileSummary() => Navigation.GoToAsync(nameof(ProfileSummaryPage));
+
+    [RelayCommand]
+    private Task OpenDailyGoals() => Navigation.GoToAsync(nameof(DailyGoalsPage));
+
+    [RelayCommand]
     private Task ExportBackup() => RunAsync(async () =>
     {
         await backups.ExportAsync();
@@ -157,13 +163,7 @@ public sealed partial class SettingsViewModel(
     private Task ExportWeightCsv() => RunAsync(async () =>
         await ShareCsvAsync(await csv.BuildWeightCsvAsync(), "gymtrack-peso", "Histórico de peso (CSV)"));
 
-    private async Task ShareCsvAsync(string content, string name, string title)
-    {
-        var folder = Directory.CreateDirectory(Path.Combine(FileSystem.CacheDirectory, "exports")).FullName;
-        var path = Path.Combine(folder, $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
-        await File.WriteAllTextAsync(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-        await backups.ShareOrSaveAsync(path, "text/csv", title);
-    }
+    private Task ShareCsvAsync(string content, string name, string title) => backups.ShareCsvAsync(content, name, title);
 
     /// <summary>A restauração troca todos os perfis: a abertura do app recomeça (perfil, PIN, tema e cronômetro).</summary>
     [RelayCommand]
@@ -223,7 +223,8 @@ public sealed partial class SettingsViewModel(
     [RelayCommand]
     private Task ShowPrivacy() => Dialogs.AlertAsync("Privacidade",
         "O GymTrack funciona 100% offline: não exige cadastro, login, assinatura ou internet, e não possui telemetria nem publicidade. " +
-        "O aplicativo nem solicita permissão de acesso à internet. Seus dados ficam apenas neste aparelho e só saem dele quando você exporta um backup ou CSV.");
+        "O aplicativo nem solicita permissão de acesso à internet. Seus dados ficam apenas neste aparelho e só saem dele quando você exporta um backup ou CSV. " +
+        "Dados de saúde só são lidos se você ligar a integração em Evolução › Atividade › Integrações, e só as categorias que você escolher.");
 }
 
 public sealed partial class ImageViewerViewModel(AppServices services) : BaseViewModel(services), IQueryAttributable
