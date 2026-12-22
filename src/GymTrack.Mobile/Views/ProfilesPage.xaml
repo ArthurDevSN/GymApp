@@ -36,7 +36,7 @@
                                 <Border Style="{StaticResource Avatar}" WidthRequest="48" HeightRequest="48" StrokeShape="RoundRectangle 24">
                                     <Grid>
                                         <Label Text="{Binding Initials}" Style="{StaticResource AvatarInitials}" />
-                                        <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                                        <Image Source="{Binding Photo}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
                                     </Grid>
                                 </Border>
                                 <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -57,7 +57,7 @@
             <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,8,0,0">
                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10">
                     <Label Text="Perguntar o perfil ao abrir" FontFamily="InterSemiBold" VerticalOptions="Center" />
-                    <Switch Grid.Column="1" Grid.RowSpan="2" IsToggled="{Binding AskOnStart}" VerticalOptions="Center" />
+                    <Switch Grid.Column="1" Grid.RowSpan="2" IsToggled="{Binding AskOnStart}" SemanticProperties.Description="Perguntar o perfil ao abrir" VerticalOptions="Center" />
                     <Label Grid.Row="1" Style="{StaticResource Caption}"
                            Text="Para aparelhos usados por várias pessoas: a lista de perfis aparece sempre que o app é aberto." />
                 </Grid>

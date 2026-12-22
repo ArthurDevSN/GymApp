@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone monocromático dos lembretes (mdi bell-outline, Apache 2.0; o mesmo glifo da fonte de ícones do app). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M9.984 21H14.016Q14.016 21.844 13.43 22.43Q12.844 23.016 12 23.016Q11.156 23.016 10.57 22.43Q9.984 21.844 9.984 21ZM21 18.984V20.016H3V18.984L5.016 17.016V11.016Q5.016 8.672 6.375 6.82Q7.734 4.969 9.984 4.312V3.984Q9.984 3.188 10.57 2.602Q11.156 2.016 12 2.016Q12.844 2.016 13.43 2.602Q14.016 3.188 14.016 3.984V4.312Q16.266 4.969 17.625 6.82Q18.984 8.672 18.984 11.016V17.016ZM17.016 11.016Q17.016 9.609 16.336 8.461Q15.656 7.312 14.508 6.656Q13.359 6 12 6Q10.641 6 9.492 6.656Q8.344 7.312 7.664 8.461Q6.984 9.609 6.984 11.016V18H17.016Z" />
+</vector>

@@ -16,7 +16,7 @@
                 <Button Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronLeft}" Command="{Binding PreviousDayCommand}"
                         SemanticProperties.Description="Dia anterior" VerticalOptions="Center" />
                 <Border Grid.Column="1" Style="{StaticResource Field}">
-                    <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                    <DatePicker Date="{Binding Date}" SemanticProperties.Hint="Dia mostrado" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
                 </Border>
                 <Button Grid.Column="2" Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronRight}" Command="{Binding NextDayCommand}"
                         SemanticProperties.Description="Dia seguinte" VerticalOptions="Center" />
@@ -85,7 +85,8 @@
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Calorias por dia registrado" Style="{StaticResource Overline}" Margin="6,0" />
                     <lvc:CartesianChart HeightRequest="190" Series="{Binding CaloriesSeries}" XAxes="{Binding CaloriesX}" YAxes="{Binding CaloriesY}"
-                                        TooltipPosition="Top" IsVisible="{Binding HasHistoryChart}" />
+                                        TooltipPosition="Top" IsVisible="{Binding HasHistoryChart}"
+                                SemanticProperties.Description="{Binding CaloriesDescription}" />
                     <Label Text="Nenhum dia com alimentos registrados no período." Style="{StaticResource Caption}" Margin="6,4"
                            IsVisible="{Binding HasHistoryChart, Converter={StaticResource Not}}" />
                 </VerticalStackLayout>

@@ -91,7 +91,7 @@
                         </Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                             <Border Style="{StaticResource Thumb}" WidthRequest="58" HeightRequest="58">
-                                <Image Source="{Binding Image}" Aspect="AspectFill" />
+                                <Image Source="{Binding Image}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
                                 <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />

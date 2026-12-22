@@ -10,7 +10,7 @@
     <ScrollView>
         <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
             <Border Style="{StaticResource Card}" Padding="0" IsVisible="{Binding HasImage}">
-                <Image Source="{Binding Image}" Aspect="AspectFit" HeightRequest="380" />
+                <Image Source="{Binding Image}" SemanticProperties.Description="Foto de evolução" Aspect="AspectFit" HeightRequest="380" />
             </Border>
             <Label Text="O arquivo desta foto não foi encontrado." Style="{StaticResource Caption}" IsVisible="{Binding HasImage, Converter={StaticResource Not}}" />
             <Label Text="{Binding WeightInfo}" Style="{StaticResource Caption}" />
@@ -19,7 +19,7 @@
                 <Label Text="Data" Style="{StaticResource Overline}" />
                 <Label Grid.Column="1" Text="Ângulo" Style="{StaticResource Overline}" />
                 <Border Grid.Row="1" Style="{StaticResource Field}">
-                    <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                    <DatePicker Date="{Binding Date}" SemanticProperties.Hint="Data" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
                 </Border>
                 <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
                     <Picker ItemsSource="{Binding Categories}" SelectedIndex="{Binding CategoryIndex}" Title="Ângulo" />

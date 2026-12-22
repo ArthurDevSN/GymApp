@@ -91,6 +91,7 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
     public DbSet<FavoriteMeal> FavoriteMeals => Set<FavoriteMeal>();
     public DbSet<FavoriteMealItem> FavoriteMealItems => Set<FavoriteMealItem>();
     public DbSet<WaterEntry> WaterEntries => Set<WaterEntry>();
+    public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<TrainingCycle> TrainingCycles => Set<TrainingCycle>();
     public DbSet<TrainingCyclePhase> TrainingCyclePhases => Set<TrainingCyclePhase>();
     public DbSet<DeviceSettings> Settings => Set<DeviceSettings>();
@@ -506,8 +507,29 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.ToTable("ProfileSettings");
             e.Property(x => x.AvailablePlatesKg).HasMaxLength(PlateInventory.MaxTextLength);
             e.Property(x => x.WarmupScheme).HasMaxLength(WarmupScheme.MaxTextLength);
+            e.Property(x => x.DashboardCards).HasMaxLength(DashboardLayout.CardsMaxLength);
+            e.Property(x => x.DashboardIndicators).HasMaxLength(DashboardLayout.IndicatorsMaxLength);
             OwnedByProfile(e, indexed: false);
             e.HasIndex(x => x.ProfileId).IsUnique();
+        });
+
+        m.Entity<Reminder>(e =>
+        {
+            // Mesmas regras de ReminderRules (o backup confere todas, inclusive a do intervalo da água).
+            e.ToTable("Reminders", t =>
+            {
+                t.HasCheckConstraint("CK_Reminders_Kind", "\"Kind\" BETWEEN 1 AND 5");
+                t.HasCheckConstraint("CK_Reminders_Time", "\"TimeMinutes\" BETWEEN 0 AND 1439");
+                t.HasCheckConstraint("CK_Reminders_Days", "\"Days\" BETWEEN 1 AND 127");
+                t.HasCheckConstraint("CK_Reminders_Meal", "(\"Kind\" = 4) = (\"Meal\" IS NOT NULL)");
+                t.HasCheckConstraint("CK_Reminders_Water",
+                    "(\"Kind\" = 2 AND \"IntervalMinutes\" BETWEEN 120 AND 240 AND \"EndTimeMinutes\" BETWEEN \"TimeMinutes\" AND 1439)"
+                    + " OR (\"Kind\" <> 2 AND \"IntervalMinutes\" IS NULL AND \"EndTimeMinutes\" IS NULL)");
+            });
+            OwnedByProfile(e, indexed: false); // os índices abaixo começam por ProfileId
+            // Um lembrete por tipo e perfil; na alimentação, um por refeição.
+            e.HasIndex(x => new { x.ProfileId, x.Kind }).IsUnique().HasFilter("\"Meal\" IS NULL");
+            e.HasIndex(x => new { x.ProfileId, x.Meal }).IsUnique().HasFilter("\"Meal\" IS NOT NULL");
         });
 
         m.Entity<TrainingCycle>(e =>

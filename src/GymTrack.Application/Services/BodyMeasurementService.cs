@@ -153,7 +153,7 @@ public sealed class BodyMeasurementService(IUnitOfWorkFactory uowFactory, IClock
             latestComposition is null ? null : WithSameDayWeight(ToEntry(latestComposition), all));
     }
 
-    private static BodyReading Reading(BodyMeasurement m) => new(m.MeasuredOn, m.MeasuredAt, m.WeightKg, m.BodyFatPercent);
+    internal static BodyReading Reading(BodyMeasurement m) => new(m.MeasuredOn, m.MeasuredAt, m.WeightKg, m.BodyFatPercent);
 
     /// <summary>Composição importada sem peso no mesmo registro: usa o último peso do mesmo dia para os cálculos.</summary>
     private static BodyEntry WithSameDayWeight(BodyEntry entry, IReadOnlyList<BodyMeasurement> all)

@@ -15,9 +15,26 @@ descontinuada — veja [Quem usava o app para computador](#quem-usava-o-app-para
   (dados pessoais, metas, corpo e treino); **PIN opcional** com código de recuperação;
   troca rápida (pelo avatar no Início) e "Perguntar o perfil ao abrir" para aparelhos
   compartilhados. O PIN protege as telas do perfil, não o arquivo do banco.
-- **Início (dashboard)**: treino em andamento, programa ativo, próximo treino sugerido (dias agendados ou rodízio A→B→C),
-  escolha manual de qualquer ficha, treinos na semana/mês, tempo e volume do mês, último treino, recordes recentes,
-  heatmap de frequência (16 semanas), sequência de semanas e resumo da evolução de cargas.
+- **Início configurável**: treino em andamento e **cartões** que cada perfil liga, desliga e põe na ordem que quiser —
+  próximo treino (programa ativo, sugestão por dias agendados ou rodízio A→B→C e escolha manual de qualquer ficha), treino
+  do dia (com a fase do ciclo), resumo, último treino, frequência (16 semanas), recordes recentes, evolução de cargas,
+  passos, calorias consumidas, calorias ativas, saldo energético (estimativa), consumo de água (com registro rápido), peso
+  atual, evolução corporal e recuperação muscular (estimativa). O **Resumo** mostra de 1 a 6 informações prioritárias
+  escolhidas por você. O padrão é o Início de sempre; os cartões novos começam desligados para não sobrecarregar a tela.
+- **Relatórios** (em Evolução): semanal, mensal e anual, com treinos, consistência, séries por grupo muscular, recordes,
+  evolução de força, atividade, alimentação, água, corpo e medidas e metas diárias, comparados com o período anterior (no
+  período em andamento, com o mesmo número de dias). Exportação em **PDF** (gerado no próprio app, com a fonte embutida,
+  texto pesquisável e marcação para leitores de tela) e em **CSV** (números abertos, campo vazio quando não há registro).
+- **Lembretes** (opcionais, por perfil, todos desligados de início): treino (nos dias escolhidos ou nos dias das fichas),
+  água (de 2 em 2 a de 4 em 4 horas, no máximo 8 por dia), registro de peso, café da manhã, almoço e jantar e resumo
+  semanal. Um lembrete não aparece quando já não faz sentido (treino feito, meta de água atingida, peso ou refeição já
+  registrados) e o toque abre a tela certa. Avisos agendados no próprio aparelho, no máximo 60 em 7 dias, renovados a cada
+  abertura do app; perfis com PIN recebem um texto genérico. Regras em
+  [docs/inicio-relatorios-lembretes.md](docs/inicio-relatorios-lembretes.md).
+- **Acessibilidade**: títulos marcados para a navegação do TalkBack e do VoiceOver, ícones decorativos fora da leitura,
+  setas de melhora/piora e marcas de recorde faladas, gráficos e calendário descritos em texto, campos com dica falada
+  ("Carga em kg, série 2"), chips que dizem se estão selecionados e áreas de toque de pelo menos 44 de altura nos controles
+  do treino. Temas claro e escuro em todas as telas.
 - **Meus treinos**: programas (nome, descrição, objetivo, datas, observações, status ativo/inativo/arquivado);
   criar, editar, duplicar, ativar (apenas um ativo — garantido também no banco), arquivar, desarquivar e excluir com dupla confirmação.
 - **Fichas**: exercícios, ordem (arrastar-e-soltar ou setas), séries, aquecimento, faixa de repetições ou duração, carga sugerida,
@@ -110,9 +127,11 @@ descontinuada — veja [Quem usava o app para computador](#quem-usava-o-app-para
   restauração validada e **atômica** (com backup de segurança automático antes; aceita também backups de antes dos perfis),
   exportação CSV dos treinos, do peso, da atividade diária, do diário alimentar e da água do perfil em uso.
 - **Configurações** (de cada perfil): tema dourado em modo escuro (padrão), claro ou seguindo o sistema, kg ou lb, descanso padrão, incremento de carga, início da semana,
-  RPE/RIR, tela ligada, cronômetro, som, vibração, notificações, feedback tátil; dados de exemplo num perfil de exemplo próprio, removível por inteiro.
+  RPE/RIR, tela ligada, cronômetro, som, vibração, notificações, feedback tátil, tela inicial e lembretes; dados de exemplo num perfil de exemplo próprio, removível por inteiro.
 - **Privacidade**: sem cadastro, login, internet, telemetria ou publicidade — o APK nem solicita permissão de internet;
-  no iOS a única permissão com aviso é a galeria de fotos (exercícios personalizados), além das notificações do cronômetro.
+  no iOS a única permissão com aviso é a galeria de fotos (exercícios personalizados), além das notificações do cronômetro
+  e dos lembretes. No Android, os lembretes usam alarmes comuns (sem a permissão de alarme exato) e a permissão de reagendar
+  depois de religar o aparelho.
   As permissões de leitura do Health Connect são pedidas só quando você liga a integração; os dados lidos ficam no aparelho
   (e no backup que você exportar) e nada é gravado no Health Connect.
 
@@ -123,14 +142,16 @@ GymTrack.sln
 ├── src/
 │   ├── GymTrack.Domain            Entidades, enums e regras puras (volume, 1RM, recordes, versionamento, frequência, recuperação, platô)
 │   ├── GymTrack.Application       Casos de uso, contratos (repositórios/UoW), validação, DTOs, textos pt-BR
-│   ├── GymTrack.Infrastructure    EF Core + SQLite, migrações, repositórios, seed da biblioteca, mídia, backup
+│   ├── GymTrack.Infrastructure    EF Core + SQLite, migrações, repositórios, seed da biblioteca, mídia, backup, PDF dos relatórios
 │   └── GymTrack.Mobile            App .NET MAUI (Android e iOS): Shell, páginas XAML, ViewModels, serviços de plataforma
 ├── tests/
 │   ├── GymTrack.UnitTests         Regras de domínio, validação, formatação, comparação
-│   └── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup
+│   └── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup, relatórios, lembretes
 ├── tools/                         Scripts de build do APK (PowerShell e bash) e gerador dos GIFs dos exercícios
 ├── docs/integracoes-saude.md      Health Connect, HealthKit (pendente), Samsung Health, CSV e requisitos da Google Play
 ├── docs/inteligencia-de-treino.md Recuperação muscular estimada, platô, deload e progressão: regras, limites e exemplos
+├── docs/recursos-avancados.md     Bi-sets e supersets, troca de exercício, aquecimento, anilhas e periodização
+├── docs/inicio-relatorios-lembretes.md  Início configurável, relatórios (PDF e CSV), lembretes e acessibilidade
 ├── docs/publicacao-google-play.md Passo a passo para publicar na Google Play (não executado)
 └── docs/licenses/                 Licenças das fontes, ícones e bibliotecas
 ```
@@ -271,4 +292,7 @@ A remoção não apaga nada no computador: o banco e as fotos continuam na pasta
 Inter (SIL OFL 1.1), Material Design Icons (Apache 2.0), SQLitePCLRaw (Apache 2.0), SQLite (domínio público),
 .NET MAUI / EF Core / CommunityToolkit / LiveCharts2 / SkiaSharp (MIT). No app, em Configurações › Licenças e créditos;
 os textos das licenças ficam em [docs/licenses](docs/licenses).
+A fonte Inter também vai embutida, só com os caracteres usados, nos relatórios em PDF (a OFL permite embutir a fonte em
+documentos). O ícone dos lembretes na barra do Android é o glifo `bell-outline` do Material Design Icons, o mesmo da fonte
+de ícones do app, convertido em vetor.
 As imagens dos exercícios vêm do Everkinetic (CC BY-SA 4.0) e do Wikimedia Commons (CC BY, CC BY-SA, CC0 ou domínio público), adaptadas e redistribuídas sob a mesma licença (os GIFs animados juntam os dois quadros que o Everkinetic publica para cada exercício e são gerados por `tools/gifs-everkinetic.py`); autor, licença e fonte de cada uma em [docs/licenses/imagens-exercicios.md](docs/licenses/imagens-exercicios.md). Sete exercícios ainda usam placeholders próprios (veja "Imagens dos exercícios" em [ARCHITECTURE.md](ARCHITECTURE.md)).

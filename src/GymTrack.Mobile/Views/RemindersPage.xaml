@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Configurações › Lembretes: avisos opcionais do perfil em uso, todos desligados até a pessoa ligar. -->
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.RemindersPage"
+            x:DataType="vm:RemindersViewModel"
+            Title="Lembretes">
+    <ContentPage.Resources>
+        <Style x:Key="FieldLabel" TargetType="Label">
+            <Setter Property="FontFamily" Value="InterSemiBold" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+        </Style>
+    </ContentPage.Resources>
+    <ScrollView>
+        <VerticalStackLayout Padding="16,8,16,32" Spacing="12">
+            <Label Text="{Binding Intro}" Style="{StaticResource Secondary}" />
+
+            <!-- Notificações bloqueadas no sistema com algum lembrete ligado -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding ShowBlocked}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="{x:Static h:Icons.Bell}" Style="{StaticResource Icon}" VerticalOptions="Start"
+                               TextColor="{AppThemeBinding Light={StaticResource LightWarning}, Dark={StaticResource Warning}}" />
+                        <Label Grid.Column="1" Text="{Binding BlockedText}"
+                               TextColor="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+                    </Grid>
+                    <Button Text="{Binding OpenSettingsText}" Style="{StaticResource SecondaryButton}" Command="{Binding OpenNotificationSettingsCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="{Binding Note}" Style="{StaticResource Caption}" IsVisible="{Binding HasNote}" />
+
+            <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Items}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ReminderItem">
+                        <Border Style="{StaticResource Card}">
+                            <VerticalStackLayout Spacing="10">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <Label Text="{Binding Icon}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label Text="{Binding Title}" Style="{StaticResource H3}" SemanticProperties.HeadingLevel="Level2" />
+                                        <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Switch Grid.Column="2" IsToggled="{Binding IsEnabled}" VerticalOptions="Center"
+                                            SemanticProperties.Description="{Binding SwitchDescription}" />
+                                </Grid>
+                                <Label Text="{Binding Description}" Style="{StaticResource Caption}" />
+
+                                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsEnabled}">
+                                    <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="44">
+                                        <Label Text="{Binding TimeLabel}" Style="{StaticResource FieldLabel}" />
+                                        <TimePicker Grid.Column="1" Time="{Binding Time}" Format="HH:mm" MinimumWidthRequest="80"
+                                                    SemanticProperties.Hint="{Binding TimeLabel}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="44" IsVisible="{Binding IsWater}">
+                                        <Label Text="Último aviso" Style="{StaticResource FieldLabel}" />
+                                        <TimePicker Grid.Column="1" Time="{Binding EndTime}" Format="HH:mm" MinimumWidthRequest="80"
+                                                    SemanticProperties.Hint="Último aviso" />
+                                    </Grid>
+                                    <VerticalStackLayout Spacing="6" IsVisible="{Binding IsWater}">
+                                        <Label Text="Intervalo" Style="{StaticResource FieldLabel}" />
+                                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Intervals}"
+                                                    BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Spacing="6">
+                                        <Label Text="{Binding DaysLabel}" Style="{StaticResource FieldLabel}" />
+                                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Days}"
+                                                    BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+                                    </VerticalStackLayout>
+                                    <Button Text="{Binding ProgramDaysText}" Style="{StaticResource SecondaryButton}"
+                                            IsVisible="{Binding ShowProgramDays}" Command="{Binding UseProgramDaysCommand}" />
+                                    <Label Text="{Binding Error}" Style="{StaticResource Caption}" IsVisible="{Binding HasError}"
+                                           TextColor="{AppThemeBinding Light={StaticResource LightDanger}, Dark={StaticResource Danger}}" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Label Text="{Binding Timing}" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

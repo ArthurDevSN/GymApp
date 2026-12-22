@@ -73,7 +73,8 @@
 
                 <Label Text="{Binding SelectedSiteTitle}" Style="{StaticResource SectionTitle}" />
                 <Border Style="{StaticResource Card}" Padding="10,14" IsVisible="{Binding HasSiteChart}">
-                    <lvc:CartesianChart HeightRequest="170" Series="{Binding SiteSeries}" XAxes="{Binding SiteX}" YAxes="{Binding SiteY}" TooltipPosition="Top" />
+                    <lvc:CartesianChart HeightRequest="170" Series="{Binding SiteSeries}" XAxes="{Binding SiteX}" YAxes="{Binding SiteY}" TooltipPosition="Top"
+                                SemanticProperties.Description="{Binding SiteDescription}" />
                 </Border>
                 <Border Style="{StaticResource Card}" Padding="14,6">
                     <VerticalStackLayout>

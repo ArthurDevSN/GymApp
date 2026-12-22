@@ -95,6 +95,18 @@ Na Play Console, em **Ficha da loja principal** e **Conteúdo do app**:
   | `READ_HEART_RATE`, `READ_RESTING_HEART_RATE` | Mostrar a frequência cardíaca média e de repouso de cada dia |
   | `READ_HEALTH_DATA_HISTORY` | Importar o histórico anterior, só quando a pessoa pede em "Importar histórico" (exigência específica desta permissão ainda não conferida) |
 
+- **Serviço em primeiro plano** (cronômetro de descanso, tipo `specialUse`): apps para o Android 14 ou mais novo declaram
+  cada tipo de serviço em primeiro plano em **Conteúdo do app**. A declaração pede a descrição da função, o efeito de adiá-la
+  ou interrompê-la e um vídeo mostrando como a pessoa a inicia, e o tipo `specialUse` é revisado caso a caso. No GymTrack, a
+  pessoa conclui uma série e o descanso começa. A contagem fica na notificação e na tela de bloqueio, e o fim do descanso é
+  avisado com som ou vibração. Adiado, o aviso chegaria atrasado. O manifesto já traz a explicação em
+  `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`. <https://support.google.com/googleplay/android-developer/answer/13392821>
+- **Lembretes** (fase 7):
+  - Usam alarmes inexatos, então não há declaração de alarme exato: `USE_EXACT_ALARM` e `SCHEDULE_EXACT_ALARM` não são
+    pedidas.
+  - `RECEIVE_BOOT_COMPLETED` é uma permissão comum, concedida sem pedido à pessoa. Serve só para reagendar os lembretes
+    depois de religar o aparelho.
+  - As notificações continuam pedidas pela `POST_NOTIFICATIONS`.
 - **Política de privacidade**: URL pública e ativa (não PDF, sem bloqueio por país), informada na ficha e mostrada no app, com o
   mesmo conteúdo exibido pelo Health Connect, quem é o responsável pelo app e um contato para dúvidas de privacidade. O texto já
   está no app (`HealthPrivacyText`, em Integrações e na tela aberta pelo Health Connect); falta publicá-lo numa página, o que é
@@ -104,7 +116,8 @@ Na Play Console, em **Ficha da loja principal** e **Conteúdo do app**:
 
 1. **Teste interno** (opcional, rápido): para conferir o pacote enviado em alguns aparelhos.
 2. **Teste fechado**: pelo menos 12 testadores inscritos pelo link do teste por 14 dias seguidos (contas pessoais novas). Use o
-   período para conferir o Health Connect num Android 14+, o backup e a restauração e o cronômetro com a tela bloqueada.
+   período para conferir o Health Connect num Android 14+, o backup e a restauração, o cronômetro com a tela bloqueada e os
+   lembretes (horário com a economia de bateria ligada, depois de religar o aparelho e o toque que abre a tela certa).
 3. **Acesso à produção**: pedido na Play Console, com as respostas sobre o teste; depois da aprovação, publique a versão.
 
 ## 6. Atualizações

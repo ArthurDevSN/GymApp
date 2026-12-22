@@ -39,7 +39,7 @@
                                                 <TapGestureRecognizer Command="{Binding TapCommand}" CommandParameter="{Binding .}" />
                                             </Border.GestureRecognizers>
                                             <Grid RowDefinitions="140,Auto">
-                                                <Image Source="{Binding Image}" Aspect="AspectFill" />
+                                                <Image Source="{Binding Image}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" />
                                                 <VerticalStackLayout Grid.Row="1" Padding="8,5" Spacing="0">
                                                     <Label Text="{Binding Date}" FontFamily="InterSemiBold" FontSize="13" />
                                                     <Label Text="{Binding Category}" Style="{StaticResource Caption}" FontSize="11" />

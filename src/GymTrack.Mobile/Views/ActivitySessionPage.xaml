@@ -39,10 +39,10 @@
                     <Label Text="Data" Style="{StaticResource Overline}" />
                     <Label Grid.Column="1" Text="Início" Style="{StaticResource Overline}" />
                     <Border Grid.Row="1" Style="{StaticResource Field}">
-                        <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                        <DatePicker Date="{Binding Date}" SemanticProperties.Hint="Data" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
                     </Border>
                     <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
-                        <TimePicker Time="{Binding Time}" Format="HH:mm" />
+                        <TimePicker Time="{Binding Time}" SemanticProperties.Hint="Horário de início" Format="HH:mm" />
                     </Border>
                 </Grid>
 

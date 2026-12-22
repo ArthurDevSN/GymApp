@@ -13,6 +13,7 @@ Pasta de dados: Android — `FileSystem.AppDataDirectory`; iOS — `Library/GymT
 | Imagens | `media/bundled/` (empacotadas, recopiadas a cada versão) e `media/user/` (importadas pelo usuário e fotos de perfil) |
 | Backups internos | `backups/` (segurança antes de restaurar) e `backups/pre-migration/` (antes de migrar; mantém os 3 últimos) |
 | Atualização que falhou | `gymtrack.db3.atualizacao-falhou` (marca; enquanto existir, o banco não é aberto) e `gymtrack.db3.<data>.falhou` (banco que falhou, guardado ao restaurar a cópia; mantém os 2 últimos) |
+| Agenda dos lembretes (só Android) | `reminder-plan.json` (cópia do plano agendado, refeita a cada agendamento, usada para montar os avisos e reagendá-los depois de religar o aparelho; no iOS o próprio sistema guarda os avisos pendentes) |
 
 A pasta é privada do app e fica fora dos backups automáticos do sistema (Android: `allowBackup=false`; iOS: pasta marcada
 para não ir ao iCloud): nada sai do aparelho sem uma exportação feita pelo usuário. Exportações salvas no aparelho vão para
@@ -76,6 +77,7 @@ erDiagram
     Profiles ||--o{ TrainingCycles : "ProfileId"
     TrainingCycles ||--o{ TrainingCyclePhases : "CASCADE"
     TrainingPrograms |o--o{ TrainingCyclePhases : "SET NULL"
+    Profiles ||--o{ Reminders : "ProfileId"
 ```
 
 ## Tabelas
@@ -98,6 +100,11 @@ tamanhos; padrão 25/20/15/10/5/2,5/1,25 kg, ou 45/35/25/10/5/2,5 lb quando a un
 `percentual:repetições` separadas por `;`, de 10% a 95% em ordem crescente, até 8 etapas e 30 repetições; padrão `40:8;60:5;80:3`)
 e `WarmupRestSeconds` (0–1800 s; nulo = o descanso do exercício). As faixas são conferidas ao salvar e na restauração
 (`ProfileSettings.InvalidLoadingTools`); não há verificação no banco, porque acrescentar uma exigiria recriar a tabela no SQLite.
+O **layout do Início** (GymTrack 2.0, fase 7) fica em `DashboardCards` (400; chaves dos cartões na ordem da tela, separadas
+por `;`, com `-` antes das escondidas, por exemplo `next-workout;summary;-steps`) e `DashboardIndicators` (200; de 1 a 6 chaves
+dos indicadores do Resumo, separadas por `;`). Nulos = o Início padrão. A leitura ignora chaves desconhecidas ou repetidas e
+acrescenta, escondido, o cartão que faltar; a restauração recusa o texto inválido (`DashboardLayout.IsValid`). Os números dos
+enums nunca são gravados, então reordenar o catálogo no código não muda o que está salvo.
 Um perfil novo copia as preferências do perfil em uso (inclusive as das calculadoras) — menos as metas, que são pessoais — e pode
 escolher a unidade de peso na criação.
 
@@ -224,6 +231,26 @@ são **derivadas** dessas tabelas a cada consulta e nunca gravadas: leem as sér
   apagado (só os nunca usados podem ser apagados) deixa a fase sem programa.
 - Os treinos de cada semana e fase são contados a partir de `WorkoutSessions.SessionDate` (sessões concluídas do perfil) na hora da
   consulta; o ciclo não guarda sessões.
+
+### Lembretes
+
+**`Reminders`** — lembretes locais do perfil (GymTrack 2.0, fase 7). Só existem as linhas dos lembretes que a pessoa ligou ou
+alterou alguma vez; sem linha, o lembrete está desligado com o horário sugerido (`ReminderRules.CreateDefault`).
+`Id`, `ProfileId`, `Kind` (1 treino, 2 água, 3 registro de peso, 4 alimentação, 5 resumo semanal), `Meal` (só na alimentação:
+1 café da manhã, 3 almoço, 7 jantar — os valores de `MealType`), `IsEnabled`, `TimeMinutes` (horário, em minutos desde a
+meia-noite; na água, o primeiro do dia), `Days` (bits de `WeekDays`: 1 domingo, 2 segunda … 64 sábado), `IntervalMinutes` e
+`EndTimeMinutes` (só na água), `CreatedAt`, `UpdatedAt`.
+- `CK_Reminders_Kind`: 1–5. `CK_Reminders_Time`: 0–1439. `CK_Reminders_Days`: 1–127.
+- `CK_Reminders_Meal`: há refeição se, e só se, o tipo é alimentação.
+- `CK_Reminders_Water`: na água, intervalo de 120 a 240 min e último horário entre o primeiro e 23:59; nos outros tipos,
+  intervalo e último horário nulos.
+- Índices únicos: (`ProfileId`, `Kind`) quando `Meal` é nulo e (`ProfileId`, `Meal`) quando não é — um lembrete por tipo e
+  um por refeição em cada perfil.
+- As regras mais finas (água entre 6h e 22h e no máximo 8 avisos por dia; resumo semanal num único dia) ficam em
+  `ReminderRules.Validate`, usada pela tela e pela restauração do backup.
+- A agenda dos avisos **não** fica no banco: é recalculada (próximos 7 dias, até 60 avisos de todos os perfis) e entregue ao
+  sistema. No Android, uma cópia do plano fica em `reminder-plan.json`, na pasta privada do app, só para montar os avisos e
+  reagendá-los depois de religar o aparelho.
 
 ### Corpo
 
@@ -392,7 +419,7 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   `.falhou`, para análise); a próxima abertura tenta atualizar de novo.
 - Migrações: `20261205124209_InitialCreate`, `20261218191126_AddProfiles`, `20261219130722_AddBodyMeasurements`,
   `20261220084147_AddProfileDetails`, `20261220090627_AddBodyEvolution`, `20261220095213_AddDailyActivity`,
-  `20261221115522_AddNutrition` e `20261222101409_AddAdvancedTraining`.
+  `20261221115522_AddNutrition`, `20261222101409_AddAdvancedTraining` e `20261222121816_AddDashboardAndReminders`.
 - **`AddProfiles`** (perfis locais): cria `Profiles`, `ProfileSettings` e `ProfileExerciseStates`, acrescenta `ProfileId` às 8 tabelas
   do treino e `OwnerProfileId` a exercícios e imagens, e refaz os índices por perfil. Num banco já usado, tudo o que existe vai para
   um **"Perfil principal"**: preferências copiadas de `UserSettings`, camada pessoal do catálogo copiada de `Exercises` (a imagem
@@ -426,6 +453,10 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   (FK `RESTRICT` para `Profiles`, `CASCADE` do ciclo para as fases e `SET NULL` para `TrainingPrograms`). Nenhuma tabela é recriada
   e nenhum dado muda: fichas e treinos existentes ficam sem grupos e sem trocas, e as calculadoras usam os padrões. O `Down` só
   apaga as duas tabelas e as colunas novas.
+- **`AddDashboardAndReminders`** (GymTrack 2.0, fase 7): só `ADD COLUMN` anuláveis — `DashboardCards` e `DashboardIndicators` em
+  `ProfileSettings` — e cria `Reminders` (FK `RESTRICT` para `Profiles`, com as verificações e os índices acima). Nenhuma tabela é
+  recriada e nenhum dado muda: todo perfil continua com o Início de antes e sem lembretes. Relatórios e PDF não têm tabela (são
+  montados na hora). O `Down` só apaga a tabela e as duas colunas.
 - Criar uma nova migração (sem perda de dados):
 
   ```bash
@@ -449,8 +480,8 @@ Arquivo `.zip`:
 
 | Entrada | Conteúdo |
 |---|---|
-| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 8, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
-| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e composição corporal, medidas, fotos de evolução, atividade diária por fonte, atividades físicas, registro de importações, ligações com plataformas de saúde, alimentos e a camada pessoal deles, diário alimentar, refeições favoritas, água, ciclos de treinamento e fases, estado do aparelho; os grupos, as trocas de exercício e a configuração das calculadoras vão nas próprias linhas de fichas, sessões e preferências) |
+| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 9, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
+| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e composição corporal, medidas, fotos de evolução, atividade diária por fonte, atividades físicas, registro de importações, ligações com plataformas de saúde, alimentos e a camada pessoal deles, diário alimentar, refeições favoritas, água, ciclos de treinamento e fases, lembretes, estado do aparelho; os grupos, as trocas de exercício, a configuração das calculadoras e o layout do Início vão nas próprias linhas de fichas, sessões e preferências) |
 | `media/user/*` | imagens importadas, fotos de perfil e fotos de evolução |
 
 A restauração valida formato, versão, hash e consistência referencial (inclusive que nenhuma linha aponte para dados de outro perfil)
@@ -461,10 +492,12 @@ sem registros de peso; os do **formato 3** (antes das metas) restauram com exper
 **formato 4** (antes da evolução corporal) restauram sem medidas, sem fotos de evolução e sem composição/observações nos pesos; os do
 **formato 5** (antes da atividade) restauram sem atividade diária, atividades físicas, importações e ligações; os do **formato 6**
 (antes da alimentação) restauram sem alimentos, diário alimentar, refeições favoritas e água; os do **formato 7** (antes dos
-recursos avançados) restauram sem grupos, sem trocas de exercício, com as calculadoras no padrão e sem ciclos. Os backups do antigo app para
+recursos avançados) restauram sem grupos, sem trocas de exercício, com as calculadoras no padrão e sem ciclos; os do **formato 8**
+(antes da fase 7) restauram com o Início padrão e sem lembretes. Depois de restaurar, a agenda dos lembretes é refeita a partir dos
+perfis restaurados. Os backups do antigo app para
 computador (removido) usam os mesmos formatos e restauram no celular do mesmo jeito. Testes: `Version_1_backup_is_converted_into_the_same_data_as_the_migrated_database`
 (formato 1, backup gerado pela própria versão 1.0) e `Backups_in_older_formats_still_restore_with_the_data_they_carry`
-(formatos 2 a 7, simulados tirando de um backup atual o que veio depois de cada formato).
+(formatos 2 a 8, simulados tirando de um backup atual o que veio depois de cada formato).
 Ligações com plataformas de saúde restauradas em outro aparelho (ou depois de reinstalar o app) ficam inativas até serem refeitas:
 as permissões do sistema não vão no backup.
 Medições sem valor, fora das faixas do banco, com origem desconhecida ou importadas em duplicidade no mesmo perfil são recusadas na
@@ -476,7 +509,8 @@ origem ou com item de biblioteca repetido, registros do diário e itens de refei
 inexistente ou personalizado de outro perfil, refeição favorita de outro perfil, água fora da faixa e camada pessoal de alimento
 repetida, número de grupo menor que 1, troca de exercício com só o id ou só o nome do planejado, configuração das calculadoras
 fora das faixas, ciclos sem nome ou encerrados antes do início e fases de ciclo inexistente, de outro perfil, com tipo ou semanas
-fora das faixas, com programa de outro perfil ou que passem de 12 fases ou 104 semanas no ciclo.
+fora das faixas, com programa de outro perfil ou que passem de 12 fases ou 104 semanas no ciclo, layouts do Início inválidos e
+lembretes que não passem em `ReminderRules.Validate` ou repitam tipo ou refeição no mesmo perfil.
 
 As exportações CSV trazem os treinos (`gymtrack-historico-….csv`; uma linha por série, com o grupo — por exemplo, `A1 (Bi-set)` —
 e o exercício planejado quando houve troca, nas colunas `Grupo` e `No lugar de`), o peso (`gymtrack-peso-….csv`: data, hora, peso em kg, gordura, origem, massa magra, massa de gordura, massa muscular e observações — só os

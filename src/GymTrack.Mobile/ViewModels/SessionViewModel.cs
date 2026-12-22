@@ -585,6 +585,7 @@ public sealed partial class SessionSetItem : ObservableObject
 {
     private readonly SessionExerciseItem _exercise;
     private readonly PerformedSetDto? _previous;
+    private readonly string _previousSpoken;
     private readonly Debouncer _debounce = new(TimeSpan.FromMilliseconds(700));
     private readonly int? _targetReps;
     private bool _dirty;
@@ -606,10 +607,12 @@ public sealed partial class SessionSetItem : ObservableObject
         RpeText = NumberParser.Format(set.Rpe);
         RirText = set.Rir?.ToString() ?? "";
         Notes = set.Notes;
-        PreviousText = previous is null
-            ? "—"
-            : Labels.SetSummary(exercise.Type, previous.WeightKg, previous.Reps, previous.DurationSeconds, previous.DistanceMeters, unit)
-                .Replace(" kg", "").Replace(" lb", "").Replace("× ", "×");
+        var previousSummary = previous is null
+            ? null
+            : Labels.SetSummary(exercise.Type, previous.WeightKg, previous.Reps, previous.DurationSeconds, previous.DistanceMeters, unit);
+        PreviousText = previousSummary is null ? "—" : previousSummary.Replace(" kg", "").Replace(" lb", "").Replace("× ", "×");
+        // Lido pelos leitores de tela: com as unidades e, quando há valores digitados, a comparação no lugar da seta.
+        _previousSpoken = previousSummary is null ? "Sem registro da última vez" : $"Última vez: {previousSummary}";
         _initializing = false;
         UpdateTrend();
     }
@@ -640,6 +643,7 @@ public sealed partial class SessionSetItem : ObservableObject
     [ObservableProperty] public partial string? Notes { get; set; }
     [ObservableProperty] public partial string TrendIcon { get; set; } = "";
     [ObservableProperty] public partial Color TrendColor { get; set; } = Colors.Transparent;
+    [ObservableProperty] public partial string PreviousDescription { get; set; } = "";
     [ObservableProperty] public partial bool IsWarmup { get; set; }
 
     public decimal? WeightKg => NumberParser.WeightToKg(WeightText, _exercise.Unit);
@@ -647,7 +651,36 @@ public sealed partial class SessionSetItem : ObservableObject
     public int? DurationSeconds => NumberParser.ParseSeconds(DurationText);
     public decimal Volume => VolumeCalculator.SetVolume(_exercise.Type, _exercise.IsUnilateral, true, WeightKg, Reps);
 
-    partial void OnSetTypeChanged(SetType value) => IsWarmup = value == SetType.Warmup;
+    partial void OnSetTypeChanged(SetType value)
+    {
+        IsWarmup = value == SetType.Warmup;
+        NotifyHints();
+    }
+
+    partial void OnBadgeChanged(string value) => NotifyHints();
+
+    // Nomes lidos pelos leitores de tela nos campos da série ("Carga em kg, série 2"); mudam com o tipo e a numeração.
+    public string WeightHint => $"Carga em {UnitConverter.Symbol(_exercise.Unit)}, {SpokenName}";
+    public string RepsHint => $"Repetições, {SpokenName}";
+    public string DurationHint => $"Duração, {SpokenName}";
+    public string DistanceHint => $"Distância, {SpokenName}";
+    public string RpeHint => $"RPE, {SpokenName}";
+    public string RirHint => $"RIR, {SpokenName}";
+    private string SpokenName => Labels.SetName(SetType, Badge);
+
+    /// <summary>O selo do tipo da série, para os leitores de tela ("Série 2. Mudar o tipo da série").</summary>
+    public string TypeDescription => $"{char.ToUpper(SpokenName[0], Labels.Culture)}{SpokenName[1..]}. Mudar o tipo da série";
+
+    private void NotifyHints()
+    {
+        OnPropertyChanged(nameof(WeightHint));
+        OnPropertyChanged(nameof(RepsHint));
+        OnPropertyChanged(nameof(DurationHint));
+        OnPropertyChanged(nameof(DistanceHint));
+        OnPropertyChanged(nameof(RpeHint));
+        OnPropertyChanged(nameof(RirHint));
+        OnPropertyChanged(nameof(TypeDescription));
+    }
     partial void OnWeightTextChanged(string value) => Changed();
     partial void OnRepsTextChanged(string value) => Changed();
     partial void OnDurationTextChanged(string value) => Changed();
@@ -669,6 +702,7 @@ public sealed partial class SessionSetItem : ObservableObject
         if (_previous is null || (WeightText.Length == 0 && RepsText.Length == 0 && DurationText.Length == 0))
         {
             TrendIcon = "";
+            PreviousDescription = _previousSpoken;
             return;
         }
         var current = new PerformedSet(SetType, WeightKg, Reps, DurationSeconds, NumberParser.ParseDecimal(DistanceText));
@@ -676,6 +710,7 @@ public sealed partial class SessionSetItem : ObservableObject
         var sign = PerformanceComparer.Compare(_exercise.Type, previous, current);
         TrendIcon = sign > 0 ? Icons.ArrowUp : sign < 0 ? Icons.ArrowDown : Icons.Equal;
         TrendColor = Palette.Trend(sign);
+        PreviousDescription = $"{_previousSpoken}. Agora: {Labels.Performance(sign)}";
     }
 
     private SetUpdate ToUpdate() => new(

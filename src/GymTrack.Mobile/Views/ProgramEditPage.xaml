@@ -27,15 +27,15 @@
                 <VerticalStackLayout Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Data de início" VerticalOptions="Center" FontFamily="InterSemiBold" />
-                        <Switch Grid.Column="1" IsToggled="{Binding HasStartDate}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding HasStartDate}" SemanticProperties.Description="Data de início" />
                     </Grid>
-                    <DatePicker Date="{Binding StartDate}" Format="dd/MM/yyyy" IsVisible="{Binding HasStartDate}" />
+                    <DatePicker Date="{Binding StartDate}" SemanticProperties.Hint="Data de início" Format="dd/MM/yyyy" IsVisible="{Binding HasStartDate}" />
                     <BoxView Style="{StaticResource Divider}" Margin="0,4" />
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Data de encerramento" VerticalOptions="Center" FontFamily="InterSemiBold" />
-                        <Switch Grid.Column="1" IsToggled="{Binding HasEndDate}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding HasEndDate}" SemanticProperties.Description="Data de encerramento" />
                     </Grid>
-                    <DatePicker Date="{Binding EndDate}" Format="dd/MM/yyyy" IsVisible="{Binding HasEndDate}" />
+                    <DatePicker Date="{Binding EndDate}" SemanticProperties.Hint="Data de encerramento" Format="dd/MM/yyyy" IsVisible="{Binding HasEndDate}" />
                 </VerticalStackLayout>
             </Border>
 
@@ -47,7 +47,7 @@
             <Border Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,10" IsVisible="{Binding IsNew}">
                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                     <Label Text="Definir como programa ativo" FontFamily="InterSemiBold" VerticalOptions="Center" />
-                    <Switch Grid.Column="1" IsToggled="{Binding SetActive}" />
+                    <Switch Grid.Column="1" IsToggled="{Binding SetActive}" SemanticProperties.Description="Definir como programa ativo" />
                     <Label Grid.Row="1" Text="Apenas um programa fica ativo por vez; o anterior será desativado (nada é apagado)." Style="{StaticResource Caption}" />
                 </Grid>
             </Border>

@@ -101,6 +101,11 @@ public static class Labels
         _ => type.ToString()
     };
 
+    /// <summary>Nome falado da série pelos leitores de tela: "série 2" (de trabalho, pelo selo) ou o tipo ("aquecimento").</summary>
+    public static string SetName(SetType type, string badge) => type == SetType.Working
+        ? $"série {badge}"
+        : SetKind(type).ToLower(Culture);
+
     /// <summary>Rótulo curto para o selo da série (A, P, D, B, F ou número).</summary>
     public static string SetBadge(SetType type, int workingIndex) => type switch
     {
@@ -150,6 +155,18 @@ public static class Labels
     };
 
     public static readonly string[] WeekDayShort = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+    /// <summary>Nome do dia por extenso e em minúsculas ("segunda"), para frases e leitores de tela.</summary>
+    public static string WeekDayName(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Sunday => "domingo",
+        DayOfWeek.Monday => "segunda",
+        DayOfWeek.Tuesday => "terça",
+        DayOfWeek.Wednesday => "quarta",
+        DayOfWeek.Thursday => "quinta",
+        DayOfWeek.Friday => "sexta",
+        _ => "sábado"
+    };
 
     public static string Days(WeekDays days)
     {
@@ -293,6 +310,17 @@ public static class Labels
         string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0], Culture) + text[1..];
 
     /// <summary>Descreve uma série (ex.: "40 kg × 8", "×12", "45s").</summary>
+    /// <summary>
+    /// Comparação de desempenho dita pelos leitores de tela no lugar das setas (sinal de <c>PerformanceComparer</c>:
+    /// positivo é melhor, já considerando os exercícios em que menos carga é melhor).
+    /// </summary>
+    public static string Performance(int sign) => sign switch
+    {
+        > 0 => "melhor desempenho",
+        < 0 => "desempenho menor",
+        _ => "mesmo desempenho"
+    };
+
     public static string SetSummary(ExerciseType type, decimal? weightKg, int? reps, int? durationSeconds, decimal? distance, WeightUnit unit)
     {
         if (ExerciseMetrics.UsesDuration(type))

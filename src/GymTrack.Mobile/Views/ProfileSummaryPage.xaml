@@ -13,7 +13,7 @@
                 <Border Style="{StaticResource Avatar}" WidthRequest="64" HeightRequest="64" StrokeShape="RoundRectangle 32">
                     <Grid>
                         <Label Text="{Binding Initials}" Style="{StaticResource AvatarInitials}" FontSize="22" />
-                        <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                        <Image Source="{Binding Photo}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
                     </Grid>
                 </Border>
                 <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">

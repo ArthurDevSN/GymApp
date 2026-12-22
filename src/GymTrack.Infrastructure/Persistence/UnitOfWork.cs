@@ -29,6 +29,7 @@ internal sealed class UnitOfWork : IUnitOfWork
         FavoriteMeals = new FavoriteMealRepository(db);
         WaterEntries = new WaterEntryRepository(db);
         TrainingCycles = new TrainingCycleRepository(db);
+        Reminders = new ReminderRepository(db);
         Settings = new SettingsRepository(db);
     }
 
@@ -51,6 +52,7 @@ internal sealed class UnitOfWork : IUnitOfWork
     public IFavoriteMealRepository FavoriteMeals { get; }
     public IWaterEntryRepository WaterEntries { get; }
     public ITrainingCycleRepository TrainingCycles { get; }
+    public IReminderRepository Reminders { get; }
     public ISettingsRepository Settings { get; }
 
     public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);

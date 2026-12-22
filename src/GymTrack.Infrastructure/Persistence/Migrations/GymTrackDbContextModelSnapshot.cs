@@ -1223,6 +1223,14 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<int?>("DailyWaterGoalMl")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DashboardCards")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DashboardIndicators")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("DefaultRestSeconds")
                         .HasColumnType("INTEGER");
 
@@ -1317,6 +1325,66 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.ToTable("ProgressPhotos", null, t =>
                         {
                             t.HasCheckConstraint("CK_ProgressPhotos_Category", "\"Category\" IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.Reminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("EndTimeMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("IntervalMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Meal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TimeMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Kind")
+                        .IsUnique()
+                        .HasFilter("\"Meal\" IS NULL");
+
+                    b.HasIndex("ProfileId", "Meal")
+                        .IsUnique()
+                        .HasFilter("\"Meal\" IS NOT NULL");
+
+                    b.ToTable("Reminders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Reminders_Days", "\"Days\" BETWEEN 1 AND 127");
+
+                            t.HasCheckConstraint("CK_Reminders_Kind", "\"Kind\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_Reminders_Meal", "(\"Kind\" = 4) = (\"Meal\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Reminders_Time", "\"TimeMinutes\" BETWEEN 0 AND 1439");
+
+                            t.HasCheckConstraint("CK_Reminders_Water", "(\"Kind\" = 2 AND \"IntervalMinutes\" BETWEEN 120 AND 240 AND \"EndTimeMinutes\" BETWEEN \"TimeMinutes\" AND 1439) OR (\"Kind\" <> 2 AND \"IntervalMinutes\" IS NULL AND \"EndTimeMinutes\" IS NULL)");
                         });
                 });
 
@@ -2137,6 +2205,15 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.ProgressPhoto", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.Reminder", b =>
                 {
                     b.HasOne("GymTrack.Domain.Entities.Profile", null)
                         .WithMany()

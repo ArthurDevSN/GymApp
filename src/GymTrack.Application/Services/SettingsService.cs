@@ -85,7 +85,8 @@ public sealed class SettingsService
             .Range(settings.DefaultRestSeconds, "Descanso padrão (s)", 0, 1800)
             .Range(settings.WeightIncrementKg, "Incremento de carga", 0.25m, 50m)
             .Must(Enum.IsDefined(settings.WeightUnit), "Unidade inválida.")
-            .Must(Enum.IsDefined(settings.Theme), "Tema inválido.");
+            .Must(Enum.IsDefined(settings.Theme), "Tema inválido.")
+            .Must(Domain.Services.DashboardLayout.IsValid(settings.DashboardCards, settings.DashboardIndicators), "Cartões do Início inválidos.");
         foreach (var message in settings.InvalidGoals().Concat(settings.InvalidLoadingTools()))
             validator.Must(false, message);
         validator.ThrowIfInvalid();

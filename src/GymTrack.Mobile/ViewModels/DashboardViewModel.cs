@@ -4,8 +4,10 @@ using CommunityToolkit.Mvvm.Input;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
 using GymTrack.Application.Text;
+using CommunityToolkit.Mvvm.Messaging;
 using GymTrack.Domain.Analytics;
 using GymTrack.Domain.Enums;
+using GymTrack.Domain.Services;
 using GymTrack.Mobile.Helpers;
 using GymTrack.Mobile.Services;
 using GymTrack.Mobile.Views;
@@ -19,12 +21,25 @@ public sealed partial class DashboardViewModel(
     SampleDataService samples,
     WorkoutLauncher launcher,
     ProfileSession profileSession,
-    ProfileFlow profileFlow) : BaseViewModel(services)
+    ProfileFlow profileFlow,
+    HydrationService hydration) : BaseViewModel(services)
 {
     private static bool _recoveryPrompted;
     private Guid? _activeSessionId;
     private Guid? _activeProgramId;
     private Guid? _lastSessionId;
+    private bool _listening;
+    private DashboardLayout _layout = DashboardLayout.Default;
+
+    // Os cartões são reaproveitados entre as atualizações: a lista só é refeita quando a ordem ou a visibilidade muda.
+    private readonly Dictionary<DashboardCard, HomeCardItem> _cardItems = [];
+
+    /// <summary>Cartões visíveis do Início, na ordem escolhida (Configurações › Tela inicial).</summary>
+    public ObservableCollection<HomeCardItem> Cards { get; } = [];
+
+    /// <summary>Registro rápido de água no cartão "Consumo de água".</summary>
+    public IReadOnlyList<QuickWaterItem> QuickWater { get; } =
+        HydrationRules.QuickAmountsMl.Select((ml, i) => new QuickWaterItem(ml, $"+{NutritionText.Ml(ml)}", i)).ToList();
 
     /// <summary>Avatar do perfil ativo (toque: lista de perfis).</summary>
     [ObservableProperty] public partial ProfileBadge? Profile { get; set; }
@@ -52,6 +67,9 @@ public sealed partial class DashboardViewModel(
     [ObservableProperty] public partial bool HasTrends { get; set; }
     [ObservableProperty] public partial bool HasOtherTemplates { get; set; }
 
+    /// <summary>A pessoa escondeu todos os cartões: o Início mostra só o atalho para personalizar.</summary>
+    [ObservableProperty] public partial bool ShowNoCards { get; set; }
+
     public ObservableCollection<TemplateCardItem> Templates { get; } = [];
     public ObservableCollection<RecordItem> Records { get; } = [];
     public ObservableCollection<TrendItem> Trends { get; } = [];
@@ -67,7 +85,18 @@ public sealed partial class DashboardViewModel(
 
     protected override async Task LoadAsync()
     {
-        var data = await dashboard.GetAsync();
+        if (!_listening)
+        {
+            // Dados de saúde atualizados em segundo plano (ao voltar ao app): recarrega se algum cartão depende deles.
+            _listening = true;
+            WeakReferenceMessenger.Default.Register<DashboardViewModel, ActivityDataChangedMessage>(this, static (vm, message) =>
+            {
+                if (vm.UsesActivityData) _ = vm.RunAsync(vm.LoadAsync, showBusy: false);
+            });
+        }
+
+        var home = await dashboard.GetHomeAsync();
+        var data = home.Training;
         var device = await Services.Settings.GetDeviceAsync();
         Profile = profileSession.Active is { } profile ? ProfileBadge.From(profile) : null;
         ShowProfilesIntro = device.ShowProfilesIntro;
@@ -109,13 +138,10 @@ public sealed partial class DashboardViewModel(
         LastSession = data.LastSession is null ? null : SessionCardItem.From(data.LastSession, unit);
         _lastSessionId = data.LastSession?.Id;
 
-        Stats =
-        [
-            new StatItem("Treinos na semana", data.SessionsThisWeek.ToString(), Icons.CalendarCheck),
-            new StatItem("Treinos no mês", data.SessionsThisMonth.ToString(), Icons.Calendar),
-            new StatItem("Tempo no mês", data.DurationThisMonthSeconds > 0 ? Labels.LongDuration(data.DurationThisMonthSeconds) : "0min", Icons.Clock),
-            new StatItem("Volume no mês", Labels.Volume(data.VolumeThisMonthKg, unit), Icons.Weight)
-        ];
+        // Indicadores do Resumo: os escolhidos pela pessoa, na ordem dela (padrão: os quatro de treino de antes).
+        Stats = home.Layout.Indicators
+            .Select(i => new StatItem(HomeText.IndicatorName(i), HomeText.IndicatorValue(i, home, unit), IndicatorIcon(i)))
+            .ToList();
         StreakText = data.CurrentStreakWeeks switch
         {
             0 => $"Tempo total treinado: {Labels.LongDuration(data.DurationAllTimeSeconds)}",
@@ -132,6 +158,8 @@ public sealed partial class DashboardViewModel(
         foreach (var t in data.LoadTrends) Trends.Add(TrendItem.From(t, unit));
         HasTrends = Trends.Count > 0;
 
+        UpdateCards(home, unit);
+
         OnPropertyChanged(nameof(Greeting));
         OnPropertyChanged(nameof(TodayText));
 
@@ -141,6 +169,161 @@ public sealed partial class DashboardViewModel(
             await OfferRecoveryAsync(recovering);
         }
         _recoveryPrompted = true;
+    }
+
+    private bool UsesActivityData =>
+        _layout.IsVisible(DashboardCard.Steps) || _layout.IsVisible(DashboardCard.ActiveCalories) || _layout.IsVisible(DashboardCard.EnergyBalance)
+        || (_layout.IsVisible(DashboardCard.Summary) && _layout.Indicators.Any(i =>
+            i is DashboardIndicator.StepsToday or DashboardIndicator.ActiveEnergyToday or DashboardIndicator.EnergyBalanceToday));
+
+    private static string IndicatorIcon(DashboardIndicator indicator) => indicator switch
+    {
+        DashboardIndicator.SessionsThisWeek => Icons.CalendarCheck,
+        DashboardIndicator.SessionsThisMonth => Icons.Calendar,
+        DashboardIndicator.DurationThisMonth => Icons.Clock,
+        DashboardIndicator.VolumeThisMonth => Icons.Weight,
+        DashboardIndicator.WeeklyStreak => Icons.Fire,
+        DashboardIndicator.DurationAllTime => Icons.Timer,
+        DashboardIndicator.RecordsThisMonth => Icons.Trophy,
+        DashboardIndicator.StepsToday => Icons.Steps,
+        DashboardIndicator.CaloriesToday => Icons.Food,
+        DashboardIndicator.ProteinToday => Icons.Meal,
+        DashboardIndicator.ActiveEnergyToday => Icons.Run,
+        DashboardIndicator.EnergyBalanceToday => Icons.Gauge,
+        DashboardIndicator.WaterToday => Icons.Water,
+        DashboardIndicator.CurrentWeight => Icons.Scale,
+        _ => Icons.Info
+    };
+
+    private static bool IsTrainingIndicator(DashboardIndicator indicator) => indicator <= DashboardIndicator.RecordsThisMonth;
+
+    private void UpdateCards(HomeData home, WeightUnit unit)
+    {
+        _layout = home.Layout;
+        var visible = home.Layout.VisibleCards.ToList();
+        if (!Cards.Select(c => c.Kind).SequenceEqual(visible))
+        {
+            Cards.Clear();
+            foreach (var kind in visible)
+            {
+                if (!_cardItems.TryGetValue(kind, out var item)) _cardItems[kind] = item = new HomeCardItem(kind, this);
+                Cards.Add(item);
+            }
+        }
+        foreach (var card in Cards) Fill(card, home, unit);
+        ShowNoCards = visible.Count == 0 && !ShowWelcome;
+    }
+
+    private void Fill(HomeCardItem card, HomeData home, WeightUnit unit)
+    {
+        var c = home.Cards;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        switch (card.Kind)
+        {
+            // Cartões de treino de antes: mesmas regras de exibição (sem programas, só as boas-vindas aparecem).
+            case DashboardCard.NextWorkout:
+            case DashboardCard.Frequency:
+                card.HasContent = HasPrograms;
+                break;
+            case DashboardCard.Summary:
+                card.HasContent = HasPrograms || home.Layout.Indicators.Any(i => !IsTrainingIndicator(i));
+                break;
+            case DashboardCard.LastSession:
+                card.HasContent = LastSession is not null;
+                break;
+            case DashboardCard.RecentRecords:
+                card.HasContent = HasRecords;
+                break;
+            case DashboardCard.LoadTrends:
+                card.HasContent = HasTrends;
+                break;
+
+            case DashboardCard.TodayWorkout when c.Today is { } t:
+                card.HasContent = HasPrograms || t.CompletedToday.Count > 0;
+                card.Icon = Icons.Today;
+                card.Value = HomeText.TodayHeadline(t);
+                card.Lines = t.CompletedToday.Select(HomeText.Completed).ToList();
+                card.Templates = t.ScheduledToday.Select(x => TemplateCardItem.From(x, canStart: true)).ToList();
+                card.Note = HomeText.CycleLine(t) ?? "";
+                break;
+
+            case DashboardCard.Steps when c.Steps is { } steps:
+                card.HasContent = true;
+                card.Icon = Icons.Steps;
+                card.Value = HomeText.StepsValue(steps);
+                card.Detail = HomeText.StepsGoal(steps);
+                card.ShowProgress = steps.Goal is > 0 && steps.Today is not null;
+                card.Fraction = HomeText.StepsFraction(steps);
+                card.Secondary = HomeText.StepsWeek(steps);
+                card.Note = HomeText.StepsSource(steps) is { } source ? $"Fonte: {source}" : "";
+                break;
+
+            case DashboardCard.CaloriesConsumed when c.Nutrition is { } food:
+                card.HasContent = true;
+                card.Icon = Icons.Food;
+                card.Value = HomeText.CaloriesValue(food);
+                card.Detail = HomeText.CaloriesDetail(food);
+                var energyGoal = food.Progress(Nutrient.Energy);
+                card.ShowProgress = food.HasEntries && energyGoal.Goal is > 0;
+                card.Fraction = NutrientRow.FractionOf(energyGoal);
+                card.Secondary = HomeText.ProteinLine(food);
+                break;
+
+            case DashboardCard.ActiveCalories when c.Energy is { } energy:
+                card.HasContent = true;
+                card.Icon = Icons.Run;
+                card.Value = EnergyText.Active(energy.Active);
+                card.Detail = HomeText.ActiveDetail(energy.Active);
+                card.Note = energy.Active.Method == ActiveEnergyMethod.Estimated ? HomeText.EstimateNote : "";
+                break;
+
+            case DashboardCard.EnergyBalance when c.Energy is { } energy:
+                card.HasContent = true;
+                card.Icon = Icons.Gauge;
+                card.Value = HomeText.BalanceValue(energy);
+                card.Detail = HomeText.BalanceDetail(energy);
+                card.Note = energy.BalanceKcal is not null ? HomeText.EstimateNote : "";
+                break;
+
+            case DashboardCard.Water when c.Water is { } water:
+                card.HasContent = true;
+                card.Icon = Icons.Water;
+                card.Value = HomeText.WaterValue(water);
+                card.Detail = HomeText.WaterDetail(water);
+                card.ShowProgress = water.GoalMl is > 0;
+                card.Fraction = NutrientRow.FractionOf(water.Progress);
+                break;
+
+            case DashboardCard.CurrentWeight when c.Weight is { } weight:
+                card.HasContent = true;
+                card.Icon = Icons.Scale;
+                card.Value = HomeText.WeightValue(weight, unit);
+                card.Detail = HomeText.WeightDetail(weight, unit, today);
+                card.Secondary = weight.MovingAverage7 is { } average ? $"Média dos últimos 7 dias: {Labels.Weight(average, unit)}" : "";
+                card.ActionText = "Registrar peso";
+                break;
+
+            case DashboardCard.BodyEvolution when c.Body is { } body:
+                card.HasContent = true;
+                card.Icon = Icons.TapeMeasure;
+                card.Lines = HomeText.BodyLines(body, unit);
+                card.Value = card.Lines.Count == 0 ? HomeText.BodyEmpty : "";
+                card.Detail = card.Lines.Count == 0 ? HomeText.BodyEmptyDetail : "";
+                card.Note = card.Lines.Count > 0 ? HomeText.BodyNote : "";
+                break;
+
+            case DashboardCard.MuscleRecovery when c.Recovery is { } recovery:
+                card.HasContent = true;
+                card.Icon = Icons.Human;
+                card.Value = HomeText.RecoveryHeadline(recovery);
+                card.Lines = HomeText.RecoveryLines(recovery);
+                card.Note = HomeText.RecoveryNote;
+                break;
+
+            default:
+                card.HasContent = false;
+                break;
+        }
     }
 
     /// <summary>Recuperação de sessão após fechamento inesperado do aplicativo.</summary>
@@ -219,6 +402,45 @@ public sealed partial class DashboardViewModel(
 
     [RelayCommand]
     private Task OpenProfiles() => Navigation.GoToAsync(nameof(ProfilesPage));
+
+    [RelayCommand]
+    private Task Customize() => Navigation.GoToAsync(nameof(HomeCustomizePage));
+
+    /// <summary>Toque num cartão novo: abre a tela com os detalhes do dia.</summary>
+    [RelayCommand]
+    private Task OpenCard(HomeCardItem card)
+    {
+        var today = NutritionQuery.Date(DateOnly.FromDateTime(DateTime.Today));
+        return card.Kind switch
+        {
+            DashboardCard.TodayWorkout => _activeProgramId is { } id
+                ? Navigation.GoToAsync(nameof(ProgramDetailPage), Params(("id", id)))
+                : Navigation.GoToAsync("//programs"),
+            DashboardCard.Steps => Navigation.GoToAsync(nameof(ActivityDayPage), Params(today)),
+            DashboardCard.CaloriesConsumed => Navigation.GoToAsync(nameof(FoodDiaryPage), Params(today)),
+            DashboardCard.ActiveCalories or DashboardCard.EnergyBalance => Navigation.GoToAsync(nameof(EnergyBalancePage), Params(today)),
+            DashboardCard.Water => Navigation.GoToAsync(nameof(HydrationPage), Params(today)),
+            DashboardCard.CurrentWeight or DashboardCard.BodyEvolution => Navigation.GoToAsync("//progress", Params(("segment", "body"))),
+            DashboardCard.MuscleRecovery => Navigation.GoToAsync(nameof(RecoveryPage)),
+            _ => Task.CompletedTask
+        };
+    }
+
+    [RelayCommand]
+    private Task CardAction(HomeCardItem card) => card.Kind switch
+    {
+        DashboardCard.CurrentWeight => Navigation.GoToAsync(nameof(WeightEntryPage)),
+        _ => Task.CompletedTask
+    };
+
+    [RelayCommand]
+    private Task AddWater(QuickWaterItem item) => RunAsync(async () =>
+    {
+        await hydration.AddAsync(DateOnly.FromDateTime(DateTime.Today), item.Ml);
+        Services.Haptics.Success();
+        SemanticScreenReader.Announce($"{NutritionText.Ml(item.Ml)} de água registrados");
+        await LoadAsync();
+    }, showBusy: false);
 
     [RelayCommand]
     private Task CompleteProfile() => RunAsync(async () =>

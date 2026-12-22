@@ -101,8 +101,8 @@
                                         </HorizontalStackLayout>
                                     </Border>
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-                                        <Border Style="{StaticResource Thumb}" WidthRequest="56" HeightRequest="56">
-                                            <Image Source="{Binding Image}" Aspect="AspectFill" />
+                                        <Border Style="{StaticResource Thumb}" WidthRequest="56" HeightRequest="56" SemanticProperties.Description="Ampliar a imagem do exercício">
+                                            <Image Source="{Binding Image}" Aspect="AspectFill" AutomationProperties.IsInAccessibleTree="False" />
                                             <Border.GestureRecognizers>
                                                 <TapGestureRecognizer Command="{Binding ZoomCommand}" />
                                             </Border.GestureRecognizers>
@@ -151,7 +151,7 @@
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                             <Label Text="{x:Static h:Icons.Lightbulb}" Style="{StaticResource IconAccent}" FontSize="18" />
                                             <Label Grid.Column="1" Text="{Binding SuggestionText}" FontSize="12" VerticalOptions="Center" />
-                                            <Button Grid.Column="2" Text="Aplicar" Style="{StaticResource GhostButton}" FontSize="13" MinimumHeightRequest="36" Command="{Binding ApplySuggestionCommand}" />
+                                            <Button Grid.Column="2" Text="Aplicar" Style="{StaticResource GhostButton}" FontSize="13" MinimumHeightRequest="44" Command="{Binding ApplySuggestionCommand}" />
                                         </Grid>
                                     </Border>
 
@@ -184,43 +184,48 @@
                                                     </Border.Triggers>
                                                     <VerticalStackLayout Spacing="2">
                                                         <Grid ColumnDefinitions="44,*,80,66,52" ColumnSpacing="6">
-                                                            <!-- Selo do tipo de série (toque para alterar) -->
-                                                            <Border WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 17" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center"
-                                                                    BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
-                                                                <Border.Triggers>
-                                                                    <DataTrigger TargetType="Border" Binding="{Binding IsWarmup}" Value="True">
-                                                                        <Setter Property="BackgroundColor" Value="{StaticResource Warning}" />
-                                                                    </DataTrigger>
-                                                                </Border.Triggers>
-                                                                <Border.GestureRecognizers>
+                                                            <!-- Selo do tipo de série (toque para alterar; área de toque de 44 em volta do selo) -->
+                                                            <Grid WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center"
+                                                                  SemanticProperties.Description="{Binding TypeDescription}">
+                                                                <Grid.GestureRecognizers>
                                                                     <TapGestureRecognizer Command="{Binding ChangeTypeCommand}" />
-                                                                </Border.GestureRecognizers>
-                                                                <Label Text="{Binding Badge}" FontFamily="InterBold" FontSize="14" HorizontalOptions="Center" VerticalOptions="Center">
-                                                                    <Label.Triggers>
-                                                                        <DataTrigger TargetType="Label" Binding="{Binding IsWarmup}" Value="True">
-                                                                            <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                                                                </Grid.GestureRecognizers>
+                                                                <Border WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 17" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center"
+                                                                        BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
+                                                                    <Border.Triggers>
+                                                                        <DataTrigger TargetType="Border" Binding="{Binding IsWarmup}" Value="True">
+                                                                            <Setter Property="BackgroundColor" Value="{StaticResource Warning}" />
                                                                         </DataTrigger>
-                                                                    </Label.Triggers>
-                                                                </Label>
-                                                            </Border>
-                                                            <Label Text="{x:Static h:Icons.Trophy}" Style="{StaticResource IconAccent}" FontSize="14" HorizontalOptions="End" VerticalOptions="Start" IsVisible="{Binding IsRecord}" />
+                                                                    </Border.Triggers>
+                                                                    <Label Text="{Binding Badge}" FontFamily="InterBold" FontSize="14" HorizontalOptions="Center" VerticalOptions="Center">
+                                                                        <Label.Triggers>
+                                                                            <DataTrigger TargetType="Label" Binding="{Binding IsWarmup}" Value="True">
+                                                                                <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                                                                            </DataTrigger>
+                                                                        </Label.Triggers>
+                                                                    </Label>
+                                                                </Border>
+                                                            </Grid>
+                                                            <Label Text="{x:Static h:Icons.Trophy}" Style="{StaticResource IconAccent}" FontSize="14" HorizontalOptions="End" VerticalOptions="Start" IsVisible="{Binding IsRecord}"
+                                                                   SemanticProperties.Description="Recorde" AutomationProperties.IsInAccessibleTree="True" />
 
                                                             <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                                                                <Label Text="{Binding PreviousText}" Style="{StaticResource Caption}" FontSize="13" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                                                <Label Text="{Binding PreviousText}" Style="{StaticResource Caption}" FontSize="13" VerticalOptions="Center" LineBreakMode="TailTruncation"
+                                                                       SemanticProperties.Description="{Binding PreviousDescription}" />
                                                                 <Label Text="{Binding TrendIcon}" Style="{StaticResource Icon}" FontSize="16" TextColor="{Binding TrendColor}" />
                                                             </HorizontalStackLayout>
 
                                                             <!-- Carga / repetições -->
                                                             <Border Grid.Column="2" Style="{StaticResource Field}" Padding="2,0" MinimumHeightRequest="44" IsVisible="{Binding ShowWeight}"
                                                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
-                                                                <Entry Text="{Binding WeightText}" Style="{StaticResource NumberEntry}" Placeholder="0">
+                                                                <Entry Text="{Binding WeightText}" SemanticProperties.Hint="{Binding WeightHint}" Style="{StaticResource NumberEntry}" Placeholder="0">
                                                                     <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                                                 </Entry>
                                                             </Border>
                                                             <Label Grid.Column="2" Text="PC" Style="{StaticResource Caption}" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="{Binding IsBodyweightOnly}" />
                                                             <Border Grid.Column="3" Style="{StaticResource Field}" Padding="2,0" MinimumHeightRequest="44" IsVisible="{Binding IsRepBased}"
                                                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
-                                                                <Entry Text="{Binding RepsText}" Style="{StaticResource NumberEntry}" Placeholder="0">
+                                                                <Entry Text="{Binding RepsText}" SemanticProperties.Hint="{Binding RepsHint}" Style="{StaticResource NumberEntry}" Placeholder="0">
                                                                     <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                                                 </Entry>
                                                             </Border>
@@ -228,13 +233,13 @@
                                                             <!-- Duração / distância -->
                                                             <Border Grid.Column="2" Style="{StaticResource Field}" Padding="2,0" MinimumHeightRequest="44" IsVisible="{Binding IsTimeBased}"
                                                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
-                                                                <Entry Text="{Binding DurationText}" Style="{StaticResource NumberEntry}" Keyboard="Text" Placeholder="0">
+                                                                <Entry Text="{Binding DurationText}" SemanticProperties.Hint="{Binding DurationHint}" Style="{StaticResource NumberEntry}" Keyboard="Text" Placeholder="0">
                                                                     <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                                                 </Entry>
                                                             </Border>
                                                             <Border Grid.Column="3" Style="{StaticResource Field}" Padding="2,0" MinimumHeightRequest="44" IsVisible="{Binding ShowDistance}"
                                                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
-                                                                <Entry Text="{Binding DistanceText}" Style="{StaticResource NumberEntry}" Placeholder="0">
+                                                                <Entry Text="{Binding DistanceText}" SemanticProperties.Hint="{Binding DistanceHint}" Style="{StaticResource NumberEntry}" Placeholder="0">
                                                                     <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                                                 </Entry>
                                                             </Border>
@@ -255,13 +260,13 @@
 
                                                         <Grid ColumnDefinitions="44,*,80,66,52" ColumnSpacing="6" IsVisible="{Binding ShowRpeRir}">
                                                             <Label Grid.Column="1" Text="RPE / RIR" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                                            <Border Grid.Column="2" Style="{StaticResource Field}" Padding="2,0" MinimumHeightRequest="38" IsVisible="{Binding ShowRpe}"
+                                                            <Border Grid.Column="2" Style="{StaticResource Field}" Padding="2,0" MinimumHeightRequest="44" IsVisible="{Binding ShowRpe}"
                                                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
-                                                                <Entry Text="{Binding RpeText}" Style="{StaticResource NumberEntry}" FontSize="14" Placeholder="RPE" />
+                                                                <Entry Text="{Binding RpeText}" SemanticProperties.Hint="{Binding RpeHint}" Style="{StaticResource NumberEntry}" FontSize="14" Placeholder="RPE" />
                                                             </Border>
-                                                            <Border Grid.Column="3" Style="{StaticResource Field}" Padding="2,0" MinimumHeightRequest="38" IsVisible="{Binding ShowRir}"
+                                                            <Border Grid.Column="3" Style="{StaticResource Field}" Padding="2,0" MinimumHeightRequest="44" IsVisible="{Binding ShowRir}"
                                                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
-                                                                <Entry Text="{Binding RirText}" Style="{StaticResource NumberEntry}" FontSize="14" Placeholder="RIR" />
+                                                                <Entry Text="{Binding RirText}" SemanticProperties.Hint="{Binding RirHint}" Style="{StaticResource NumberEntry}" FontSize="14" Placeholder="RIR" />
                                                             </Border>
                                                         </Grid>
                                                     </VerticalStackLayout>

@@ -24,8 +24,16 @@ public partial class App : Microsoft.Maui.Controls.Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(_services.GetRequiredService<StartPage>()) { Title = "GymTrack" };
-        // De volta ao app: atualiza a atividade da plataforma de saúde (respeita o intervalo mínimo entre leituras).
-        window.Resumed += (_, _) => _services.GetRequiredService<Services.HealthFlow>().RefreshInBackground();
+        var reminders = _services.GetRequiredService<Services.ReminderScheduler>();
+        // De volta ao app: atualiza a atividade da plataforma de saúde (respeita o intervalo mínimo entre leituras) e
+        // refaz a agenda dos lembretes (o que foi registrado tira o aviso do dia).
+        window.Resumed += (_, _) =>
+        {
+            _services.GetRequiredService<Services.HealthFlow>().RefreshInBackground();
+            reminders.RequestRefresh();
+        };
+        // Saindo do app: a agenda leva em conta o que acabou de ser registrado.
+        window.Stopped += (_, _) => reminders.RequestRefresh();
         return window;
     }
 }

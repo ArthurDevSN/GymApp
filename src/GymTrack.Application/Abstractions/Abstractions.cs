@@ -41,6 +41,16 @@ public interface IBackupService
 }
 
 /// <summary>
+/// Gera o PDF de um relatório no próprio aparelho, sem serviços externos, a partir do mesmo conteúdo da tela
+/// (<see cref="Text.ReportText.Document"/>).
+/// </summary>
+public interface IReportPdfRenderer
+{
+    /// <summary>O arquivo PDF (montado fora da thread da interface).</summary>
+    Task<byte[]> RenderAsync(Models.ReportDocument document, CancellationToken ct = default);
+}
+
+/// <summary>
 /// Perfil ativo do app. Cada unidade de trabalho captura o perfil no momento em que é aberta
 /// (uma unidade aberta antes de uma troca termina no perfil antigo).
 /// </summary>
@@ -86,6 +96,7 @@ public interface IUnitOfWork : IAsyncDisposable
     IFavoriteMealRepository FavoriteMeals { get; }
     IWaterEntryRepository WaterEntries { get; }
     ITrainingCycleRepository TrainingCycles { get; }
+    IReminderRepository Reminders { get; }
     ISettingsRepository Settings { get; }
 
     Task SaveChangesAsync(CancellationToken ct = default);
@@ -451,6 +462,14 @@ public interface ITrainingCycleRepository
     void Remove(TrainingCycle cycle);
     void AddPhase(TrainingCyclePhase phase);
     void RemovePhase(TrainingCyclePhase phase);
+}
+
+public interface IReminderRepository
+{
+    /// <summary>Lembretes do perfil (ligados ou não), rastreados.</summary>
+    Task<IReadOnlyList<Reminder>> ListAsync(CancellationToken ct = default);
+
+    void Add(Reminder reminder);
 }
 
 public interface IWaterEntryRepository

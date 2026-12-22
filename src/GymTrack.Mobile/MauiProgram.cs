@@ -72,14 +72,18 @@ public static class MauiProgram
         builder.Services.AddSingleton<ProfileFlow>();
         builder.Services.AddSingleton<BackupFlow>();
         builder.Services.AddSingleton<HealthFlow>();
+        builder.Services.AddSingleton<ReminderScheduler>();
+        builder.Services.AddSingleton<ReminderNavigator>();
         builder.Services.AddSingleton<IAppInstallation, AppInstallation>();
 #if ANDROID
         builder.Services.AddSingleton<IRestTimerPlatform, Platforms.Android.AndroidRestTimerPlatform>();
         builder.Services.AddSingleton<IFileExporter, Platforms.Android.AndroidFileExporter>();
+        builder.Services.AddSingleton<IReminderPlatform, Platforms.Android.AndroidReminderPlatform>();
         builder.Services.AddSingleton(_ => Platforms.Android.HealthConnect.CreateProvider());
 #elif IOS
         builder.Services.AddSingleton<IRestTimerPlatform, Platforms.iOS.IosRestTimerPlatform>();
         builder.Services.AddSingleton<IFileExporter, Platforms.iOS.IosFileExporter>();
+        builder.Services.AddSingleton<IReminderPlatform, Platforms.iOS.IosReminderPlatform>();
         // HealthKit: depende de compilação e teste num Mac com Xcode (veja docs/integracoes-saude.md).
         builder.Services.AddSingleton<IHealthDataProvider>(new UnavailableHealthDataProvider(DataSource.HealthKit, "app Saúde",
             "A integração com o app Saúde ainda não está disponível nesta versão do GymTrack. Você pode importar a atividade por arquivo CSV."));
@@ -113,6 +117,9 @@ public static class MauiProgram
         AddPage<WeightEntryPage, WeightEntryViewModel>(builder.Services);
         AddPage<WeightHistoryPage, WeightHistoryViewModel>(builder.Services);
         AddPage<DailyGoalsPage, DailyGoalsViewModel>(builder.Services);
+        AddPage<HomeCustomizePage, HomeCustomizeViewModel>(builder.Services);
+        AddPage<ReportsPage, ReportsViewModel>(builder.Services);
+        AddPage<RemindersPage, RemindersViewModel>(builder.Services);
         AddPage<MeasurementsPage, MeasurementsViewModel>(builder.Services);
         AddPage<MeasurementEntryPage, MeasurementEntryViewModel>(builder.Services);
         AddPage<ProgressPhotosPage, ProgressPhotosViewModel>(builder.Services);

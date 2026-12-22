@@ -107,7 +107,7 @@
 
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasArchivedTemplates}" Padding="4,0">
                 <Label Text="Mostrar fichas arquivadas" Style="{StaticResource Secondary}" VerticalOptions="Center" />
-                <Switch Grid.Column="1" IsToggled="{Binding ShowArchivedTemplates}" />
+                <Switch Grid.Column="1" IsToggled="{Binding ShowArchivedTemplates}" SemanticProperties.Description="Mostrar fichas arquivadas" />
             </Grid>
             <Label Text="Somente o programa ativo pode iniciar treinos. Alterações em fichas já utilizadas criam uma nova versão e preservam o histórico."
                    Style="{StaticResource Caption}" Margin="4,0" />

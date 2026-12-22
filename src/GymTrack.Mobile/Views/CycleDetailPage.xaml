@@ -69,7 +69,7 @@
                                         </Label.GestureRecognizers>
                                     </Label>
                                     <Label Text="{Binding Notes}" Style="{StaticResource Caption}" FontAttributes="Italic" IsVisible="{Binding HasNotes}" />
-                                    <Button Text="Ativar este programa" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" MinimumHeightRequest="38"
+                                    <Button Text="Ativar este programa" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" MinimumHeightRequest="44"
                                             Command="{Binding ActivateCommand}" IsVisible="{Binding CanActivate}" />
                                 </VerticalStackLayout>
                             </Grid>

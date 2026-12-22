@@ -62,6 +62,7 @@ public sealed partial class MeasurementsViewModel(AppServices services, BodyCirc
     [ObservableProperty] public partial bool HasSiteHistory { get; set; }
     [ObservableProperty] public partial bool HasSiteChart { get; set; }
     [ObservableProperty] public partial ISeries[] SiteSeries { get; set; } = [];
+    [ObservableProperty] public partial string SiteDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] SiteX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] SiteY { get; set; } = [];
     [ObservableProperty] public partial bool CanCompare { get; set; }
@@ -113,6 +114,8 @@ public sealed partial class MeasurementsViewModel(AppServices services, BodyCirc
         HasSiteChart = history.Count >= 2;
         SiteSeries = ChartFactory.Line(history.OrderBy(p => p.Date).Select(p => (p.Date.ToDateTime(TimeOnly.MinValue), (double)p.ValueCm)),
             Labels.Site(_selected), v => $"{v:0.#} cm");
+        SiteDescription = ChartText.Describe(Labels.Site(_selected), history.Select(p => new ChartPoint(p.Date, (double)p.ValueCm)), ChartPeriod.Day,
+            v => Labels.Centimeters((decimal)v));
         SiteX = ChartFactory.DateAxis(TimeSpan.FromDays(1), x => x.ToString("dd/MM", Labels.Culture));
         SiteY = ChartFactory.ValueAxis(v => $"{v:0.#}", null);
     }

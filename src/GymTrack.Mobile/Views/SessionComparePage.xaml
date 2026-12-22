@@ -48,7 +48,8 @@
                                                 <Grid ColumnDefinitions="64,*,*,28" ColumnSpacing="6">
                                                     <Label Text="{Binding Label}" Style="{StaticResource Caption}" VerticalOptions="Center" />
                                                     <Label Grid.Column="1" Text="{Binding Older}" Style="{StaticResource Secondary}" VerticalOptions="Center" />
-                                                    <Label Grid.Column="2" Text="{Binding Newer}" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                                                    <Label Grid.Column="2" Text="{Binding Newer}" FontFamily="InterSemiBold" VerticalOptions="Center"
+                                                           SemanticProperties.Description="{Binding NewerDescription}" />
                                                     <Label Grid.Column="3" Text="{Binding TrendIcon}" Style="{StaticResource Icon}" FontSize="18" TextColor="{Binding TrendColor}" />
                                                 </Grid>
                                             </DataTemplate>

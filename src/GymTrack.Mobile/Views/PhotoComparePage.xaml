@@ -21,13 +21,13 @@
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding HasComparison}">
                 <VerticalStackLayout Spacing="4">
                     <Border Style="{StaticResource Card}" Padding="0">
-                        <Image Source="{Binding FirstImage}" Aspect="AspectFit" HeightRequest="300" />
+                        <Image Source="{Binding FirstImage}" SemanticProperties.Description="{Binding FirstTitle, StringFormat='Foto: {0}'}" Aspect="AspectFit" HeightRequest="300" />
                     </Border>
                     <Label Text="{Binding FirstTitle}" Style="{StaticResource Caption}" HorizontalOptions="Center" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Grid.Column="1" Spacing="4">
                     <Border Style="{StaticResource Card}" Padding="0">
-                        <Image Source="{Binding SecondImage}" Aspect="AspectFit" HeightRequest="300" />
+                        <Image Source="{Binding SecondImage}" SemanticProperties.Description="{Binding SecondTitle, StringFormat='Foto: {0}'}" Aspect="AspectFit" HeightRequest="300" />
                     </Border>
                     <Label Text="{Binding SecondTitle}" Style="{StaticResource Caption}" HorizontalOptions="Center" />
                 </VerticalStackLayout>

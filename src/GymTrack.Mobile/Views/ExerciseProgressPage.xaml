@@ -32,7 +32,8 @@
                 <VerticalStackLayout Spacing="6">
                     <Label Text="{Binding ChartTitle}" Style="{StaticResource H3}" Margin="6,0" />
                     <lvc:CartesianChart HeightRequest="240" Series="{Binding Series}" XAxes="{Binding XAxes}" YAxes="{Binding YAxes}" TooltipPosition="Top"
-                                        IsVisible="{Binding HasChartData}" />
+                                        IsVisible="{Binding HasChartData}"
+                                SemanticProperties.Description="{Binding ChartDescription}" />
                     <Label Text="Sem dados para esta métrica no período selecionado." Style="{StaticResource Secondary}" Margin="6,20" HorizontalTextAlignment="Center"
                            IsVisible="{Binding ShowNoChartData}" />
                     <Label Text="{Binding ChartHint}" Style="{StaticResource Caption}" Margin="6,0" />

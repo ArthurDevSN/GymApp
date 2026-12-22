@@ -8,6 +8,7 @@ using GymTrack.Application.Models;
 using GymTrack.Application.Services;
 using GymTrack.Domain.Common;
 using GymTrack.Domain.Enums;
+using GymTrack.Domain.Services;
 using GymTrack.Infrastructure.Backup;
 using Microsoft.EntityFrameworkCore;
 
@@ -158,7 +159,7 @@ public class BackupTests
     }
 
     private sealed record AllCounts(int Profiles, int Programs, int Sessions, int Sets, int Weights, int Circumferences,
-        int ActivityDays, int ActivitySessions, int Water, int Cycles, int CyclePhases);
+        int ActivityDays, int ActivitySessions, int Water, int Cycles, int CyclePhases, int Reminders);
 
     private static async Task<AllCounts> AllCountsAsync(TestApp app)
     {
@@ -168,7 +169,7 @@ public class BackupTests
             await db.BodyMeasurements.IgnoreQueryFilters().CountAsync(), await db.BodyCircumferences.IgnoreQueryFilters().CountAsync(),
             await db.DailyHealthValues.IgnoreQueryFilters().CountAsync(), await db.ActivitySessions.IgnoreQueryFilters().CountAsync(),
             await db.WaterEntries.IgnoreQueryFilters().CountAsync(), await db.TrainingCycles.IgnoreQueryFilters().CountAsync(),
-            await db.TrainingCyclePhases.IgnoreQueryFilters().CountAsync());
+            await db.TrainingCyclePhases.IgnoreQueryFilters().CountAsync(), await db.Reminders.IgnoreQueryFilters().CountAsync());
     }
 
     /// <summary>
@@ -184,6 +185,7 @@ public class BackupTests
             6 => ["dailyHealthValues", "activitySessions", "importBatches", "healthConnections"],
             7 => ["foods", "profileFoodStates", "foodEntries", "favoriteMeals", "favoriteMealItems", "waterEntries"],
             8 => ["trainingCycles", "trainingCyclePhases"],
+            9 => ["reminders"],
             _ => []
         };
         (string List, string[] Properties)[] Columns(int from) => from switch
@@ -195,6 +197,7 @@ public class BackupTests
             8 => [("templateExercises", ["groupNumber"]),
                   ("sessionExercises", ["groupNumber", "replacedExerciseId", "replacedExerciseName"]),
                   ("profileSettings", ["barWeightKg", "availablePlatesKg", "warmupScheme", "warmupRestSeconds"])],
+            9 => [("profileSettings", ["dashboardCards", "dashboardIndicators"])],
             _ => []
         };
 
@@ -227,7 +230,7 @@ public class BackupTests
     }
 
     /// <summary>
-    /// Backups de versões anteriores do GymTrack (formatos 2 a 7, inclusive os gerados pelo antigo app para computador,
+    /// Backups de versões anteriores do GymTrack (formatos 2 a 8, inclusive os gerados pelo antigo app para computador,
     /// que usava este mesmo formato) não têm as listas nem as colunas criadas depois: continuam restaurando, com o que
     /// trazem, e o que não trazem não é inventado.
     /// </summary>
@@ -238,6 +241,7 @@ public class BackupTests
     [InlineData(5)]
     [InlineData(6)]
     [InlineData(7)]
+    [InlineData(8)]
     public async Task Backups_in_older_formats_still_restore_with_the_data_they_carry(int formatVersion)
     {
         await using var app = await TestApp.CreateAsync();
@@ -248,12 +252,15 @@ public class BackupTests
         await using (var db = app.CreateProfileDb())
         {
             (await db.Profiles.SingleAsync(p => p.Id == app.ProfileId)).ExperienceLevel = ExperienceLevel.Intermediate;
-            (await db.ProfileSettings.SingleAsync()).DailyStepGoal = 9000;
+            var current = await db.ProfileSettings.SingleAsync();
+            current.DailyStepGoal = 9000;
+            current.DashboardCards = DashboardLayout.Default.WithVisibility(DashboardCard.Steps, true).CardsValue; // formato 9
+            db.Reminders.Add(ReminderRules.CreateDefault(ReminderKind.Weight)); // formato 9
             await db.SaveChangesAsync();
         }
         await app.Get<SampleDataService>().LoadAsync(); // treinos, peso, medidas, atividade e água num perfil de exemplo
         var before = await AllCountsAsync(app);
-        Assert.True(before is { Profiles: 2, Weights: > 1, Circumferences: > 0, ActivityDays: > 0, ActivitySessions: > 0, Water: > 0, Cycles: > 0 });
+        Assert.True(before is { Profiles: 2, Weights: > 1, Circumferences: > 0, ActivityDays: > 0, ActivitySessions: > 0, Water: > 0, Cycles: > 0, Reminders: 1 });
 
         var path = await app.Get<IBackupService>().CreateBackupAsync(Path.Combine(app.Root, "export"));
         await RewriteAsFormatAsync(path, formatVersion);
@@ -269,8 +276,9 @@ public class BackupTests
             ActivityDays = formatVersion >= 6 ? before.ActivityDays : 0,
             ActivitySessions = formatVersion >= 6 ? before.ActivitySessions : 0,
             Water = formatVersion >= 7 ? before.Water : 0,
-            Cycles = 0, // os ciclos chegaram no formato 8
-            CyclePhases = 0
+            Cycles = formatVersion >= 8 ? before.Cycles : 0,
+            CyclePhases = formatVersion >= 8 ? before.CyclePhases : 0,
+            Reminders = 0 // os lembretes chegaram no formato 9
         }, await AllCountsAsync(app));
         await using (var db = app.CreateProfileDb())
         {
@@ -279,6 +287,8 @@ public class BackupTests
             var settings = await db.ProfileSettings.SingleAsync();
             (ExperienceLevel, int?) details = formatVersion >= 4 ? (ExperienceLevel.Intermediate, 9000) : (ExperienceLevel.NotInformed, null);
             Assert.Equal(details, (profile.ExperienceLevel, settings.DailyStepGoal));
+            Assert.Null(settings.DashboardCards); // antes do formato 9: o Início padrão
+            Assert.True(DashboardLayout.Parse(settings.DashboardCards, settings.DashboardIndicators).IsDefault);
             if (formatVersion >= 3)
             {
                 var weight = await db.BodyMeasurements.SingleAsync(m => m.WeightKg == 80m);

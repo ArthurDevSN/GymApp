@@ -13,7 +13,13 @@ public sealed partial class ChipItem(string label, int value, bool selected = fa
 {
     public string Label { get; } = label;
     public int Value { get; } = value;
-    [ObservableProperty] public partial bool IsSelected { get; set; } = selected;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(SpokenText))] public partial bool IsSelected { get; set; } = selected;
+
+    /// <summary>Nome lido pelos leitores de tela quando o rótulo é abreviado ("Seg" → "segunda").</summary>
+    public string? SpokenLabel { get; set; }
+
+    /// <summary>O que os leitores de tela dizem: o nome e, quando for o caso, que o chip está selecionado.</summary>
+    public string SpokenText => IsSelected ? $"{SpokenLabel ?? Label}, selecionado" : SpokenLabel ?? Label;
 
     /// <summary>Comando executado ao tocar (recebe o próprio chip como parâmetro).</summary>
     public System.Windows.Input.ICommand? TapCommand { get; set; }

@@ -10,7 +10,8 @@ namespace GymTrack.Mobile.Services;
 /// <summary>
 /// Abertura e troca de perfil no celular. Decide a primeira tela (criar o primeiro perfil, escolher o perfil ou
 /// digitar o PIN) e, ao entrar num perfil, aplica o tema dele, restaura o cronômetro dele, troca a janela por um
-/// AppShell novo (o Início do perfil, com todas as pilhas vazias) e atualiza a atividade da plataforma de saúde.
+/// AppShell novo (o Início do perfil, com todas as pilhas vazias), atualiza a atividade da plataforma de saúde e a agenda
+/// dos lembretes.
 /// </summary>
 public sealed class ProfileFlow(
     IServiceProvider services,
@@ -20,6 +21,7 @@ public sealed class ProfileFlow(
     SettingsService settings,
     RestTimerService timer,
     HealthFlow health,
+    ReminderScheduler reminders,
     INavigationService navigation,
     IDialogService dialogs)
 {
@@ -32,6 +34,8 @@ public sealed class ProfileFlow(
     public async Task StartAsync()
     {
         if (session.ProfileId is not null) await session.SignOutAsync();
+        // Depois de restaurar um backup, a agenda dos lembretes passa a ser a dos perfis restaurados.
+        reminders.RequestRefresh();
         await RouteAsync();
     }
 
@@ -39,10 +43,21 @@ public sealed class ProfileFlow(
     public Task RestartAsync() => StartAsync();
 
     /// <summary>
+    /// Refaz a agenda dos lembretes depois de criar ou renomear um perfil, ligar ou tirar o PIN ou carregar e remover o
+    /// exemplo: o texto dos avisos depende do nome, do PIN e de quantos perfis há no aparelho.
+    /// </summary>
+    public void RefreshReminders() => reminders.RequestRefresh();
+
+    /// <summary>
     /// Depois de excluir o perfil ativo (ou o perfil de exemplo em uso): o serviço já entrou no perfil usado mais
     /// recentemente ou, se ele tiver PIN, saiu do perfil. Abre o Início dele ou a escolha e o desbloqueio.
     /// </summary>
-    public Task ContinueAfterProfileChangeAsync() => session.ProfileId is null ? RouteAsync() : EnterAsync();
+    public Task ContinueAfterProfileChangeAsync()
+    {
+        // Os lembretes do perfil excluído saem da agenda mesmo que ninguém entre em outro perfil agora.
+        reminders.RequestRefresh();
+        return session.ProfileId is null ? RouteAsync() : EnterAsync();
+    }
 
     /// <summary>Lista de perfis da abertura ("Perguntar o perfil ao abrir" ou "Trocar de perfil" no desbloqueio).</summary>
     public Task ShowChooserAsync() => ShowAsync<ProfilesPage>(("mode", "choose"));
@@ -124,6 +139,8 @@ public sealed class ProfileFlow(
         });
         // Atividade do Health Connect/app Saúde, se este perfil estiver ligado neste aparelho.
         health.RefreshInBackground();
+        // Agenda dos lembretes de todos os perfis (o banco já está aberto).
+        reminders.Start();
     }
 
     private async Task RouteAsync()

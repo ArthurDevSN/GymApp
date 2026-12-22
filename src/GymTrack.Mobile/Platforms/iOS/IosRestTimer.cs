@@ -76,7 +76,10 @@ public sealed class IosRestTimerPlatform : IRestTimerPlatform
     }
 }
 
-/// <summary>Mostra o aviso e toca o som mesmo com o app aberto (por padrão o iOS só avisa em segundo plano).</summary>
+/// <summary>
+/// Mostra o aviso e toca o som mesmo com o app aberto (por padrão o iOS só avisa em segundo plano) e, no toque num
+/// lembrete, abre a tela do assunto (<see cref="ReminderNavigator"/>).
+/// </summary>
 public sealed class RestNotificationDelegate : UNUserNotificationCenterDelegate
 {
     public override void WillPresentNotification(UNUserNotificationCenter center, UNNotification notification,
@@ -86,7 +89,12 @@ public sealed class RestNotificationDelegate : UNUserNotificationCenterDelegate
                           | UNNotificationPresentationOptions.Sound);
 
     public override void DidReceiveNotificationResponse(UNUserNotificationCenter center, UNNotificationResponse response,
-        Action completionHandler) => completionHandler();
+        Action completionHandler)
+    {
+        if (response.IsDefaultAction && IosReminderPlatform.LinkFrom(response.Notification.Request) is { } link)
+            MainThread.BeginInvokeOnMainThread(() => ReminderNavigator.Receive(link));
+        completionHandler();
+    }
 }
 
 /// <summary>Autorização de notificações do iOS (pedida ao iniciar um treino ou ao ativar as notificações).</summary>

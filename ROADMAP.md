@@ -81,7 +81,7 @@ Diferença em relação ao plano: em vez de linhas "tipo de medida + valor" (`Me
 coluna por métrica (peso e gordura), para que a correção manual não precise manter pares de linhas. Outras medidas (cintura,
 braço...) entram depois como colunas novas ou tabela própria, com migração.
 
-## GymTrack 2.0 — fitness, saúde, nutrição e inteligência de treinamento (em andamento)
+## GymTrack 2.0 — fitness, saúde, nutrição e inteligência de treinamento (fases 1 a 7 entregues)
 
 Implementação por fases, na ordem das dependências. Cada fase só é marcada como entregue com migração (quando há dados novos),
 backup, telas do celular, documentação e os dois projetos de teste passando. As fases 1 a 5 também foram entregues no app para
@@ -94,8 +94,8 @@ computador, removido em seguida (veja "Só celular"): as menções a ele nessas 
 | 3 — Saúde | Atividade diária e atividades físicas (manual, CSV, Health Connect), Evolução › Atividade, integrações nos dois apps | **Entregue com pendências externas** (migração `AddDailyActivity`, backup formato 6): Health Connect compilado, ainda não executado num aparelho; HealthKit não implementado (exige Mac) |
 | 4 — Nutrição, hidratação e energia | Alimentos, refeições, metas × consumo, água, gasto basal e balanço energético | **Entregue** (migração `AddNutrition`, backup formato 7), sem biblioteca de alimentos pré-carregada até a decisão D9; telas do celular ainda não abertas num aparelho |
 | 5 — Inteligência de treinamento | Recuperação estimada por grupo muscular, platôs, deload opcional, progressão com RPE/RIR | **Entregue** (sem migração: tudo derivado do histórico); telas do celular ainda não abertas num aparelho |
-| 6 — Recursos avançados | Supersets/bi-sets, substituição temporária, aquecimento, anilhas, periodização | Pendente |
-| 7 — Experiência final | Cartões configuráveis no Início, relatórios PDF/CSV, avaliação de lembretes locais | Pendente |
+| 6 — Recursos avançados | Supersets/bi-sets, substituição temporária, aquecimento, anilhas, periodização | **Entregue** (migração `AddAdvancedTraining`, backup formato 8); telas do celular ainda não abertas num aparelho |
+| 7 — Experiência final | Cartões configuráveis no Início, relatórios semanal, mensal e anual em PDF e CSV, lembretes locais opcionais, acessibilidade | **Entregue com pendências externas** (migração `AddDashboardAndReminders`, backup formato 9): lembretes do iOS escritos, não compilados (exige Mac); telas, alarmes e leitores de tela ainda não verificados num aparelho |
 
 ### Fase 1 — perfis (entregue)
 
@@ -203,7 +203,60 @@ Regras, limites e exemplos em [docs/inteligencia-de-treino.md](docs/inteligencia
 - **Não verificado**: as telas do celular compilam com a validação de bindings (XamlC), mas não foram abertas num aparelho ou
   emulador; as do computador foram percorridas nos dois temas pelo teste de telas.
 - **Limitações**: os grupos secundários vêm do cadastro atual do exercício (as sessões não guardam os secundários); atividades
-  importadas e passos não entram na recuperação; o cartão de recuperação no Início fica para a fase 7 (cartões configuráveis).
+  importadas e passos não entram na recuperação; o cartão de recuperação no Início chegou na fase 7 (cartões configuráveis).
+
+### Fase 6 — recursos avançados do treino (entregue)
+
+Regras, limites e exemplos em [docs/recursos-avancados.md](docs/recursos-avancados.md).
+
+- **Grupos** (bi-set, superset, tri-set, série gigante e circuito): exercícios vizinhos com o mesmo `GroupNumber`, códigos A1,
+  A2…, tipo derivado do tamanho e dos músculos, descanso só no fim da rodada; juntar, separar e mover na ficha (numa ficha usada,
+  cria versão) e só no treino do dia.
+- **Troca de exercício só no treino**: sugestões do mesmo grupo muscular ordenadas por músculos secundários, equipamento, tipo,
+  lateralidade, favoritos e histórico (inclusive trocas anteriores); o histórico guarda o exercício feito e o planejado.
+- **Calculadoras**: séries de aquecimento em percentuais da carga (aplicáveis ao treino) e anilhas de cada lado da barra, com
+  barra, anilhas, etapas e descanso configuráveis por perfil.
+- **Periodização**: ciclos em fases (adaptação, hipertrofia, força, intensificação, recuperação e deload), com semanas,
+  programa associado (nunca ativado sozinho), calendário por semana, encerrar e retomar.
+- Migração `AddAdvancedTraining` (colunas anuláveis e duas tabelas); backup formato 8 (formatos 1 a 7 continuam aceitos).
+- **Não verificado**: as telas compilam com a validação de bindings (XamlC), mas não foram abertas num aparelho ou emulador.
+
+### Fase 7 — experiência final (entregue com pendências externas)
+
+Regras, limites e exemplos em [docs/inicio-relatorios-lembretes.md](docs/inicio-relatorios-lembretes.md).
+
+- **Início configurável**: 15 cartões — os 6 de antes (próximo treino, resumo, último treino, frequência, recordes recentes,
+  evolução de cargas) e treino do dia, passos, calorias consumidas, calorias ativas, saldo energético, consumo de água, peso
+  atual, evolução corporal e recuperação muscular. Cada perfil liga, desliga e ordena os cartões e escolhe de 1 a 6
+  informações prioritárias para o Resumo. O padrão é o Início de antes, e os cartões novos começam desligados. Cartão escondido
+  não é calculado; valor sem registro aparece como "—".
+- **Relatórios** semanal, mensal e anual em Evolução: treinos e consistência, séries por grupo muscular, recordes, evolução de
+  força, atividade, alimentação, água, corpo e medidas e metas diárias, com a comparação justa no período em andamento.
+  **PDF** gerado no próprio app, sem biblioteca nem serviço externo (fontes embutidas em subconjunto, texto pesquisável,
+  estrutura marcada para leitores de tela) e **CSV** com os mesmos números.
+- **Lembretes locais**, todos opcionais e desligados de início: treino, água, registro de peso, café da manhã, almoço,
+  jantar e resumo semanal. Contra o excesso: água de 2 em 2 a de 4 em 4 horas e no máximo 8 por dia; até 60 avisos em 7
+  dias; prioridade ao resumo, ao treino, ao peso e às refeições; o aviso do dia sai quando já não faz sentido. Perfis com PIN
+  recebem texto genérico. O toque abre a tela certa no perfil certo. No Android, alarmes inexatos (sem a permissão de alarme
+  exato) e reagendamento depois de religar o aparelho; no iOS, notificações locais de calendário. O cronômetro de descanso
+  continua com as regras de antes.
+- **Acessibilidade**: títulos marcados, ícones decorativos fora da leitura de tela, recordes, setas de tendência e séries
+  concluídas faladas, gráficos e calendário descritos em texto, dicas faladas nos campos, chips que dizem se estão
+  selecionados e áreas de toque de 44 nos controles pequenos do treino.
+- Migração `AddDashboardAndReminders` (duas colunas anuláveis e a tabela `Reminders`); backup formato 9 (formatos 1 a 8
+  continuam aceitos).
+- **Não verificado**:
+  - O código dos lembretes do iOS foi escrito, mas não compilado (sem Mac neste ambiente).
+  - As telas novas compilam com a validação de bindings (XamlC), mas não foram abertas num aparelho ou emulador.
+  - Os alarmes não foram disparados num aparelho real.
+  - A leitura com TalkBack e VoiceOver não foi testada.
+- **Limitações**:
+  - A agenda vale para até 7 dias e é renovada quando o app abre.
+  - No Android, os avisos podem chegar alguns minutos depois do horário.
+  - Só há lembretes para as três refeições principais.
+  - O aviso do resumo semanal não traz os números, só abre o relatório.
+  - Os gráficos são lidos só pela descrição em texto.
+  - O PDF não leva fotos de evolução.
 
 ## Só celular — remoção da versão para computador
 
@@ -244,19 +297,22 @@ andar em paralelo.
 1. **Testar em um celular real** (Android 10+). A interface foi conferida em emulador Android 12 com CPU emulada por software
    (lento, mas fiel ao layout); desempenho e cronômetro com tela bloqueada devem ser validados no aparelho. Num Android 14+,
    conferir também o Health Connect: pedido de permissões, tela de privacidade, atualização, histórico e dados do Samsung Health,
-   e abrir as telas de alimentação, água e balanço (fase 4) e de recuperação muscular (fase 5), que ainda não foram vistas num
-   aparelho.
+   e abrir as telas de alimentação, água e balanço (fase 4), de recuperação muscular (fase 5), dos grupos, trocas,
+   calculadoras e ciclos (fase 6) e do Início configurável, dos relatórios e dos lembretes (fase 7), que ainda não foram vistas
+   num aparelho. Nos lembretes, conferir o horário com a economia de bateria ligada, depois de religar o aparelho e o toque
+   que abre a tela certa.
 2. **Chave de assinatura própria** antes de usar o app no dia a dia (atualizações exigem a mesma chave — ver README).
 3. **Imagens reais dos exercícios** com licença verificável (domínio público, CC0/CC BY com atribuição real ou fotos próprias):
    arquivos em `Resources/Raw/media/bundled/exercises/` + entradas em `Seed/media-manifest.json` (incrementar `version`).
-4. **Acessibilidade**: revisão completa com TalkBack (descrições em todos os botões de ícone, títulos de seção, resumo textual dos gráficos).
+4. **Acessibilidade**: a fase 7 marcou títulos, ícones, gráficos, campos e chips; falta percorrer o app com TalkBack e VoiceOver
+   num aparelho, avaliar áreas de toque de 48 dp no Android (hoje 44) e a navegação ponto a ponto nos gráficos.
 5. **Usar o peso do usuário nos exercícios com peso corporal** (o histórico de peso existe desde a 1.5): volume e 1RM corretos
    em exercícios com peso corporal, peso corporal + carga e assistidos. É mudança de regra: exige decidir como tratar os
    treinos antigos (por exemplo, guardar no snapshot da sessão o peso vigente no dia) e recalcular os recordes.
 6. **Exportar/importar uma ficha isolada** (JSON) para compartilhar treinos.
-7. Supersets/bi-sets (agrupamento de exercícios na ficha e na execução, fase 6 do 2.0) e "repetir uma sessão anterior" como
-   treino livre.
-8. **iOS**: gerar e testar em um Mac/iPhone (fluxo completo de treino, cronômetro com tela bloqueada, backup pelo app Arquivos);
+7. "Repetir uma sessão anterior" como treino livre (os supersets e bi-sets chegaram na fase 6 do 2.0).
+8. **iOS**: gerar e testar em um Mac/iPhone (fluxo completo de treino, cronômetro com tela bloqueada, backup pelo app Arquivos,
+   lembretes locais e o toque neles, PDF dos relatórios);
    depois, Live Activities para mostrar a contagem regressiva na tela de bloqueio (extensão em Swift) e layout para iPad.
 9. **Modelo compilado do EF Core** (`dotnet ef dbcontext optimize --precompile-queries`) antes de migrar para o .NET 11,
    quando o iOS passa a usar o runtime CoreCLR e o interpretador Mono deixa de existir.
@@ -283,6 +339,8 @@ andar em paralelo.
 - Restaurar um backup substitui **todos** os perfis do destino; ainda não é possível restaurar ou mesclar um único perfil.
 - As colunas antigas de preferências e da camada pessoal dos exercícios continuam no banco, sem uso, até uma migração de
   limpeza aprovada à parte.
+- Lembretes: a agenda cobre até 7 dias e é renovada ao abrir o app; sem abrir o GymTrack por mais tempo, os avisos param. No
+  Android, os alarmes são inexatos (alguns minutos de atraso; mais com a economia de bateria de alguns fabricantes).
 
 Da 1.0.0:
 

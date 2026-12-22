@@ -10,10 +10,12 @@ public partial class AppShell : Shell
 {
     private static bool _routesRegistered;
 
-    public AppShell()
+    public AppShell(Services.ReminderNavigator reminders)
     {
         InitializeComponent();
         RegisterRoutes();
+        // Aberto pelo toque num lembrete: a tela do assunto entra depois do Início do perfil.
+        Loaded += (_, _) => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(250), () => _ = reminders.OpenPendingAsync());
     }
 
     /// <summary>As rotas são globais: os AppShell criados nas trocas de perfil não as registram de novo.</summary>
@@ -33,7 +35,8 @@ public partial class AppShell : Shell
                      typeof(PhotoComparePage), typeof(ActivityDayPage), typeof(ActivitySessionPage), typeof(HealthIntegrationPage),
                      typeof(FoodDiaryPage), typeof(FoodsPage), typeof(FoodEditPage), typeof(FoodEntryPage), typeof(MealsPage),
                      typeof(NutritionDetailsPage), typeof(HydrationPage), typeof(EnergyBalancePage), typeof(RecoveryPage),
-                     typeof(ExerciseSubstitutePage), typeof(CalculatorsPage), typeof(CyclesPage), typeof(CycleDetailPage), typeof(CycleEditPage)
+                     typeof(ExerciseSubstitutePage), typeof(CalculatorsPage), typeof(CyclesPage), typeof(CycleDetailPage), typeof(CycleEditPage),
+                     typeof(HomeCustomizePage), typeof(ReportsPage), typeof(RemindersPage)
                  })
             Routing.RegisterRoute(page.Name, page);
     }

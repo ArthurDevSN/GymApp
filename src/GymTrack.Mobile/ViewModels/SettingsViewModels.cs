@@ -149,6 +149,12 @@ public sealed partial class SettingsViewModel(
     private Task OpenDailyGoals() => Navigation.GoToAsync(nameof(DailyGoalsPage));
 
     [RelayCommand]
+    private Task OpenHomeCustomize() => Navigation.GoToAsync(nameof(HomeCustomizePage));
+
+    [RelayCommand]
+    private Task OpenReminders() => Navigation.GoToAsync(nameof(RemindersPage));
+
+    [RelayCommand]
     private Task OpenCalculators() => Navigation.GoToAsync(nameof(CalculatorsPage));
 
     [RelayCommand]
@@ -193,6 +199,7 @@ public sealed partial class SettingsViewModel(
                 "Carregar"))
             return;
         var sampleProfileId = await samples.LoadAsync();
+        profileFlow.RefreshReminders();
         HasSampleData = true;
         ShowLoadSample = false;
         await profileFlow.OfferSampleProfileAsync(sampleProfileId);
@@ -207,6 +214,7 @@ public sealed partial class SettingsViewModel(
             return;
         var before = profileSession.ProfileId;
         await samples.RemoveAsync();
+        profileFlow.RefreshReminders();
         await Dialogs.ToastAsync("Dados de exemplo removidos");
         // Removido o perfil de exemplo em uso: o app entra no perfil usado antes dele (ou pede o PIN).
         if (profileSession.ProfileId != before)
@@ -220,7 +228,7 @@ public sealed partial class SettingsViewModel(
 
     [RelayCommand]
     private Task ShowLicenses() => Dialogs.AlertAsync("Licenças e créditos",
-        "• Fonte Inter — SIL Open Font License 1.1 (The Inter Project Authors)\n" +
+        "• Fonte Inter — SIL Open Font License 1.1 (The Inter Project Authors), também embutida nos relatórios em PDF\n" +
         "• Material Design Icons — Apache 2.0 (Pictogrammers)\n" +
         "• .NET MAUI, EF Core, Microsoft.Data.Sqlite, CommunityToolkit — MIT\n" +
         "• SQLite — domínio público · SQLitePCLRaw — Apache 2.0\n" +
@@ -235,7 +243,8 @@ public sealed partial class SettingsViewModel(
     private Task ShowPrivacy() => Dialogs.AlertAsync("Privacidade",
         "O GymTrack funciona 100% offline: não exige cadastro, login, assinatura ou internet, e não possui telemetria nem publicidade. " +
         "O aplicativo nem solicita permissão de acesso à internet. Seus dados ficam apenas neste aparelho e só saem dele quando você exporta um backup ou CSV. " +
-        "Dados de saúde só são lidos se você ligar a integração em Evolução › Atividade › Integrações, e só as categorias que você escolher.");
+        "Dados de saúde só são lidos se você ligar a integração em Evolução › Atividade › Integrações, e só as categorias que você escolher. " +
+        "Os lembretes são opcionais e agendados no próprio aparelho, sem nenhum servidor.");
 }
 
 public sealed partial class ImageViewerViewModel(AppServices services) : BaseViewModel(services), IQueryAttributable

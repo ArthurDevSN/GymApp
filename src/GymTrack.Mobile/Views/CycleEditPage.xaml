@@ -16,7 +16,7 @@
 
             <Label Text="Início" Style="{StaticResource Overline}" Margin="0,8,0,0" />
             <Border Style="{StaticResource Field}">
-                <DatePicker Date="{Binding StartDate}" Format="dd/MM/yyyy" />
+                <DatePicker Date="{Binding StartDate}" SemanticProperties.Hint="Início do ciclo" Format="dd/MM/yyyy" />
             </Border>
 
             <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,0">

@@ -12,7 +12,7 @@
         <VerticalStackLayout Padding="16,8,16,32" Spacing="8">
             <Label Text="Data" Style="{StaticResource Overline}" Margin="0,6,0,0" />
             <Border Style="{StaticResource Field}">
-                <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                <DatePicker Date="{Binding Date}" SemanticProperties.Hint="Data" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
             </Border>
             <Label Text="{Binding DayTitle}" Style="{StaticResource Caption}" />
 

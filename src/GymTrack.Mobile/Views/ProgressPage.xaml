@@ -11,6 +11,12 @@
             Title="Evolução">
 
     <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Relatórios" Command="{Binding OpenReportsCommand}">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.Report}" Size="24"
+                                 Color="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
         <ToolbarItem Text="Configurações" Command="{Binding OpenSettingsCommand}">
             <ToolbarItem.IconImageSource>
                 <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.CogOutline}" Size="24"
@@ -41,6 +47,21 @@
 
             <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding Stats}" BindableLayout.ItemTemplate="{StaticResource StatTemplate}" Margin="0,0,0,-10" />
 
+            <!-- Relatórios semanal, mensal e anual (todos os dados do perfil, com PDF e CSV) -->
+            <Border Style="{StaticResource Card}" Padding="14,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenReportsCommand}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Label Text="{x:Static h:Icons.Report}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="Relatórios" FontFamily="InterSemiBold" />
+                        <Label Text="Semana, mês e ano comparados com o período anterior: treinos, recordes, força, atividade, alimentação e corpo" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+
             <!-- Recuperação muscular estimada, sugestões para o próximo treino, deload e tendência (sempre as últimas semanas) -->
             <Border Style="{StaticResource Card}" Padding="14,12">
                 <Border.GestureRecognizers>
@@ -63,13 +84,15 @@
             <Border Style="{StaticResource Card}" Padding="10,14">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Volume de treino" Style="{StaticResource Overline}" Margin="6,0" />
-                    <lvc:CartesianChart HeightRequest="200" Series="{Binding VolumeSeries}" XAxes="{Binding VolumeX}" YAxes="{Binding VolumeY}" TooltipPosition="Top" />
+                    <lvc:CartesianChart HeightRequest="200" Series="{Binding VolumeSeries}" XAxes="{Binding VolumeX}" YAxes="{Binding VolumeY}" TooltipPosition="Top"
+                                SemanticProperties.Description="{Binding VolumeDescription}" />
                 </VerticalStackLayout>
             </Border>
             <Border Style="{StaticResource Card}" Padding="10,14">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Frequência de treinos" Style="{StaticResource Overline}" Margin="6,0" />
-                    <lvc:CartesianChart HeightRequest="170" Series="{Binding FrequencySeries}" XAxes="{Binding FrequencyX}" YAxes="{Binding FrequencyY}" TooltipPosition="Top" />
+                    <lvc:CartesianChart HeightRequest="170" Series="{Binding FrequencySeries}" XAxes="{Binding FrequencyX}" YAxes="{Binding FrequencyY}" TooltipPosition="Top"
+                                SemanticProperties.Description="{Binding FrequencyDescription}" />
                 </VerticalStackLayout>
             </Border>
 
@@ -181,7 +204,8 @@
                         <VerticalStackLayout Spacing="4">
                             <Label Text="{Binding WeightChartTitle}" Style="{StaticResource Overline}" Margin="6,0" />
                             <lvc:CartesianChart HeightRequest="200" Series="{Binding WeightSeries}" XAxes="{Binding WeightX}" YAxes="{Binding WeightY}"
-                                                TooltipPosition="Top" IsVisible="{Binding HasWeightChart}" />
+                                                TooltipPosition="Top" IsVisible="{Binding HasWeightChart}"
+                                SemanticProperties.Description="{Binding WeightDescription}" />
                             <Label Text="Nenhum peso registrado no período selecionado." Style="{StaticResource Caption}" Margin="6,4"
                                    IsVisible="{Binding ShowNoWeightInRange}" />
                             <Label Text="Linha contínua: peso de cada dia · tracejada: tendência" Style="{StaticResource Caption}" Margin="6,4,6,0"
@@ -221,7 +245,8 @@
                     <Border Style="{StaticResource Card}" Padding="10,14" IsVisible="{Binding HasBodyFatChart}">
                         <VerticalStackLayout Spacing="4">
                             <Label Text="Gordura corporal (%)" Style="{StaticResource Overline}" Margin="6,0" />
-                            <lvc:CartesianChart HeightRequest="170" Series="{Binding BodyFatSeries}" XAxes="{Binding BodyFatX}" YAxes="{Binding BodyFatY}" TooltipPosition="Top" />
+                            <lvc:CartesianChart HeightRequest="170" Series="{Binding BodyFatSeries}" XAxes="{Binding BodyFatX}" YAxes="{Binding BodyFatY}" TooltipPosition="Top"
+                                SemanticProperties.Description="{Binding BodyFatDescription}" />
                         </VerticalStackLayout>
                     </Border>
 
@@ -271,7 +296,8 @@
                         <VerticalStackLayout Spacing="4">
                             <Label Text="Passos por dia" Style="{StaticResource Overline}" Margin="6,0" />
                             <lvc:CartesianChart HeightRequest="190" Series="{Binding StepsSeries}" XAxes="{Binding StepsX}" YAxes="{Binding StepsY}"
-                                                TooltipPosition="Top" IsVisible="{Binding HasStepsChart}" />
+                                                TooltipPosition="Top" IsVisible="{Binding HasStepsChart}"
+                                SemanticProperties.Description="{Binding StepsDescription}" />
                             <Label Text="Nenhum passo nos últimos 30 dias." Style="{StaticResource Caption}" Margin="6,4"
                                    IsVisible="{Binding HasStepsChart, Converter={StaticResource Not}}" />
                         </VerticalStackLayout>
@@ -279,7 +305,8 @@
                     <Border Style="{StaticResource Card}" Padding="10,14" IsVisible="{Binding HasEnergyChart}">
                         <VerticalStackLayout Spacing="4">
                             <Label Text="Energia ativa por dia (kcal)" Style="{StaticResource Overline}" Margin="6,0" />
-                            <lvc:CartesianChart HeightRequest="170" Series="{Binding EnergySeries}" XAxes="{Binding EnergyX}" YAxes="{Binding EnergyY}" TooltipPosition="Top" />
+                            <lvc:CartesianChart HeightRequest="170" Series="{Binding EnergySeries}" XAxes="{Binding EnergyX}" YAxes="{Binding EnergyY}" TooltipPosition="Top"
+                                SemanticProperties.Description="{Binding EnergyDescription}" />
                             <Label Text="{Binding EnergyExplanation}" Style="{StaticResource Caption}" Margin="6,4,6,0" />
                         </VerticalStackLayout>
                     </Border>
@@ -395,7 +422,8 @@
                         <VerticalStackLayout Spacing="4">
                             <Label Text="Calorias por dia registrado" Style="{StaticResource Overline}" Margin="6,0" />
                             <lvc:CartesianChart HeightRequest="190" Series="{Binding CaloriesSeries}" XAxes="{Binding CaloriesX}" YAxes="{Binding CaloriesY}"
-                                                TooltipPosition="Top" IsVisible="{Binding HasCaloriesChart}" />
+                                                TooltipPosition="Top" IsVisible="{Binding HasCaloriesChart}"
+                                SemanticProperties.Description="{Binding CaloriesDescription}" />
                             <Label Text="Nenhum alimento registrado nos últimos 30 dias." Style="{StaticResource Caption}" Margin="6,4"
                                    IsVisible="{Binding HasCaloriesChart, Converter={StaticResource Not}}" />
                         </VerticalStackLayout>

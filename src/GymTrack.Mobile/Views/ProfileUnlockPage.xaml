@@ -17,7 +17,7 @@
                 <Border Style="{StaticResource Avatar}" WidthRequest="88" HeightRequest="88" StrokeShape="RoundRectangle 44" HorizontalOptions="Center">
                     <Grid>
                         <Label Text="{Binding Initials}" Style="{StaticResource AvatarInitials}" FontSize="30" />
-                        <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                        <Image Source="{Binding Photo}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
                     </Grid>
                 </Border>
                 <Label Text="{Binding Name}" Style="{StaticResource H2}" HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" />

@@ -84,7 +84,7 @@
                 </Grid>
 
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,8,0,0" IsVisible="{Binding HasEntries}">
-                    <CheckBox IsChecked="{Binding UpdateEntries}" VerticalOptions="Center" />
+                    <CheckBox IsChecked="{Binding UpdateEntries}" SemanticProperties.Description="{Binding UpdateEntriesText}" VerticalOptions="Center" />
                     <Label Grid.Column="1" Text="{Binding UpdateEntriesText}" VerticalOptions="Center" />
                 </Grid>
                 <Label Text="Sem marcar, os registros já feitos continuam com os valores da época em que foram registrados (o histórico não muda sozinho)."

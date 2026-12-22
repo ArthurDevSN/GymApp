@@ -32,12 +32,15 @@
         <Setter Property="FontFamily" Value="InterRegular" />
     </Style>
 
+    <!-- Títulos são cabeçalhos para os leitores de tela (navegação por títulos). -->
     <Style x:Key="H1" TargetType="Label">
+        <Setter Property="SemanticProperties.HeadingLevel" Value="Level1" />
         <Setter Property="FontFamily" Value="InterExtraBold" />
         <Setter Property="FontSize" Value="28" />
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
     </Style>
     <Style x:Key="H2" TargetType="Label">
+        <Setter Property="SemanticProperties.HeadingLevel" Value="Level1" />
         <Setter Property="FontFamily" Value="InterBold" />
         <Setter Property="FontSize" Value="21" />
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
@@ -48,6 +51,7 @@
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
     </Style>
     <Style x:Key="SectionTitle" TargetType="Label">
+        <Setter Property="SemanticProperties.HeadingLevel" Value="Level2" />
         <Setter Property="FontFamily" Value="InterBold" />
         <Setter Property="FontSize" Value="17" />
         <Setter Property="Margin" Value="4,8,4,0" />
@@ -79,7 +83,13 @@
         <Setter Property="FontFamily" Value="InterSemiBold" />
         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccentText}, Dark={StaticResource DarkAccentText}}" />
     </Style>
+    <!--
+      Ícone ao lado de um texto só enfeita: fica fora da leitura de tela (senão o leitor anuncia um caractere sem nome).
+      Ícone que sozinho informa algo (recorde, série concluída) recebe SemanticProperties.Description e
+      AutomationProperties.IsInAccessibleTree="True" na própria tela.
+    -->
     <Style x:Key="Icon" TargetType="Label">
+        <Setter Property="AutomationProperties.IsInAccessibleTree" Value="False" />
         <Setter Property="FontFamily" Value="MDI" />
         <Setter Property="FontSize" Value="22" />
         <Setter Property="VerticalTextAlignment" Value="Center" />

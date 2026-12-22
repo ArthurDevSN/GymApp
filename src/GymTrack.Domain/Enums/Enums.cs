@@ -384,3 +384,21 @@ public enum CyclePhaseKind
     Recovery = 5,
     Deload = 6
 }
+
+/// <summary>Tipo de lembrete local (todos opcionais e desligados até a pessoa ligar). Gravado no banco: não renumere.</summary>
+public enum ReminderKind
+{
+    Workout = 1,
+    Water = 2,
+    Weight = 3,
+    Meal = 4,
+    WeeklySummary = 5
+}
+
+/// <summary>Período de um relatório.</summary>
+public enum ReportPeriod
+{
+    Week = 1,
+    Month = 2,
+    Year = 3
+}

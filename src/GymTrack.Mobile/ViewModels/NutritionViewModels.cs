@@ -900,6 +900,7 @@ public sealed partial class NutritionDetailsViewModel(AppServices services, Nutr
     [ObservableProperty] public partial IReadOnlyList<StatItem> HistoryStats { get; set; } = [];
     [ObservableProperty] public partial bool HasHistoryChart { get; set; }
     [ObservableProperty] public partial ISeries[] CaloriesSeries { get; set; } = [];
+    [ObservableProperty] public partial string CaloriesDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] CaloriesX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] CaloriesY { get; set; } = [];
 
@@ -933,6 +934,8 @@ public sealed partial class NutritionDetailsViewModel(AppServices services, Nutr
         HistoryStats = stats;
         HasHistoryChart = history.Days.Count > 0;
         CaloriesSeries = ChartFactory.Columns(history.Days.Select(d => (double)d.Totals.Energy.Amount), "Calorias", v => NutritionText.Kcal((decimal)v));
+        CaloriesDescription = ChartText.Describe("Calorias por dia registrado", history.Days.Select(d => new ChartPoint(d.Date, (double)d.Totals.Energy.Amount)),
+            ChartPeriod.Day, v => NutritionText.Kcal((decimal)v));
         CaloriesX = ChartFactory.LabelAxis(history.Days.Select(d => d.Date.ToString("dd/MM", Labels.Culture)).ToList());
         CaloriesY = ChartFactory.ValueAxis(v => $"{v:0}");
     }

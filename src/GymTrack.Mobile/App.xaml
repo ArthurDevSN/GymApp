@@ -18,26 +18,32 @@
             <toolkit:IsStringNotNullOrEmptyConverter x:Key="HasText" />
 
             <!-- Chip selecionável compartilhado (filtros, dias, grupos musculares) -->
+            <!--
+              Chip: o espaço até o próximo chip também recebe o toque (área de 44 de altura sem mudar o desenho) e o leitor
+              de tela diz o nome e se está selecionado.
+            -->
             <DataTemplate x:Key="ChipTemplate" x:DataType="vm:ChipItem">
-                <Border Padding="14,8" Margin="0,0,6,6" StrokeShape="RoundRectangle 16" StrokeThickness="0" MinimumHeightRequest="36"
-                        BackgroundColor="{AppThemeBinding Light={StaticResource LightSurfaceAlt}, Dark={StaticResource DarkSurfaceAlt}}">
-                    <Border.Triggers>
-                        <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
-                            <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
-                        </DataTrigger>
-                    </Border.Triggers>
-                    <Border.GestureRecognizers>
+                <Grid Padding="0,0,6,6" SemanticProperties.Description="{Binding SpokenText}">
+                    <Grid.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding TapCommand}" CommandParameter="{Binding .}" />
-                    </Border.GestureRecognizers>
-                    <Label Text="{Binding Label}" FontFamily="InterSemiBold" FontSize="14" VerticalOptions="Center"
-                           TextColor="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}">
-                        <Label.Triggers>
-                            <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
-                                <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                    </Grid.GestureRecognizers>
+                    <Border Padding="14,8" StrokeShape="RoundRectangle 16" StrokeThickness="0" MinimumHeightRequest="38"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource LightSurfaceAlt}, Dark={StaticResource DarkSurfaceAlt}}">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
                             </DataTrigger>
-                        </Label.Triggers>
-                    </Label>
-                </Border>
+                        </Border.Triggers>
+                        <Label Text="{Binding Label}" FontFamily="InterSemiBold" FontSize="14" VerticalOptions="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource OnAccent}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Border>
+                </Grid>
             </DataTemplate>
 
             <!-- Cartão de sessão compartilhado (histórico, calendário, comparação) -->

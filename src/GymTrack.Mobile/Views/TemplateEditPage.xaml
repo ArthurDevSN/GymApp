@@ -74,7 +74,7 @@
                             </Border>
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="4">
                                 <Border Style="{StaticResource Thumb}" WidthRequest="48" HeightRequest="48">
-                                    <Image Source="{Binding Image}" Aspect="AspectFill" />
+                                    <Image Source="{Binding Image}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" />
                                 </Border>
                                 <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Margin="4,0,0,0">
                                     <HorizontalStackLayout Spacing="6">
@@ -95,11 +95,11 @@
                                     <Label Text="Séries" Style="{StaticResource Caption}" />
                                     <Border Style="{StaticResource Field}" Padding="0">
                                         <Grid ColumnDefinitions="40,*,40">
-                                            <Button Text="{x:Static h:Icons.Minus}" Style="{StaticResource IconButton}" WidthRequest="40" Command="{Binding DecrementSetsCommand}" />
-                                            <Entry Grid.Column="1" Text="{Binding SetsText}" Style="{StaticResource NumberEntry}">
+                                            <Button Text="{x:Static h:Icons.Minus}" Style="{StaticResource IconButton}" WidthRequest="40" Command="{Binding DecrementSetsCommand}" SemanticProperties.Description="Menos uma série" />
+                                            <Entry Grid.Column="1" Text="{Binding SetsText}" SemanticProperties.Hint="Séries" Style="{StaticResource NumberEntry}">
                                                 <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                             </Entry>
-                                            <Button Grid.Column="2" Text="{x:Static h:Icons.Plus}" Style="{StaticResource IconButton}" WidthRequest="40" Command="{Binding IncrementSetsCommand}" />
+                                            <Button Grid.Column="2" Text="{x:Static h:Icons.Plus}" Style="{StaticResource IconButton}" WidthRequest="40" Command="{Binding IncrementSetsCommand}" SemanticProperties.Description="Mais uma série" />
                                         </Grid>
                                     </Border>
                                 </VerticalStackLayout>
@@ -107,11 +107,11 @@
                                     <Label Text="Repetições" Style="{StaticResource Caption}" />
                                     <Border Style="{StaticResource Field}" Padding="4,0">
                                         <Grid ColumnDefinitions="*,Auto,*">
-                                            <Entry Text="{Binding RepsMinText}" Style="{StaticResource NumberEntry}" Placeholder="8">
+                                            <Entry Text="{Binding RepsMinText}" SemanticProperties.Hint="Repetições, mínimo" Style="{StaticResource NumberEntry}" Placeholder="8">
                                                 <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                             </Entry>
                                             <Label Grid.Column="1" Text="–" VerticalOptions="Center" Style="{StaticResource Secondary}" />
-                                            <Entry Grid.Column="2" Text="{Binding RepsMaxText}" Style="{StaticResource NumberEntry}" Placeholder="12">
+                                            <Entry Grid.Column="2" Text="{Binding RepsMaxText}" SemanticProperties.Hint="Repetições, máximo" Style="{StaticResource NumberEntry}" Placeholder="12">
                                                 <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                             </Entry>
                                         </Grid>
@@ -120,7 +120,7 @@
                                 <VerticalStackLayout Grid.Column="1" Spacing="3" IsVisible="{Binding UsesDuration}">
                                     <Label Text="Duração (s)" Style="{StaticResource Caption}" />
                                     <Border Style="{StaticResource Field}" Padding="4,0">
-                                        <Entry Text="{Binding DurationText}" Style="{StaticResource NumberEntry}" Placeholder="60">
+                                        <Entry Text="{Binding DurationText}" SemanticProperties.Hint="Duração em segundos" Style="{StaticResource NumberEntry}" Placeholder="60">
                                             <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                         </Entry>
                                     </Border>
@@ -128,7 +128,7 @@
                                 <VerticalStackLayout Grid.Column="2" Spacing="3" IsVisible="{Binding ShowRest}">
                                     <Label Text="{Binding RestLabel}" Style="{StaticResource Caption}" LineBreakMode="TailTruncation" />
                                     <Border Style="{StaticResource Field}" Padding="4,0">
-                                        <Entry Text="{Binding RestText}" Style="{StaticResource NumberEntry}" Placeholder="90">
+                                        <Entry Text="{Binding RestText}" SemanticProperties.Hint="{Binding RestLabel}" Style="{StaticResource NumberEntry}" Placeholder="90">
                                             <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                         </Entry>
                                     </Border>
@@ -141,7 +141,7 @@
                                 <VerticalStackLayout Spacing="3" IsVisible="{Binding UsesWeight}">
                                     <Label Text="{Binding WeightLabel}" Style="{StaticResource Caption}" />
                                     <Border Style="{StaticResource Field}" Padding="4,0">
-                                        <Entry Text="{Binding WeightText}" Style="{StaticResource NumberEntry}" Placeholder="—">
+                                        <Entry Text="{Binding WeightText}" SemanticProperties.Hint="{Binding WeightLabel}" Style="{StaticResource NumberEntry}" Placeholder="—">
                                             <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                         </Entry>
                                     </Border>
@@ -149,7 +149,7 @@
                                 <VerticalStackLayout Grid.Column="1" Spacing="3">
                                     <Label Text="Aquecimento (séries)" Style="{StaticResource Caption}" />
                                     <Border Style="{StaticResource Field}" Padding="4,0">
-                                        <Entry Text="{Binding WarmupText}" Style="{StaticResource NumberEntry}" Placeholder="0">
+                                        <Entry Text="{Binding WarmupText}" SemanticProperties.Hint="Séries de aquecimento" Style="{StaticResource NumberEntry}" Placeholder="0">
                                             <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                         </Entry>
                                     </Border>

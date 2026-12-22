@@ -22,7 +22,7 @@
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                     <Border Style="{StaticResource Thumb}" WidthRequest="48" HeightRequest="48">
-                        <Image Source="{Binding Planned.Image}" Aspect="AspectFill" />
+                        <Image Source="{Binding Planned.Image}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" />
                     </Border>
                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                         <Label Text="{Binding Planned.Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />
@@ -60,7 +60,7 @@
                         </Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                             <Border Style="{StaticResource Thumb}" WidthRequest="54" HeightRequest="54">
-                                <Image Source="{Binding Image}" Aspect="AspectFill" />
+                                <Image Source="{Binding Image}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                 <Label Text="{Binding Name}" FontFamily="InterSemiBold" LineBreakMode="TailTruncation" />

@@ -21,20 +21,7 @@ public sealed class BodyCircumferenceService(IUnitOfWorkFactory uowFactory, IClo
     {
         await using var uow = await uowFactory.CreateAsync();
         var rows = Preferred(await uow.BodyCircumferences.ListAsync(ct));
-        var sites = Sites.Select(site =>
-        {
-            var history = rows.Where(r => r.Site == site).OrderBy(r => r.MeasuredOn).ToList();
-            if (history.Count == 0) return new CircumferenceSiteSummary(site, null, null, null, null, null, 0);
-            var last = history[^1];
-            return new CircumferenceSiteSummary(
-                site,
-                last.ValueCm,
-                last.MeasuredOn,
-                history.Count >= 2 ? last.ValueCm - history[^2].ValueCm : null,
-                history.Count >= 2 ? last.ValueCm - history[0].ValueCm : null,
-                history[0].MeasuredOn,
-                history.Count);
-        }).ToList();
+        var sites = SiteSummaries(rows);
         var days = rows.GroupBy(r => r.MeasuredOn)
             .OrderByDescending(g => g.Key)
             .Select(ToDay)
@@ -151,7 +138,25 @@ public sealed class BodyCircumferenceService(IUnitOfWorkFactory uowFactory, IClo
     }
 
     /// <summary>Um valor por dia e local: o digitado prevalece sobre o importado (nunca são somados).</summary>
-    private static List<BodyCircumference> Preferred(IEnumerable<BodyCircumference> rows) =>
+    /// <summary>Situação de cada local: última medida e variações em relação à anterior e à primeira (todas as medidas, uma por local e dia).</summary>
+    internal static IReadOnlyList<CircumferenceSiteSummary> SiteSummaries(IReadOnlyList<BodyCircumference> preferred) =>
+        Sites.Select(site =>
+        {
+            var history = preferred.Where(r => r.Site == site).OrderBy(r => r.MeasuredOn).ToList();
+            if (history.Count == 0) return new CircumferenceSiteSummary(site, null, null, null, null, null, 0);
+            var last = history[^1];
+            return new CircumferenceSiteSummary(
+                site,
+                last.ValueCm,
+                last.MeasuredOn,
+                history.Count >= 2 ? last.ValueCm - history[^2].ValueCm : null,
+                history.Count >= 2 ? last.ValueCm - history[0].ValueCm : null,
+                history[0].MeasuredOn,
+                history.Count);
+        }).ToList();
+
+    /// <summary>Uma medida por local e dia (a digitada prevalece sobre a importada, sem somar).</summary>
+    internal static List<BodyCircumference> Preferred(IEnumerable<BodyCircumference> rows) =>
         rows.GroupBy(r => (r.MeasuredOn, r.Site))
             .Select(g => g.OrderBy(r => r.Source == DataSource.Manual ? 0 : 1).ThenByDescending(r => r.UpdatedAt).First())
             .ToList();

@@ -32,6 +32,15 @@ public sealed class BackupFlow(
         return await ShareOrSaveAsync(path, "text/csv", title);
     }
 
+    /// <summary>Grava o PDF e oferece salvar ou compartilhar.</summary>
+    public async Task<bool> SharePdfAsync(byte[] content, string name, string title)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(FileSystem.CacheDirectory, "exports")).FullName;
+        var path = Path.Combine(folder, $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}.pdf");
+        await File.WriteAllBytesAsync(path, content);
+        return await ShareOrSaveAsync(path, "application/pdf", title);
+    }
+
     public async Task<bool> ShareOrSaveAsync(string path, string mime, string title)
     {
         var save = exporter.SaveOptionLabel;

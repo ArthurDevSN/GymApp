@@ -70,6 +70,13 @@ public sealed class ProfileSettings : Entity, IProfileOwned
     /// <summary>Descanso entre as séries de aquecimento, em segundos.</summary>
     public int? WarmupRestSeconds { get; set; }
 
+    // Tela inicial configurável (nulos = padrão; formato e regras em Services.DashboardLayout).
+    /// <summary>Ordem e visibilidade dos cartões do Início ("next-workout;summary;-steps").</summary>
+    public string? DashboardCards { get; set; }
+
+    /// <summary>Indicadores do cartão Resumo, em ordem ("week-sessions;steps").</summary>
+    public string? DashboardIndicators { get; set; }
+
     public DateTime UpdatedAt { get; set; }
 
     /// <summary>Metas fora das faixas aceitas (vazio = todas válidas).</summary>
@@ -82,7 +89,7 @@ public sealed class ProfileSettings : Entity, IProfileOwned
 
     /// <summary>
     /// Copia as preferências de outro perfil (um perfil novo começa com as do perfil que o criou).
-    /// As metas diárias são pessoais e não são copiadas.
+    /// As metas diárias, a tela inicial e os lembretes são pessoais e não são copiados.
     /// </summary>
     public void CopyPreferencesFrom(ProfileSettings other)
     {

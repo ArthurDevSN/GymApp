@@ -317,6 +317,53 @@ Regras, limites e exemplos em [docs/recursos-avancados.md](docs/recursos-avancad
 - **Dados**: migração `AddAdvancedTraining` (colunas anuláveis e duas tabelas novas; nada é recriado), backup formato 8,
   CSV do histórico com `Grupo` e `No lugar de`, dados de exemplo com um bi-set, um superset e um ciclo de 12 semanas.
 
+### Início, relatórios, lembretes e acessibilidade (GymTrack 2.0, fase 7)
+Regras, limites e exemplos em [docs/inicio-relatorios-lembretes.md](docs/inicio-relatorios-lembretes.md). Resumo da arquitetura:
+
+- **Início configurável**: `DashboardLayout` (`Domain/Services/Dashboard.cs`) é o catálogo de cartões e indicadores com chaves
+  de texto estáveis (o número do enum nunca é gravado), as operações de mostrar, esconder e mover e duas leituras — tolerante
+  para o que está no banco, estrita (`IsValid`) para o backup. O padrão reproduz o Início de antes da fase 7. O layout fica em
+  duas colunas de `ProfileSettings` (`DashboardCards`, `DashboardIndicators`; nulo = padrão). `DashboardService.GetHomeAsync`
+  monta `HomeData`: o treino de sempre (`DashboardData`) mais `HomeCards`, em que cada cartão novo só é calculado quando está
+  visível. Os cartões reaproveitam as regras de cada área (fonte única por dia na atividade, `NutritionTotals`, tendência do
+  peso, `MuscleRecoveryCalculator`, `CyclePlanner`) e nada é gravado. Textos em `Text/HomeText.cs`; telas `DashboardPage`
+  (cartões por `DataTemplateSelector`) e `HomeCustomizePage`.
+- **Relatórios**: `ReportPeriods` (Domain) define semana, mês e ano, o trecho comparado (no período em andamento, os mesmos
+  primeiros dias do anterior), a navegação e as partes dos gráficos. `ReportService.BuildAsync` monta o `PeriodReport` na
+  hora, a partir do histórico do perfil ativo, com a regra de cada tela de origem; `ReportText.Document` transforma o
+  relatório em `ReportDocument` (seções, linhas, notas e gráfico de barras), o mesmo conteúdo para a tela, o PDF e o CSV
+  (`ReportCsv`). Tela `ReportsPage` (Evolução › Relatórios).
+- **PDF sem dependências**: `Infrastructure/Reports` gera o PDF em C# puro: `PdfDocument` (objetos, xref, fontes Type 0/CID
+  com `ToUnicode`, estrutura marcada `StructTreeRoot` com H1, H2, P e Figure, artefatos, `Lang` pt-BR, `DisplayDocTitle`) e
+  `TrueTypeFont` (leitura do TTF, medidas, quebra de linha e subconjunto que mantém os ids dos glifos e os componentes, com
+  as somas de verificação refeitas). As Inter vêm de `Mobile/Resources/Fonts` como recursos embutidos do Infrastructure
+  (link no csproj, sem cópia). Contrato `IReportPdfRenderer` (Application); `BackupFlow.SharePdfAsync` grava o arquivo e
+  oferece salvá-lo no aparelho ou compartilhá-lo, como os CSV.
+- **Lembretes**: `Reminder` (tabela pessoal, `IProfileOwned`) e `Domain/Services/Reminders.cs` — `ReminderRules` (padrões,
+  validação também usada pelo backup, horários do dia), `ReminderPlanner` (próximos 7 dias, o que já foi feito hoje, limite
+  de 60 com prioridade) e `ReminderFacts` (o que o perfil registrou hoje). `ReminderService` (Application) grava as
+  configurações e monta o plano de **todos os perfis** (`CreateForProfileAsync`), com texto genérico para perfis com PIN;
+  `ReminderLink` leva perfil, tipo, refeição e dia no aviso. No Mobile, `ReminderScheduler` junta pedidos seguidos numa
+  execução só, fora da thread da interface, e entrega o plano a `IReminderPlatform` (vazio se as notificações não estão
+  permitidas); `ReminderNavigator` guarda o toque por até 10 minutos e abre a tela quando o perfil certo está ativo.
+  - Android (`Platforms/Android/AndroidReminders.cs`): um `AlarmManager.SetAndAllowWhileIdle` (inexato, `RTC_WAKEUP`) por
+    aviso, com até 60 vagas fixas para cancelar tudo de uma vez; o plano fica em `reminder-plan.json` (pasta privada) para o
+    `ReminderReceiver` montar a notificação (canal "Lembretes", visibilidade privada, ícone `ic_stat_reminder`) e o
+    `ReminderRescheduleReceiver` refazer os alarmes depois de religar, atualizar o app ou mudar o relógio. O toque chega à
+    `MainActivity` (`OnCreate`/`OnNewIntent`).
+  - iOS (`Platforms/iOS/IosReminders.cs`): `UNCalendarNotificationTrigger` por aviso (identificadores `gymtrack.reminder.N`,
+    trocados por inteiro a cada plano); o toque é lido no `RestNotificationDelegate` do cronômetro. Não compilado neste
+    ambiente.
+  - O plano é refeito ao entrar num perfil, ao voltar ao app e ao sair dele (`Window.Resumed`/`Stopped`), ao mudar um
+    lembrete, ao criar ou renomear um perfil, ligar ou tirar o PIN, carregar ou remover o exemplo
+    (`ProfileFlow.RefreshReminders`) e depois de restaurar um backup ou trocar e excluir perfis. Tela `RemindersPage` (Configurações › Lembretes).
+- **Acessibilidade**: títulos dos estilos `H1`/`H2`/`SectionTitle` como cabeçalhos; ícones do estilo `Icon` fora da árvore de
+  acessibilidade, com descrição só nos que informam algo; `ChartText` (Application) descreve gráficos e o calendário de
+  treinos em texto; `Labels.Performance`, `Labels.SetName` e `Labels.WeekDayName` dão nomes falados às setas, séries e dias;
+  campos com `SemanticProperties.Hint`; chips com `SpokenText` e área de toque de 44.
+- **Dados**: migração `AddDashboardAndReminders` (duas colunas anuláveis em `ProfileSettings` e a tabela `Reminders`), backup
+  formato 9. Os relatórios, o PDF e os cartões não gravam nada.
+
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
 (maior carga, maior 1RM estimado — Epley até 12 repetições —, maior volume na sessão, mais repetições por carga,
@@ -366,6 +413,13 @@ da última série. A duração desconta o tempo pausado.
   destaque nativo (cursor, calendário); no iOS, a cor de destaque da janela é um dourado dinâmico (claro/escuro).
 - Interface pensada para uma mão: alvos de toque ≥ 44 dp, botão de conclusão de série à direita, campos numéricos com seleção total ao focar,
   cronômetro fixo na parte inferior, tela mantida ligada durante o treino.
+- Acessibilidade (MAUI 10, Android e iOS): `SemanticProperties.HeadingLevel` nos estilos de título; o estilo `Icon` tira os
+  glifos da leitura de tela (`AutomationProperties.IsInAccessibleTree=False`) e um ícone que informa algo sozinho recebe
+  `SemanticProperties.Description` e `IsInAccessibleTree="True"`. `Entry`, `DatePicker` e `TimePicker` usam
+  `SemanticProperties.Hint`, não `Description`: no Android o MAUI põe a descrição também no texto do campo editável (o
+  TalkBack leria "descrição, valor" e atrapalharia a edição), enquanto a dica vai só para o `HintText` do nó. `Switch`,
+  `CheckBox`, botões só com ícone e imagens usam `Description`. Gráficos e desenhos em código descrevem o conteúdo em texto
+  (`ChartText`) ou saem da leitura quando o texto ao lado já traz os dados.
 
 ### Imagens dos exercícios
 - Todas as mídias ficam em disco (`AppData/media`): `bundled/` (copiadas do pacote na primeira execução de cada versão) e `user/` (importadas).
@@ -393,7 +447,7 @@ da última série. A duração desconta o tempo pausado.
 - `ExerciseMedia.MediaType` já prevê GIF e vídeo (os GIFs da biblioteca não são registros próprios: acompanham a imagem pelo manifesto).
 
 ### Backup
-- `.zip` com **todos os perfis** (formato 8): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
+- `.zip` com **todos os perfis** (formato 9): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
   `data.json` (todas as tabelas, serializadas com *source generation* — sem navegações) e `media/user/*` (imagens importadas,
   fotos de perfil e fotos de evolução). PINs e códigos de recuperação viajam como hash.
 - Restauração: valida formato, versão (rejeita backups de versões mais novas), integridade (hash) e consistência referencial —
@@ -406,7 +460,8 @@ da última série. A duração desconta o tempo pausado.
   os do formato 3 (antes das metas), com experiência "não informada" e sem metas; os do formato 4 (antes da evolução corporal),
   sem medidas, fotos, composição nem observações; os do formato 5 (antes da atividade), sem atividade, importações e ligações
   com plataformas de saúde; os do formato 6 (antes da alimentação), sem alimentos, diário, refeições favoritas e água; os do
-  formato 7 (antes dos recursos avançados), sem grupos, trocas de exercício, configuração das calculadoras e ciclos. Uma ligação restaurada em outro aparelho fica inativa até ser refeita (o identificador da
+  formato 7 (antes dos recursos avançados), sem grupos, trocas de exercício, configuração das calculadoras e ciclos; os do
+  formato 8 (antes da fase 7), com o Início padrão e sem lembretes. Uma ligação restaurada em outro aparelho fica inativa até ser refeita (o identificador da
   instalação não confere e as permissões do sistema não vão no backup). Cada fase que acrescenta dados ao backup sobe
   o `CurrentFormatVersion`, para que uma versão antiga do app recuse um backup que não saberia restaurar por inteiro.
   A criptografia opcional do backup com senha está prevista para antes da etapa 4.
@@ -442,6 +497,8 @@ da última série. A duração desconta o tempo pausado.
 |---|---|---|
 | Cronômetro fora do app | Serviço em primeiro plano + notificação com contagem | Notificação local agendada para o término |
 | Permissão de notificações | `POST_NOTIFICATIONS` (Android 13+) | `UNUserNotificationCenter` (`IosNotifications`) |
+| Lembretes | `AlarmManager` inexato + `ReminderReceiver`; reagendados por `ReminderRescheduleReceiver` (`RECEIVE_BOOT_COMPLETED`) | `UNCalendarNotificationTrigger` (o sistema guarda os pendentes); **não compilado** neste ambiente |
+| PDF e CSV dos relatórios | Como os outros CSV: `Downloads/GymTrack` ou compartilhamento | Como os outros CSV: Arquivos › GymTrack ou compartilhamento |
 | Salvar backup/CSV no aparelho | MediaStore → `Downloads/GymTrack` | Pasta Documentos, visível em Arquivos › No meu iPhone › GymTrack |
 | Pasta de dados | `FileSystem.AppDataDirectory`, `allowBackup=false` | `Library/GymTrack`, excluída do backup do iCloud |
 | Ajustes visuais nativos | Sem sublinhado nos campos | Sem borda nos campos, barra "OK" no teclado numérico, busca sem fundo |
@@ -469,7 +526,7 @@ da última série. A duração desconta o tempo pausado.
 - **IntegrationTests**: app completo com SQLite em arquivo (DI real): migrações e seed, reabertura sem perda, restrições do banco,
   biblioteca, programas, versionamento, preservação do histórico ao trocar/arquivar/excluir programas e renomear exercícios,
   registro de séries, recuperação após "fechamento inesperado", pausas, recordes (detecção e recálculo), dashboard,
-  backup/restauração (ida e volta, arquivos inválidos, adulterados, falha no meio da restauração e backups dos formatos 2 a 7
+  backup/restauração (ida e volta, arquivos inválidos, adulterados, falha no meio da restauração e backups dos formatos 2 a 8
   de versões anteriores — inclusive os do antigo app para computador —, simulados a partir de um backup atual, que restauram
   só com o que trazem), dados de exemplo e CSV.
   Peso (`BodyMeasurementTests`): registro, correção e exclusão com horário local ↔ UTC, mensagens em kg e lb, último registro
@@ -523,19 +580,29 @@ da última série. A duração desconta o tempo pausado.
   inconsistentes) e dados de exemplo. Nos testes de unidade: `ExerciseGroupingTests`, `GroupSequenceTests`,
   `SubstitutionRankerTests`, `WarmupTests`, `PlateCalculatorTests` (100 kg na barra de 20 kg = 25 + 15 de cada lado),
   `LoadingSettingsTests`, `CyclePlannerTests` e `GroupedTemplateTests`.
+  Início, relatórios e lembretes: `HomeTests` (Início padrão sem calcular cartões escondidos, cartões visíveis com os dados
+  de hoje e vazio quando nada foi registrado, layout por perfil e validado, backup do formato 9 com layout e lembretes, que
+  saem com o perfil, e recusa de layouts e lembretes inválidos), `ReportTests` (mês parcial comparado com os mesmos dias,
+  documento e CSV com os mesmos números, semana do perfil e meses do ano, navegação e outros perfis fora), `ReportPdfTests`
+  (PDF bem formado com fontes embutidas, texto e marcação; subconjunto da fonte com ids, componentes e somas de verificação;
+  período sem dados numa página; quebra de linha dentro da largura) e `ReminderTests` (padrões desligados e gravados só ao
+  mudar; plano de todos os perfis, texto genérico com PIN e o que já foi feito hoje; limite com a água nas vagas que
+  sobram). Nos testes de unidade: `DashboardLayoutTests`, `HomeTextTests`, `ReminderRulesTests`, `ReminderTextTests`,
+  `ReportPeriodsTests`, `ReportTextTests` e `AccessibilityTextTests` (descrições dos gráficos e do calendário, nomes falados
+  das setas, séries e dias).
 
 ## Pontos de extensão (preparados)
 
 - `IUnitOfWorkFactory`/repositórios isolam o EF Core — um backend ASP.NET Core ou sincronização pode ser adicionado como outra implementação.
 - GUIDs v7, `CreatedAt/UpdatedAt` e backup completo em JSON facilitam sincronização com Google Drive.
-- `IRestTimerPlatform`, `IFileExporter` e `IHealthDataProvider` têm implementações para Android e iOS; não há versão
+- `IRestTimerPlatform`, `IFileExporter`, `IHealthDataProvider` e `IReminderPlatform` têm implementações para Android e iOS; não há versão
   genérica de reserva (o `MauiProgram` dá erro de compilação em outro alvo). O app é só para celular.
 - `ExerciseMedia` preparado para GIF/vídeo; `ProfileSettings`, `DeviceSettings` e o schema aceitam novas colunas via migrações.
 - Perfis com `ProfileId` em toda tabela pessoal: dados novos entram como tabelas pessoais (`IProfileOwned`), já cobertas por
   filtro, backup e exclusão, como o peso (`BodyMeasurements`) entrou na etapa 2, as medidas e fotos na fase 2, a atividade
   (`DailyHealthValues`, `ActivitySessions`, `ImportBatches`, `HealthConnections`) na fase 3 e a alimentação e a água
-  (`ProfileFoodStates`, `FoodEntries`, `FavoriteMeals`, `FavoriteMealItems`, `WaterEntries`) na fase 4 e os ciclos
-  (`TrainingCycles`, `TrainingCyclePhases`) na fase 6.
+  (`ProfileFoodStates`, `FoodEntries`, `FavoriteMeals`, `FavoriteMealItems`, `WaterEntries`) na fase 4, os ciclos
+  (`TrainingCycles`, `TrainingCyclePhases`) na fase 6 e os lembretes (`Reminders`) na fase 7.
 - Biblioteca de alimentos: `Foods` com `OwnerProfileId` nulo e `SeedKey` já aceita itens versionados, como a biblioteca de
   exercícios (seeder por `SeedKey`, sem tocar na camada pessoal). Falta só a fonte de dados com licença compatível.
   Micronutrientes: colunas anuláveis novas em `Foods` e `FoodEntries` e um valor novo em `Nutrient`.

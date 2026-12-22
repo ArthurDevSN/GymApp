@@ -28,7 +28,7 @@
                     <Picker ItemsSource="{Binding MealNames}" SelectedIndex="{Binding MealIndex}" Title="Refeição" />
                 </Border>
                 <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}">
-                    <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                    <DatePicker Date="{Binding Date}" SemanticProperties.Hint="Dia" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
                 </Border>
             </Grid>
 

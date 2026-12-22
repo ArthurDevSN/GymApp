@@ -107,6 +107,9 @@ internal sealed class BackupData
     /// <summary>Fases dos ciclos (formato 8 em diante).</summary>
     public List<TrainingCyclePhase> TrainingCyclePhases { get; set; } = [];
 
+    /// <summary>Lembretes locais (formato 9 em diante).</summary>
+    public List<Reminder> Reminders { get; set; } = [];
+
     /// <summary>Estado do aparelho (no formato 1, a linha única de configurações com as preferências).</summary>
     public DeviceSettings? Settings { get; set; }
 }
@@ -176,10 +179,11 @@ public sealed class BackupService(
     /// 6: atividade diária, atividades físicas, registro de importações e ligações com plataformas de saúde ·
     /// 7: alimentos, diário alimentar, refeições favoritas e hidratação ·
     /// 8: grupos de exercícios (superset, bi-set…), substituições no treino, calculadoras de aquecimento e de anilhas e
-    /// ciclos de treinamento.
+    /// ciclos de treinamento ·
+    /// 9: cartões da tela inicial (ordem, visibilidade e indicadores do resumo) e lembretes locais.
     /// Um app mais antigo recusa backups de formato mais novo (não descarta em silêncio os dados que não conhece).
     /// </summary>
-    public const int CurrentFormatVersion = 8;
+    public const int CurrentFormatVersion = 9;
 
     /// <summary>Nome do perfil que recebe os dados de antes dos perfis (igual ao da migração AddProfiles).</summary>
     public const string MainProfileName = "Perfil principal";
@@ -233,6 +237,7 @@ public sealed class BackupService(
             WaterEntries = await db.WaterEntries.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             TrainingCycles = await db.TrainingCycles.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             TrainingCyclePhases = await db.TrainingCyclePhases.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
+            Reminders = await db.Reminders.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct),
             Settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(ct)
         };
 
@@ -332,6 +337,7 @@ public sealed class BackupService(
                 await db.WaterEntries.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.ProfileFoodStates.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.Foods.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.Reminders.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.TrainingCyclePhases.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.TrainingCycles.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.SessionSets.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
@@ -378,6 +384,7 @@ public sealed class BackupService(
                 db.WaterEntries.AddRange(data.WaterEntries);
                 db.TrainingCycles.AddRange(data.TrainingCycles);
                 db.TrainingCyclePhases.AddRange(data.TrainingCyclePhases);
+                db.Reminders.AddRange(data.Reminders);
                 if (data.Settings is not null) db.Settings.Add(data.Settings);
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
@@ -559,6 +566,7 @@ public sealed class BackupService(
         Require(d.Profiles.All(p => !string.IsNullOrWhiteSpace(p.Name)), "perfil sem nome");
         Require(d.Profiles.All(p => Enum.IsDefined(p.Goal) && Enum.IsDefined(p.ExperienceLevel) && Enum.IsDefined(p.BiologicalSex)), "dados do perfil inválidos");
         Require(d.ProfileSettings.All(s => !s.InvalidGoals().Any()), "meta diária fora da faixa aceita");
+        Require(d.ProfileSettings.All(s => DashboardLayout.IsValid(s.DashboardCards, s.DashboardIndicators)), "cartões da tela inicial inválidos");
         var exercises = Ids(d.Exercises, x => x.Id, "exercícios");
         var programs = Ids(d.Programs, x => x.Id, "programas");
         var templates = Ids(d.Templates, x => x.Id, "fichas");
@@ -587,6 +595,7 @@ public sealed class BackupService(
         Ids(d.WaterEntries, x => x.Id, "hidratação");
         var cycles = Ids(d.TrainingCycles, x => x.Id, "ciclos de treinamento");
         Ids(d.TrainingCyclePhases, x => x.Id, "fases dos ciclos");
+        Ids(d.Reminders, x => x.Id, "lembretes");
         Require(d.Exercises.All(e => !string.IsNullOrWhiteSpace(e.Name) && groups.Contains(e.PrimaryMuscleGroupId)), "exercício sem nome ou grupo muscular");
         Require(d.ExerciseSecondaryMuscles.All(s => exercises.Contains(s.ExerciseId) && groups.Contains(s.MuscleGroupId)), "grupo muscular secundário inconsistente");
         Require(d.ExerciseMedia.All(m => exercises.Contains(m.ExerciseId) && !string.IsNullOrWhiteSpace(m.Path)), "mídia sem exercício");
@@ -686,6 +695,10 @@ public sealed class BackupService(
                                                                          && g.Sum(x => x.Weeks) <= CyclePlanner.MaxTotalWeeks),
             "ciclo de treinamento inválido");
 
+        // Mesmas regras das restrições de Reminders (e de ReminderRules): um por tipo e perfil; na alimentação, um por refeição.
+        Require(d.Reminders.All(ReminderRules.IsValid)
+                && d.Reminders.GroupBy(r => (r.ProfileId, r.Kind, r.Meal)).All(g => g.Count() == 1), "lembrete inválido");
+
         // Perfis: cada linha pessoal tem um dono existente, e os filhos ficam no perfil do pai.
         static bool Owned<T>(IEnumerable<T> rows, HashSet<Guid> profiles) where T : IProfileOwned => rows.All(r => profiles.Contains(r.ProfileId));
         Require(Owned(d.Programs, profiles) && Owned(d.Templates, profiles) && Owned(d.TemplateVersions, profiles)
@@ -698,7 +711,8 @@ public sealed class BackupService(
                 && Owned(d.HealthConnections, profiles) && Owned(d.ProfileFoodStates, profiles)
                 && Owned(d.FoodEntries, profiles) && Owned(d.FavoriteMeals, profiles)
                 && Owned(d.FavoriteMealItems, profiles) && Owned(d.WaterEntries, profiles)
-                && Owned(d.TrainingCycles, profiles) && Owned(d.TrainingCyclePhases, profiles), "registro sem perfil");
+                && Owned(d.TrainingCycles, profiles) && Owned(d.TrainingCyclePhases, profiles)
+                && Owned(d.Reminders, profiles), "registro sem perfil");
         Require(d.Exercises.All(e => e.OwnerProfileId is null || profiles.Contains(e.OwnerProfileId.Value))
                 && d.ExerciseMedia.All(m => m.OwnerProfileId is null || profiles.Contains(m.OwnerProfileId.Value))
                 && d.Foods.All(f => f.OwnerProfileId is null || profiles.Contains(f.OwnerProfileId.Value)), "exercício, mídia ou alimento de perfil inexistente");
@@ -807,6 +821,7 @@ public sealed class BackupService(
         ["favoriteMeals"] = d.FavoriteMeals.Count,
         ["waterEntries"] = d.WaterEntries.Count,
         ["trainingCycles"] = d.TrainingCycles.Count,
+        ["reminders"] = d.Reminders.Count,
         ["media"] = media
     };
 

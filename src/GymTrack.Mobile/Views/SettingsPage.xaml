@@ -24,7 +24,7 @@
                     <Border Style="{StaticResource Avatar}" WidthRequest="48" HeightRequest="48" StrokeShape="RoundRectangle 24">
                         <Grid>
                             <Label Text="{Binding Profile.Initials}" Style="{StaticResource AvatarInitials}" />
-                            <Image Source="{Binding Profile.Photo}" Aspect="AspectFill" IsVisible="{Binding Profile.HasPhoto}" />
+                            <Image Source="{Binding Profile.Photo}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" IsVisible="{Binding Profile.HasPhoto}" />
                         </Grid>
                     </Border>
                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -49,9 +49,23 @@
                         <Label Grid.Column="1" Text="Metas diárias" Style="{StaticResource RowLabel}" />
                         <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
                     </Grid>
+                    <BoxView Style="{StaticResource Divider}" />
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,8">
+                        <Grid.GestureRecognizers><TapGestureRecognizer Command="{Binding OpenHomeCustomizeCommand}" /></Grid.GestureRecognizers>
+                        <Label Text="{x:Static h:Icons.Dashboard}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="Tela inicial" Style="{StaticResource RowLabel}" />
+                        <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                    </Grid>
+                    <BoxView Style="{StaticResource Divider}" />
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,8">
+                        <Grid.GestureRecognizers><TapGestureRecognizer Command="{Binding OpenRemindersCommand}" /></Grid.GestureRecognizers>
+                        <Label Text="{x:Static h:Icons.Bell}" Style="{StaticResource IconAccent}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="Lembretes" Style="{StaticResource RowLabel}" />
+                        <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                    </Grid>
                 </VerticalStackLayout>
             </Border>
-            <Label Text="Tema, unidades, metas, cronômetro e feedback valem só para o perfil em uso." Style="{StaticResource Caption}" Margin="4,0" />
+            <Label Text="Tema, unidades, metas, tela inicial, lembretes, cronômetro e feedback valem só para o perfil em uso." Style="{StaticResource Caption}" Margin="4,0" />
 
             <Label Text="Aparência" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource Card}" Padding="14,6">
@@ -86,15 +100,15 @@
                     <BoxView Style="{StaticResource Divider}" />
                     <Grid ColumnDefinitions="*,Auto" Padding="0,8">
                         <Label Text="Mostrar campo RPE" Style="{StaticResource RowLabel}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding ShowRpe}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding ShowRpe}" SemanticProperties.Description="Mostrar campo RPE" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Padding="0,8">
                         <Label Text="Mostrar campo RIR" Style="{StaticResource RowLabel}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding ShowRir}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding ShowRir}" SemanticProperties.Description="Mostrar campo RIR" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Padding="0,8">
                         <Label Text="Manter tela ligada durante o treino" Style="{StaticResource RowLabel}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding KeepScreenOn}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding KeepScreenOn}" SemanticProperties.Description="Manter tela ligada durante o treino" />
                     </Grid>
                     <BoxView Style="{StaticResource Divider}" />
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,10">
@@ -114,15 +128,15 @@
                 <VerticalStackLayout>
                     <Grid ColumnDefinitions="*,Auto" Padding="0,8">
                         <Label Text="Iniciar descanso ao concluir série" Style="{StaticResource RowLabel}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding AutoStartRestTimer}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding AutoStartRestTimer}" SemanticProperties.Description="Iniciar descanso ao concluir série" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Padding="0,8">
                         <Label Text="Som ao fim do descanso" Style="{StaticResource RowLabel}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding SoundEnabled}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding SoundEnabled}" SemanticProperties.Description="Som ao fim do descanso" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Padding="0,8">
                         <Label Text="Vibração ao fim do descanso" Style="{StaticResource RowLabel}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding VibrationEnabled}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding VibrationEnabled}" SemanticProperties.Description="Vibração ao fim do descanso" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Padding="0,8">
                         <VerticalStackLayout>
@@ -130,11 +144,11 @@
                             <Label Text="{OnPlatform Default='Contagem regressiva na tela de bloqueio', iOS='Aviso do sistema no fim do descanso, mesmo com a tela bloqueada'}"
                                    Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
-                        <Switch Grid.Column="1" IsToggled="{Binding NotificationsEnabled}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding NotificationsEnabled}" SemanticProperties.Description="Notificações do cronômetro de descanso" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Padding="0,8">
                         <Label Text="Feedback tátil nos toques" Style="{StaticResource RowLabel}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding HapticsEnabled}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding HapticsEnabled}" SemanticProperties.Description="Feedback tátil nos toques" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>

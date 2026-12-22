@@ -1,4 +1,5 @@
 using GymTrack.Application.Common;
+using GymTrack.Application.Models;
 using GymTrack.Application.Services;
 using GymTrack.Mobile.Views;
 
@@ -49,6 +50,23 @@ public sealed class ImagePickerService
         var extension = Path.GetExtension(file.FileName);
         return (memory, string.IsNullOrWhiteSpace(extension) ? ".jpg" : extension);
     }
+}
+
+/// <summary>
+/// Lembretes locais no sistema do aparelho (<see cref="ReminderScheduler"/>). Android: alarmes inexatos, sem a permissão de
+/// alarme exato, que publicam a notificação na hora e são refeitos depois de religar o aparelho; iOS: notificações locais
+/// agendadas pelo calendário. Implementações em Platforms/Android e Platforms/iOS.
+/// </summary>
+public interface IReminderPlatform
+{
+    /// <summary>As notificações do app estão permitidas (no Android, também o canal dos lembretes).</summary>
+    Task<bool> AreAllowedAsync();
+
+    /// <summary>Troca tudo o que está agendado por esta agenda; vazia, cancela todos os lembretes.</summary>
+    Task ReplaceAsync(IReadOnlyList<PlannedReminder> plan);
+
+    /// <summary>Abre as configurações de notificação do app no sistema.</summary>
+    void OpenSettings();
 }
 
 public sealed class NotificationPermissionService

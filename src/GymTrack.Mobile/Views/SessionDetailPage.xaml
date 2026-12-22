@@ -57,7 +57,7 @@
                             <VerticalStackLayout Spacing="8">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                     <Border Style="{StaticResource Thumb}" WidthRequest="48" HeightRequest="48">
-                                        <Image Source="{Binding Image}" Aspect="AspectFill" />
+                                        <Image Source="{Binding Image}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" />
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                                         <Label Text="{Binding GroupText}" FontFamily="InterSemiBold" FontSize="12" IsVisible="{Binding IsGrouped}"
@@ -90,11 +90,14 @@
                                                         <Label Text="{Binding Text}" FontFamily="InterSemiBold" />
                                                         <Label Text="{Binding Extra}" Style="{StaticResource Caption}" IsVisible="{Binding Extra, Converter={StaticResource HasText}}" />
                                                     </VerticalStackLayout>
-                                                    <Label Grid.Column="2" Text="{x:Static h:Icons.Trophy}" Style="{StaticResource IconAccent}" FontSize="18" IsVisible="{Binding IsRecord}" />
-                                                    <Label Grid.Column="3" Text="{x:Static h:Icons.Check}" Style="{StaticResource IconAccent}" FontSize="18">
+                                                    <Label Grid.Column="2" Text="{x:Static h:Icons.Trophy}" Style="{StaticResource IconAccent}" FontSize="18" IsVisible="{Binding IsRecord}"
+                                                           SemanticProperties.Description="Recorde" AutomationProperties.IsInAccessibleTree="True" />
+                                                    <Label Grid.Column="3" Text="{x:Static h:Icons.Check}" Style="{StaticResource IconAccent}" FontSize="18"
+                                                           SemanticProperties.Description="Série concluída" AutomationProperties.IsInAccessibleTree="True">
                                                         <Label.Triggers>
                                                             <DataTrigger TargetType="Label" Binding="{Binding Completed}" Value="False">
                                                                 <Setter Property="Text" Value="{x:Static h:Icons.Close}" />
+                                                                <Setter Property="SemanticProperties.Description" Value="Série não concluída" />
                                                                 <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightDanger}, Dark={StaticResource Danger}}" />
                                                             </DataTrigger>
                                                         </Label.Triggers>

@@ -3,8 +3,9 @@
 GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, 100% offline.
 É só para celular: Android é a prioridade e o iOS continua compatível. A antiga versão para computador (Avalonia) foi removida.
 Leia também [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), para recuperação, platô, deload e progressão,
-[docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md) e, para grupos (bi-set, superset), troca de exercício no treino,
-calculadoras de aquecimento e anilhas e periodização, [docs/recursos-avancados.md](docs/recursos-avancados.md).
+[docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md), para grupos (bi-set, superset), troca de exercício no treino,
+calculadoras de aquecimento e anilhas e periodização, [docs/recursos-avancados.md](docs/recursos-avancados.md) e, para o Início
+configurável, os relatórios (PDF e CSV), os lembretes e a acessibilidade, [docs/inicio-relatorios-lembretes.md](docs/inicio-relatorios-lembretes.md).
 
 ## Regras do projeto
 
@@ -89,6 +90,14 @@ Regras práticas:
    e o planejado em `ReplacedExerciseId`/`ReplacedExerciseName` (sem FK, mas conta como referência). Ciclos de periodização
    nunca ativam programas sozinhos. Regras e limites em docs/recursos-avancados.md: mudou uma regra, atualize o documento,
    os textos (`AdvancedTrainingText.cs`) e os testes.
+12. Início, relatórios e lembretes. O layout do Início é gravado pelas chaves de texto de `DashboardLayout`, nunca pelo número
+   do enum; cartão novo entra escondido no padrão e só é calculado quando está visível. Relatórios e PDF são derivados (nada
+   gravado): tela, PDF e CSV saem do mesmo `ReportDocument`, e o PDF é gerado em `Infrastructure/Reports` sem biblioteca nem
+   serviço externo. Lembretes são opcionais (sem linha = desligado, nunca ligados sozinhos); as regras ficam em `ReminderRules`
+   (as mesmas na tela e no backup) e os limites contra excesso em `ReminderPlanner` (7 dias, 60 avisos, prioridade). Mudança
+   que altere o que os lembretes mostram (perfis, PIN, restauração) chama `ReminderScheduler.RequestRefresh()`. Aviso de perfil
+   com PIN não mostra nome nem assunto. Regras em docs/inicio-relatorios-lembretes.md: mudou uma regra, atualize o documento,
+   os textos (`HomeText`, `ReportText`, `ReminderText`) e os testes.
 
 ## XAML e MAUI
 
@@ -110,7 +119,8 @@ Regras práticas:
   (`pyftsubset` sobre o `materialdesignicons-webfont.ttf` do pacote `@mdi/font` 7.4.47, com todos os códigos de `Icons.cs`).
 - Ajustes nativos ficam em `Platforms/<Plataforma>/HandlerCustomizations.cs` (Android e iOS).
 - Código de plataforma só dentro de `Platforms/Android` ou `Platforms/iOS`, ou sob `#if ANDROID` / `#if IOS`.
-  Toda nova abstração de plataforma precisa de implementação para os dois sistemas (veja `IRestTimerPlatform` e `IFileExporter`);
+  Toda nova abstração de plataforma precisa de implementação para os dois sistemas (veja `IRestTimerPlatform`, `IFileExporter`
+  e `IReminderPlatform`);
   não há implementação genérica de reserva: `MauiProgram` dá `#error` em qualquer alvo que não seja Android ou iOS.
 - Textos visíveis não citam uma plataforma específica ("Downloads", "Android"…); quando inevitável, venham da implementação de plataforma.
   Exceção: o nome da origem de um dado importado ("Health Connect", "Samsung Health"), que vem de `Labels.Source` ou do provedor.
@@ -122,6 +132,21 @@ Regras práticas:
   histórico". Permissão nova de saúde: `uses-permission` no manifesto, categoria em `HealthConnectProvider.CategoryPermissions`
   e o texto de `HealthPrivacyText`. A `HealthPrivacyActivity` e o alias `ViewPermissionUsageActivity` (declarado depois dela)
   são exigidos pelo Health Connect para mostrar o pedido de permissões: não remova. Leituras só com o app aberto.
+- Notificações: o cronômetro de descanso e os lembretes não se misturam. No Android, os lembretes usam o canal `reminders`,
+  o id 4200 e alarmes **inexatos** (`SetAndAllowWhileIdle`): não peça `SCHEDULE_EXACT_ALARM` nem `USE_EXACT_ALARM`.
+  `RECEIVE_BOOT_COMPLETED` existe só para o `ReminderRescheduleReceiver`, e os dois receptores ficam `exported=false`.
+  No iOS, os lembretes usam os identificadores `gymtrack.reminder.N`, e só eles são removidos ao refazer a agenda.
+  O toque passa por `ReminderLink`/`ReminderNavigator`.
+- Acessibilidade:
+  - O estilo `Icon` (e os derivados) tira o glifo da leitura de tela. Ícone que informa algo sozinho recebe
+    `SemanticProperties.Description` e `AutomationProperties.IsInAccessibleTree="True"`.
+  - Em `Entry`, `Picker`, `DatePicker` e `TimePicker` use `SemanticProperties.Hint`, nunca `Description`: no Android, a
+    descrição de um campo editável entra no texto lido e atrapalha a edição.
+  - `Switch`, `CheckBox`, botões só com ícone e imagens usam `Description`. Imagem decorativa fica com `IsInAccessibleTree="False"`.
+  - Gráfico novo recebe descrição em texto (`ChartText.Describe`, só com valores medidos), e controle desenhado em código
+    também se descreve, ou sai da leitura quando o texto ao lado já traz os dados.
+  - Chips falam pelo `ChipItem.SpokenText`; use `SpokenLabel` para abreviações.
+  - Área de toque de pelo menos 44.
 - O build Debug do Android recebe `INTERNET` do SDK (depurador); o Release não pode ter: confira o manifesto gerado em
   `obj/Release/net10.0-android/android/AndroidManifest.xml` ao mexer em dependências.
 - Telas que escondem a barra de navegação ou de abas do Shell usam `SafeAreaEdges="Container"`.

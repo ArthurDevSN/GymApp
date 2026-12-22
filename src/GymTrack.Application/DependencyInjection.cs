@@ -30,6 +30,8 @@ public static class DependencyInjection
         services.AddSingleton<DashboardService>();
         services.AddSingleton<SampleDataService>();
         services.AddSingleton<CsvExportService>();
+        services.AddSingleton<ReportService>();
+        services.AddSingleton<ReminderService>();
         services.AddSingleton<ActivityService>();
         services.AddSingleton<ActivityImportService>();
         services.AddSingleton<FoodService>();

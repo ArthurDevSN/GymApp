@@ -147,8 +147,14 @@ public sealed partial class TemplateEditViewModel(
     [RelayCommand]
     private void ToggleDetails() => ShowDetails = !ShowDetails;
 
-    public ObservableCollection<ChipItem> Days => _days ??= ChipItem.Create(ToggleDayCommand,
-        Enumerable.Range(0, 7).Select(i => (Labels.WeekDayShort[i], i, false)).ToArray());
+    public ObservableCollection<ChipItem> Days => _days ??= WithDayNames(ChipItem.Create(ToggleDayCommand,
+        Enumerable.Range(0, 7).Select(i => (Labels.WeekDayShort[i], i, false)).ToArray()));
+
+    private static ObservableCollection<ChipItem> WithDayNames(ObservableCollection<ChipItem> chips)
+    {
+        foreach (var chip in chips) chip.SpokenLabel = Labels.WeekDayName((DayOfWeek)chip.Value);
+        return chips;
+    }
 
     public override bool InterceptsBack => IsDirty;
 

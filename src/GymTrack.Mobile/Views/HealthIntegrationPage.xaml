@@ -45,7 +45,7 @@
                                         <Label Text="{Binding Name}" />
                                         <Label Text="{Binding Status}" Style="{StaticResource Caption}" FontSize="11" IsVisible="{Binding HasStatus}" />
                                     </VerticalStackLayout>
-                                    <Switch Grid.Column="1" IsToggled="{Binding IsChecked}" VerticalOptions="Center" />
+                                    <Switch Grid.Column="1" IsToggled="{Binding IsChecked}" SemanticProperties.Description="{Binding Name}" VerticalOptions="Center" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>

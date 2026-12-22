@@ -18,6 +18,13 @@
     <EmbeddedResource Include="Seed\media-manifest.json" LogicalName="GymTrack.Infrastructure.Seed.media-manifest.json" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Fonte Inter (SIL OFL 1.1) do app, embutida em subconjunto nos PDFs dos relatórios. Os arquivos ficam só no
+         projeto do celular (Resources/Fonts) e são ligados aqui para não haver duas cópias. -->
+    <EmbeddedResource Include="..\GymTrack.Mobile\Resources\Fonts\Inter_400Regular.ttf" Link="Reports\Fonts\Inter_400Regular.ttf" LogicalName="GymTrack.Infrastructure.Fonts.Inter-Regular.ttf" />
+    <EmbeddedResource Include="..\GymTrack.Mobile\Resources\Fonts\Inter_600SemiBold.ttf" Link="Reports\Fonts\Inter_600SemiBold.ttf" LogicalName="GymTrack.Infrastructure.Fonts.Inter-SemiBold.ttf" />
+    <EmbeddedResource Include="..\GymTrack.Mobile\Resources\Fonts\Inter_700Bold.ttf" Link="Reports\Fonts\Inter_700Bold.ttf" LogicalName="GymTrack.Infrastructure.Fonts.Inter-Bold.ttf" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="GymTrack.IntegrationTests" />
   </ItemGroup>
 </Project>

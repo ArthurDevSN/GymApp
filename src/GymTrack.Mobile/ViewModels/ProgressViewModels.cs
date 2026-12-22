@@ -40,7 +40,7 @@ internal static class RangeChips
 /// </summary>
 public sealed partial class ProgressViewModel(
     AppServices services, ProgressService progress, BodyMeasurementService body, ActivityService activity, NutritionService nutrition)
-    : BaseViewModel(services)
+    : BaseViewModel(services), IQueryAttributable
 {
     private const int TrainingSegment = 0;
     private const int BodySegment = 1;
@@ -84,6 +84,7 @@ public sealed partial class ProgressViewModel(
     [ObservableProperty] public partial IReadOnlyList<StatItem> NutritionStats { get; set; } = [];
     [ObservableProperty] public partial bool HasCaloriesChart { get; set; }
     [ObservableProperty] public partial ISeries[] CaloriesSeries { get; set; } = [];
+    [ObservableProperty] public partial string CaloriesDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] CaloriesX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] CaloriesY { get; set; } = [];
     public string LibraryNote => NutritionText.LibraryNote;
@@ -99,10 +100,12 @@ public sealed partial class ProgressViewModel(
     [ObservableProperty] public partial IReadOnlyList<StatItem> ActivityStats { get; set; } = [];
     [ObservableProperty] public partial bool HasStepsChart { get; set; }
     [ObservableProperty] public partial ISeries[] StepsSeries { get; set; } = [];
+    [ObservableProperty] public partial string StepsDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] StepsX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] StepsY { get; set; } = [];
     [ObservableProperty] public partial bool HasEnergyChart { get; set; }
     [ObservableProperty] public partial ISeries[] EnergySeries { get; set; } = [];
+    [ObservableProperty] public partial string EnergyDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] EnergyX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] EnergyY { get; set; } = [];
     [ObservableProperty] public partial bool HasRecentSessions { get; set; }
@@ -122,9 +125,11 @@ public sealed partial class ProgressViewModel(
     [ObservableProperty] public partial bool HasBodyFatChart { get; set; }
     [ObservableProperty] public partial string WeightChartTitle { get; set; } = "Peso";
     [ObservableProperty] public partial ISeries[] WeightSeries { get; set; } = [];
+    [ObservableProperty] public partial string WeightDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] WeightX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] WeightY { get; set; } = [];
     [ObservableProperty] public partial ISeries[] BodyFatSeries { get; set; } = [];
+    [ObservableProperty] public partial string BodyFatDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] BodyFatX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] BodyFatY { get; set; } = [];
     public ObservableCollection<WeightEntryItem> RecentWeights { get; } = [];
@@ -138,9 +143,11 @@ public sealed partial class ProgressViewModel(
 
     [ObservableProperty] public partial IReadOnlyList<StatItem> Stats { get; set; } = [];
     [ObservableProperty] public partial ISeries[] VolumeSeries { get; set; } = [];
+    [ObservableProperty] public partial string VolumeDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] VolumeX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] VolumeY { get; set; } = [];
     [ObservableProperty] public partial ISeries[] FrequencySeries { get; set; } = [];
+    [ObservableProperty] public partial string FrequencyDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] FrequencyX { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] FrequencyY { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<HeatmapCell> Heatmap { get; set; } = [];
@@ -207,6 +214,8 @@ public sealed partial class ProgressViewModel(
         ];
         HasCaloriesChart = o.History.Days.Count > 0;
         CaloriesSeries = ChartFactory.Columns(o.History.Days.Select(d => (double)d.Totals.Energy.Amount), "Calorias", v => NutritionText.Kcal((decimal)v));
+        CaloriesDescription = ChartText.Describe("Calorias por dia registrado", o.History.Days.Select(d => new ChartPoint(d.Date, (double)d.Totals.Energy.Amount)),
+            ChartPeriod.Day, v => NutritionText.Kcal((decimal)v));
         CaloriesX = ChartFactory.LabelAxis(o.History.Days.Select(d => d.Date.ToString("dd/MM", Labels.Culture)).ToList());
         CaloriesY = ChartFactory.ValueAxis(v => $"{v:0}");
     }
@@ -245,10 +254,14 @@ public sealed partial class ProgressViewModel(
 
         HasStepsChart = o.Steps.Count > 0;
         StepsSeries = ChartFactory.Columns(o.Steps.Select(p => (double)p.Value), "Passos", v => ActivityText.Steps((decimal)v));
+        StepsDescription = ChartText.Describe("Passos por dia", o.Steps.Select(p => new ChartPoint(p.Date, (double)p.Value)), ChartPeriod.Day,
+            v => ActivityText.Steps((decimal)v));
         StepsX = ChartFactory.LabelAxis(o.Steps.Select(p => p.Date.ToString("dd/MM", Labels.Culture)).ToList());
         StepsY = ChartFactory.ValueAxis(v => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}");
         HasEnergyChart = o.ActiveEnergy.Count > 0;
         EnergySeries = ChartFactory.Columns(o.ActiveEnergy.Select(p => (double)p.Value), "Energia ativa", v => ActivityText.Kcal((decimal)v));
+        EnergyDescription = ChartText.Describe("Energia ativa por dia", o.ActiveEnergy.Select(p => new ChartPoint(p.Date, (double)p.Value)),
+            ChartPeriod.Day, v => ActivityText.Kcal((decimal)v));
         EnergyX = ChartFactory.LabelAxis(o.ActiveEnergy.Select(p => p.Date.ToString("dd/MM", Labels.Culture)).ToList());
         EnergyY = ChartFactory.ValueAxis(v => $"{v:0}");
 
@@ -315,11 +328,15 @@ public sealed partial class ProgressViewModel(
             p.Weights.Select(v => (v.Date.ToDateTime(TimeOnly.MinValue), (double)UnitConverter.ToDisplay(v.Value, unit))),
             p.TrendInRange.Select(t => (t.Date.ToDateTime(TimeOnly.MinValue), (double)UnitConverter.ToDisplay(t.Trend, unit))),
             "Peso", "Tendência", v => $"{v:0.#} {symbol}");
+        WeightDescription = ChartText.Describe("Peso", p.Weights.Select(v => new ChartPoint(v.Date, (double)v.Value)), ChartPeriod.Day,
+            v => Labels.Weight((decimal)v, unit));
         WeightX = ChartFactory.DateAxis(TimeSpan.FromDays(1), x => x.ToString("dd/MM", Labels.Culture));
         WeightY = ChartFactory.ValueAxis(v => $"{v:0.#}", null);
         HasBodyFatChart = p.BodyFat.Count > 0;
         BodyFatSeries = ChartFactory.Line(p.BodyFat.Select(v => (v.Date.ToDateTime(TimeOnly.MinValue), (double)v.Value)),
             "Gordura corporal", v => $"{v:0.#}%");
+        BodyFatDescription = ChartText.Describe("Gordura corporal", p.BodyFat.Select(v => new ChartPoint(v.Date, (double)v.Value)), ChartPeriod.Day,
+            v => Labels.Percent((decimal)v));
         BodyFatX = ChartFactory.DateAxis(TimeSpan.FromDays(1), x => x.ToString("dd/MM", Labels.Culture));
         BodyFatY = ChartFactory.ValueAxis(v => $"{v:0.#}%", null);
 
@@ -354,6 +371,11 @@ public sealed partial class ProgressViewModel(
         VolumeX = ChartFactory.LabelAxis(volume.Select(Label).ToList());
         VolumeY = ChartFactory.ValueAxis(v => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}");
         FrequencySeries = ChartFactory.Columns(frequency.Select(v => (double)v.Value), "Treinos", v => $"{v:0} treino(s)");
+        var period = monthly ? ChartPeriod.Month : ChartPeriod.Week;
+        VolumeDescription = ChartText.Describe("Volume de treino", volume.Select(v => new ChartPoint(v.PeriodStart, (double)v.Value)), period,
+            v => Labels.Volume((decimal)v, unit));
+        FrequencyDescription = ChartText.Describe("Frequência de treinos", frequency.Select(v => new ChartPoint(v.PeriodStart, (double)v.Value)), period,
+            v => Labels.Count((int)Math.Round(v), "treino", "treinos"));
         FrequencyX = ChartFactory.LabelAxis(frequency.Select(Label).ToList());
         FrequencyY = ChartFactory.ValueAxis(v => $"{v:0}");
     }
@@ -366,6 +388,23 @@ public sealed partial class ProgressViewModel(
         foreach (var u in _usage.Where(u => SearchNormalizer.Matches(u.Name, SearchText)))
             ExercisesWithHistory.Add(new UsageItem(u.ExerciseId, u.Name,
                 $"{MuscleGroup.NameOf(u.MuscleGroupId)} · {u.SessionCount} treino{(u.SessionCount == 1 ? "" : "s")} · último {Labels.Date(u.LastDate)}"));
+    }
+
+    /// <summary>Abre num segmento (<c>segment=body</c>, a partir dos cartões do Início).</summary>
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        if (!query.TryGetValue("segment", out var raw)) return;
+        var segment = raw?.ToString() switch
+        {
+            "training" => TrainingSegment,
+            "body" => BodySegment,
+            "activity" => ActivitySegment,
+            "nutrition" => NutritionSegment,
+            _ => -1
+        };
+        if (segment < 0) return;
+        ChipItem.SelectOnly(Segments, Segments.First(c => c.Value == segment));
+        Segment = segment;
     }
 
     [RelayCommand]
@@ -403,6 +442,9 @@ public sealed partial class ProgressViewModel(
 
     [RelayCommand]
     private Task OpenRecovery() => Navigation.GoToAsync(nameof(RecoveryPage));
+
+    [RelayCommand]
+    private Task OpenReports() => Navigation.GoToAsync(nameof(ReportsPage));
 
     [RelayCommand]
     private Task OpenNutritionDetails() => Navigation.GoToAsync(nameof(NutritionDetailsPage));
@@ -485,6 +527,7 @@ public sealed partial class ExerciseProgressViewModel(AppServices services, Prog
     [ObservableProperty] public partial bool ShowTrendHelp { get; set; }
     [ObservableProperty] public partial IReadOnlyList<StatItem> Stats { get; set; } = [];
     [ObservableProperty] public partial ISeries[] Series { get; set; } = [];
+    [ObservableProperty] public partial string ChartDescription { get; set; } = "";
     [ObservableProperty] public partial ICartesianAxis[] XAxes { get; set; } = [];
     [ObservableProperty] public partial ICartesianAxis[] YAxes { get; set; } = [];
     [ObservableProperty] public partial bool HasChartData { get; set; }
@@ -603,16 +646,20 @@ public sealed partial class ExerciseProgressViewModel(AppServices services, Prog
             HasChartData = list.Count > 0;
             ShowNoChartData = !HasChartData;
             Series = ChartFactory.Line(list, ChartTitle, format);
+            ChartDescription = ChartText.Describe(ChartTitle, list.Select(p => new ChartPoint(DateOnly.FromDateTime(p.Item1), p.Item2)), ChartPeriod.Day, format);
             XAxes = ChartFactory.DateAxis(TimeSpan.FromDays(1), x => x.ToString("dd/MM", Labels.Culture));
             YAxes = ChartFactory.ValueAxis(format, null);
             ChartHint = hint;
         }
 
-        void Columns(IReadOnlyList<PeriodValue> values, Func<PeriodValue, string> label, Func<double, string> format, Func<decimal, double> map, string hint)
+        void Columns(IReadOnlyList<PeriodValue> values, ChartPeriod period, Func<double, string> format, Func<decimal, double> map, string hint,
+            Func<double, string>? spoken = null)
         {
+            Func<PeriodValue, string> label = period == ChartPeriod.Month ? MonthLabel : WeekLabel;
             HasChartData = values.Any(v => v.Value > 0);
             ShowNoChartData = !HasChartData;
             Series = ChartFactory.Columns(values.Select(v => map(v.Value)), ChartTitle, format);
+            ChartDescription = ChartText.Describe(ChartTitle, values.Select(v => new ChartPoint(v.PeriodStart, map(v.Value))), period, spoken ?? format);
             XAxes = ChartFactory.LabelAxis(values.Select(label).ToList());
             YAxes = ChartFactory.ValueAxis(format);
             ChartHint = hint;
@@ -643,10 +690,10 @@ public sealed partial class ExerciseProgressViewModel(AppServices services, Prog
                 Line(points.Select(p => (X(p), W(p.Volume))), v => $"{v:#,0} {symbol}", "Soma de carga × repetições das séries concluídas em cada treino.");
                 break;
             case Metric.WeeklyVolume:
-                Columns(d.WeeklyVolume, WeekLabel, v => $"{v:#,0} {symbol}", W, "Volume somado por semana.");
+                Columns(d.WeeklyVolume, ChartPeriod.Week, v => $"{v:#,0} {symbol}", W, "Volume somado por semana.");
                 break;
             case Metric.MonthlyVolume:
-                Columns(d.MonthlyVolume, MonthLabel, v => $"{v:#,0} {symbol}", W, "Volume somado por mês.");
+                Columns(d.MonthlyVolume, ChartPeriod.Month, v => $"{v:#,0} {symbol}", W, "Volume somado por mês.");
                 break;
             case Metric.BestDuration:
                 Line(points.Where(p => p.BestDuration.HasValue).Select(p => (X(p), (double)p.BestDuration!.Value)), v => Labels.Duration((int)v), "Maior duração em uma série.");
@@ -658,7 +705,8 @@ public sealed partial class ExerciseProgressViewModel(AppServices services, Prog
                 Line(points.Where(p => p.TotalDistance.HasValue).Select(p => (X(p), (double)p.TotalDistance!.Value)), v => Labels.Distance((decimal)v), "Distância total por treino.");
                 break;
             default:
-                Columns(d.SessionsPerWeek, WeekLabel, v => $"{v:0}", v => (double)v, "Quantidade de treinos com este exercício por semana.");
+                Columns(d.SessionsPerWeek, ChartPeriod.Week, v => $"{v:0}", v => (double)v, "Quantidade de treinos com este exercício por semana.",
+                    v => Labels.Count((int)Math.Round(v), "treino", "treinos"));
                 break;
         }
     }

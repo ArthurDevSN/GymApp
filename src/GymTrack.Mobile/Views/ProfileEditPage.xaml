@@ -28,7 +28,7 @@
                 <Border Style="{StaticResource Avatar}" WidthRequest="84" HeightRequest="84" StrokeShape="RoundRectangle 42">
                     <Grid>
                         <Label Text="{Binding Initials}" Style="{StaticResource AvatarInitials}" FontSize="28" />
-                        <Image Source="{Binding Photo}" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
+                        <Image Source="{Binding Photo}" AutomationProperties.IsInAccessibleTree="False" Aspect="AspectFill" IsVisible="{Binding HasPhoto}" />
                     </Grid>
                 </Border>
                 <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
@@ -47,9 +47,9 @@
                 <VerticalStackLayout Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Informar data de nascimento" FontFamily="InterSemiBold" VerticalOptions="Center" />
-                        <Switch Grid.Column="1" IsToggled="{Binding HasBirthDate}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding HasBirthDate}" SemanticProperties.Description="Informar data de nascimento" />
                     </Grid>
-                    <DatePicker Date="{Binding BirthDate}" Format="dd/MM/yyyy" MinimumDate="{Binding MinBirthDate}"
+                    <DatePicker Date="{Binding BirthDate}" SemanticProperties.Hint="Data de nascimento" Format="dd/MM/yyyy" MinimumDate="{Binding MinBirthDate}"
                                 MaximumDate="{Binding MaxBirthDate}" IsVisible="{Binding HasBirthDate}" />
                 </VerticalStackLayout>
             </Border>

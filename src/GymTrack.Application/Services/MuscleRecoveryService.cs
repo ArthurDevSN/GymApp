@@ -15,6 +15,12 @@ public sealed class MuscleRecoveryService(IUnitOfWorkFactory uowFactory, IClock 
     public async Task<MuscleRecoveryOverview> GetOverviewAsync(CancellationToken ct = default)
     {
         await using var uow = await uowFactory.CreateAsync();
+        return await BuildAsync(uow, clock, ct);
+    }
+
+    /// <summary>A mesma visão, numa unidade de trabalho já aberta (a tela inicial lê tudo numa só).</summary>
+    internal static async Task<MuscleRecoveryOverview> BuildAsync(IUnitOfWork uow, IClock clock, CancellationToken ct)
+    {
         var now = clock.UtcNow;
         var today = clock.Today;
         var records = await uow.Sessions.GetSetRecordsAsync(new SetRecordFilter(null, today.AddDays(-MuscleRecoveryCalculator.HistoryDays), today), ct);

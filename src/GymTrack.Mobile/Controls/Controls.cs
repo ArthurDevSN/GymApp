@@ -1,4 +1,6 @@
+using GymTrack.Application.Text;
 using GymTrack.Domain.Analytics;
+using GymTrack.Domain.Services;
 using GymTrack.Mobile.Helpers;
 using GymTrack.Mobile.ViewModels;
 
@@ -59,6 +61,36 @@ public class BasePage : ContentPage
     }
 }
 
+/// <summary>Escolhe o modelo visual de cada cartão do Início pelo tipo do cartão.</summary>
+public sealed class HomeCardTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? NextWorkout { get; set; }
+    public DataTemplate? TodayWorkout { get; set; }
+    public DataTemplate? Summary { get; set; }
+    public DataTemplate? LastSession { get; set; }
+    public DataTemplate? Frequency { get; set; }
+    public DataTemplate? RecentRecords { get; set; }
+    public DataTemplate? LoadTrends { get; set; }
+    public DataTemplate? Water { get; set; }
+    public DataTemplate? Lines { get; set; }
+    public DataTemplate? Metric { get; set; }
+
+    protected override DataTemplate OnSelectTemplate(object item, BindableObject container) =>
+        (((HomeCardItem)item).Kind switch
+        {
+            DashboardCard.NextWorkout => NextWorkout,
+            DashboardCard.TodayWorkout => TodayWorkout,
+            DashboardCard.Summary => Summary,
+            DashboardCard.LastSession => LastSession,
+            DashboardCard.Frequency => Frequency,
+            DashboardCard.RecentRecords => RecentRecords,
+            DashboardCard.LoadTrends => LoadTrends,
+            DashboardCard.Water => Water,
+            DashboardCard.BodyEvolution or DashboardCard.MuscleRecovery => Lines,
+            _ => Metric
+        }) ?? throw new InvalidOperationException("Modelo de cartão do Início não definido.");
+}
+
 /// <summary>Mapa de frequência estilo "contribuições do GitHub". Dias de descanso aparecem neutros (nunca como falha).</summary>
 public sealed class HeatmapView : GraphicsView
 {
@@ -92,7 +124,12 @@ public sealed class HeatmapView : GraphicsView
         set => SetValue(FirstDayOfWeekProperty, value);
     }
 
-    private void Refresh() => Invalidate();
+    private void Refresh()
+    {
+        // O desenho não é lido pelos leitores de tela: a descrição conta os dias com treino em texto.
+        SemanticProperties.SetDescription(this, Cells is { } cells ? ChartText.Heatmap(cells) : null);
+        Invalidate();
+    }
 
     private sealed class HeatmapDrawable(HeatmapView view) : IDrawable
     {
@@ -162,6 +199,8 @@ public sealed class PlateBarView : GraphicsView
 
     public PlateBarView()
     {
+        // Só ilustra: o texto ao lado, que os leitores de tela leem, traz as anilhas de cada lado.
+        AutomationProperties.SetIsInAccessibleTree(this, false);
         Drawable = new PlateBarDrawable(this);
         HeightRequest = 96;
         BackgroundColor = Colors.Transparent;
@@ -229,6 +268,8 @@ public sealed class CyclePhaseBar : GraphicsView
 
     public CyclePhaseBar()
     {
+        // Só ilustra: o resumo e a lista de fases ao lado trazem as mesmas informações em texto.
+        AutomationProperties.SetIsInAccessibleTree(this, false);
         Drawable = new CyclePhaseBarDrawable(this);
         HeightRequest = 18;
         BackgroundColor = Colors.Transparent;

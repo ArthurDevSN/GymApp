@@ -15,7 +15,7 @@
                 <Button Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronLeft}" Command="{Binding PreviousDayCommand}"
                         SemanticProperties.Description="Dia anterior" VerticalOptions="Center" />
                 <Border Grid.Column="1" Style="{StaticResource Field}">
-                    <DatePicker Date="{Binding Date}" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
+                    <DatePicker Date="{Binding Date}" SemanticProperties.Hint="Dia mostrado" Format="dd/MM/yyyy" MinimumDate="{Binding MinDate}" MaximumDate="{Binding MaxDate}" />
                 </Border>
                 <Button Grid.Column="2" Style="{StaticResource IconButton}" Text="{x:Static h:Icons.ChevronRight}" Command="{Binding NextDayCommand}"
                         SemanticProperties.Description="Dia seguinte" VerticalOptions="Center" />

@@ -341,12 +341,14 @@ public sealed partial class ProfileEditViewModel(
         {
             case "edit":
                 await profiles.UpdateAsync(_id!.Value, input);
+                flow.RefreshReminders();
                 Services.Haptics.Success();
                 await Dialogs.ToastAsync("Perfil salvo");
                 await Navigation.GoBackAsync();
                 break;
             case "create":
                 var created = await profiles.CreateAsync(input, ParseInitialWeight());
+                flow.RefreshReminders();
                 if (await Dialogs.ConfirmAsync("Perfil criado", $"Entrar no perfil “{input.Name.Trim()}” agora?", "Entrar", "Agora não"))
                     await flow.SwitchToAsync(created);
                 if (session.ProfileId != created) await Navigation.GoBackAsync();
@@ -474,6 +476,7 @@ public sealed partial class ProfileEditViewModel(
         if (_pinAction == PinAction.Remove)
         {
             await profiles.RemovePinAsync(id, CurrentPin);
+            flow.RefreshReminders();
             HidePinForm();
             HasPin = false;
             await Dialogs.ToastAsync("PIN removido");
@@ -481,6 +484,7 @@ public sealed partial class ProfileEditViewModel(
         }
         if (NewPin != ConfirmPin) throw new ValidationException(["Os dois PINs digitados são diferentes."]);
         var result = await profiles.SetPinAsync(id, NewPin, PinFormAsksCurrent ? CurrentPin : null);
+        flow.RefreshReminders();
         HidePinForm();
         HasPin = true;
         await ShowRecoveryCodeAsync(result.RecoveryCode);

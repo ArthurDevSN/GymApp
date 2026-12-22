@@ -475,7 +475,11 @@ public sealed partial class SessionDetailViewModel(
     }, showBusy: false);
 }
 
-public sealed record ComparePairLine(string Label, string Older, string Newer, string TrendIcon, Color TrendColor);
+public sealed record ComparePairLine(string Label, string Older, string Newer, string TrendIcon, Color TrendColor, int? Sign = null)
+{
+    /// <summary>O valor novo com a comparação dita no lugar da seta, para os leitores de tela.</summary>
+    public string NewerDescription => Sign is { } sign ? $"{Newer}, {Labels.Performance(sign)}" : Newer;
+}
 
 public sealed record CompareBlock(string Name, IReadOnlyList<ComparePairLine> Lines, string VolumeText, string VolumeIcon, Color VolumeColor);
 
@@ -545,7 +549,8 @@ public sealed partial class SessionCompareViewModel(AppServices services, Histor
                 Describe(e.ExerciseType, p.Older, unit),
                 Describe(e.ExerciseType, p.Newer, unit),
                 p.Trend switch { Trend.Up => Icons.ArrowUp, Trend.Down => Icons.ArrowDown, Trend.Same => Icons.Equal, _ => "" },
-                Palette.Trend(p.Trend switch { Trend.Up => 1, Trend.Down => -1, _ => 0 }))).ToList();
+                Palette.Trend(p.Trend switch { Trend.Up => 1, Trend.Down => -1, _ => 0 }),
+                p.Trend switch { Trend.Up => 1, Trend.Down => -1, Trend.Same => 0, _ => null })).ToList();
             if (lines.Count == 0) lines.Add(new ComparePairLine("—", "não realizado", "não realizado", "", Palette.TextTertiary));
             var volumeText = ExerciseMetrics.HasVolume(e.ExerciseType)
                 ? $"Volume: {Labels.Volume(e.OlderVolume, unit)} → {Labels.Volume(e.NewerVolume, unit)}"

@@ -2,6 +2,7 @@ using GymTrack.Application.Abstractions;
 using GymTrack.Infrastructure.Backup;
 using GymTrack.Infrastructure.Media;
 using GymTrack.Infrastructure.Persistence;
+using GymTrack.Infrastructure.Reports;
 using GymTrack.Infrastructure.Seed;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IMediaStorage, FileMediaStorage>();
         services.AddSingleton<IBackupService, BackupService>();
+        services.AddSingleton<IReportPdfRenderer, ReportPdfRenderer>();
         services.AddSingleton<ExerciseLibrarySeeder>();
         services.AddSingleton<DatabaseInitializer>();
         return services;

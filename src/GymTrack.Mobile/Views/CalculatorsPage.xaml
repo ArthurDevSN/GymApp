@@ -19,13 +19,13 @@
                 <VerticalStackLayout Spacing="10">
                     <Label Text="{Binding WeightLabel}" Style="{StaticResource Overline}" />
                     <Border Style="{StaticResource Field}">
-                        <Entry Text="{Binding WeightText}" Style="{StaticResource NumberEntry}" FontSize="24" FontFamily="InterBold" Placeholder="100">
+                        <Entry Text="{Binding WeightText}" SemanticProperties.Hint="{Binding WeightLabel}" Style="{StaticResource NumberEntry}" FontSize="24" FontFamily="InterBold" Placeholder="100">
                             <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                         </Entry>
                     </Border>
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Usar barra e anilhas" VerticalOptions="Center" />
-                        <Switch Grid.Column="1" IsToggled="{Binding UseBar}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding UseBar}" SemanticProperties.Description="Usar barra e anilhas" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>
@@ -78,7 +78,7 @@
                     <VerticalStackLayout Spacing="4">
                         <Label Text="{Binding UnitSymbol, StringFormat='Peso da barra ({0})'}" Style="{StaticResource Caption}" />
                         <Border Style="{StaticResource Field}">
-                            <Entry Text="{Binding BarText}" Style="{StaticResource NumberEntry}" Placeholder="20">
+                            <Entry Text="{Binding BarText}" SemanticProperties.Hint="Peso da barra" Style="{StaticResource NumberEntry}" Placeholder="20">
                                 <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                             </Entry>
                         </Border>
@@ -98,13 +98,13 @@
                                 <DataTemplate x:DataType="vm:WarmupStepItem">
                                     <Grid ColumnDefinitions="*,Auto,*,Auto,Auto" ColumnSpacing="6">
                                         <Border Style="{StaticResource Field}" Padding="4,0">
-                                            <Entry Text="{Binding PercentText}" Style="{StaticResource NumberEntry}" Placeholder="40">
+                                            <Entry Text="{Binding PercentText}" SemanticProperties.Hint="Porcentagem da carga da etapa" Style="{StaticResource NumberEntry}" Placeholder="40">
                                                 <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                             </Entry>
                                         </Border>
                                         <Label Grid.Column="1" Text="% ×" VerticalOptions="Center" Style="{StaticResource Secondary}" />
                                         <Border Grid.Column="2" Style="{StaticResource Field}" Padding="4,0">
-                                            <Entry Text="{Binding RepsText}" Style="{StaticResource NumberEntry}" Placeholder="8">
+                                            <Entry Text="{Binding RepsText}" SemanticProperties.Hint="Repetições da etapa" Style="{StaticResource NumberEntry}" Placeholder="8">
                                                 <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                                             </Entry>
                                         </Border>
@@ -121,7 +121,7 @@
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Descanso entre as séries de aquecimento (s, vazio = o do exercício)" Style="{StaticResource Caption}" />
                         <Border Style="{StaticResource Field}">
-                            <Entry Text="{Binding RestText}" Style="{StaticResource NumberEntry}" Keyboard="Text" Placeholder="—">
+                            <Entry Text="{Binding RestText}" SemanticProperties.Hint="Descanso entre as séries de aquecimento, em segundos" Style="{StaticResource NumberEntry}" Keyboard="Text" Placeholder="—">
                                 <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
                             </Entry>
                         </Border>

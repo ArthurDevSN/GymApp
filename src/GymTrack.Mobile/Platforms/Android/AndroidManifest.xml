@@ -7,6 +7,20 @@
         </service>
 
         <!--
+          Lembretes opcionais: o alarme de cada aviso (só do próprio app) e o reagendamento quando o aparelho religa, o app
+          é atualizado ou o relógio/fuso muda (os alarmes do sistema não sobrevivem a isso). Nada é recebido de outros apps.
+        -->
+        <receiver android:name="com.gymtrack.app.ReminderReceiver" android:exported="false" />
+        <receiver android:name="com.gymtrack.app.ReminderRescheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+
+        <!--
           Política de privacidade dos dados de saúde, aberta pelo Health Connect (Android 14 ou mais novo).
           Sem ela o sistema não mostra o pedido de permissões. A atividade precisa vir antes do alias que a aponta;
           o alias só pode ser aberto pelo sistema (START_VIEW_PERMISSION_USAGE).
@@ -34,8 +48,13 @@
         </intent>
     </queries>
 
-    <!-- Somente o necessário: notificações e serviço em primeiro plano do cronômetro, vibração. Sem acesso à internet. -->
+    <!--
+      Somente o necessário: notificações (cronômetro e lembretes), serviço em primeiro plano do cronômetro, vibração e,
+      para os lembretes ligados continuarem depois de religar o aparelho, o aviso de inicialização. Sem acesso à internet
+      e sem a permissão de alarme exato (os lembretes usam alarmes inexatos).
+    -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />

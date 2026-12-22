@@ -751,6 +751,14 @@ internal sealed class TrainingCycleRepository(GymTrackDbContext db) : ITrainingC
     public void RemovePhase(TrainingCyclePhase phase) => db.TrainingCyclePhases.Remove(phase);
 }
 
+internal sealed class ReminderRepository(GymTrackDbContext db) : IReminderRepository
+{
+    public async Task<IReadOnlyList<Reminder>> ListAsync(CancellationToken ct = default) =>
+        await db.Reminders.OrderBy(r => r.Kind).ThenBy(r => r.Meal).ToListAsync(ct);
+
+    public void Add(Reminder reminder) => db.Reminders.Add(reminder);
+}
+
 internal sealed class WaterEntryRepository(GymTrackDbContext db) : IWaterEntryRepository
 {
     public Task<WaterEntry?> GetAsync(Guid id, CancellationToken ct = default) =>
@@ -882,6 +890,7 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
         await db.SessionSets.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.SessionExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.Sessions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.Reminders.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.TrainingCyclePhases.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.TrainingCycles.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.TemplateExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
