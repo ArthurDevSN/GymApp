@@ -17,14 +17,6 @@ public interface IFileExporter
     Task<string> SaveAsync(string sourcePath, string fileName, string mimeType);
 }
 
-public sealed class UnsupportedFileExporter : IFileExporter
-{
-    public string SaveOptionLabel => "Salvar no aparelho";
-
-    public Task<string> SaveAsync(string sourcePath, string fileName, string mimeType) =>
-        throw new PlatformNotSupportedException("Salvar no aparelho não é suportado nesta plataforma.");
-}
-
 public sealed class ShareService
 {
     public Task ShareFileAsync(string path, string title, string mimeType) =>

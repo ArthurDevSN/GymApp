@@ -152,7 +152,7 @@ public sealed class HeatmapView : GraphicsView
 
 /// <summary>
 /// Mapa corporal (frente e costas) colorido pela faixa da recuperação estimada de cada grupo muscular.
-/// Geometria própria em <see cref="BodyMapGeometry"/>, a mesma do computador. Só exibe: a lista ao lado traz os textos.
+/// Geometria própria em <see cref="BodyMapGeometry"/>. Só exibe: a lista ao lado traz os textos.
 /// </summary>
 public sealed class BodyMapView : GraphicsView
 {

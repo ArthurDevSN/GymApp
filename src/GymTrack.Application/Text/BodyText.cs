@@ -4,7 +4,7 @@ using GymTrack.Domain.Enums;
 
 namespace GymTrack.Application.Text;
 
-/// <summary>Textos da evolução corporal (peso, composição, medidas e fotos), iguais no celular e no computador.</summary>
+/// <summary>Textos da evolução corporal (peso, composição, medidas e fotos).</summary>
 public static class BodyText
 {
     public const string CalculatedTag = "calculada";

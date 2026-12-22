@@ -2,7 +2,7 @@
 
 O GymTrack traz 94 imagens de execução para os 101 exercícios da biblioteca, 75 delas também em versão animada (GIF). Todas são de terceiros com licença livre, foram **baixadas uma única vez e empacotadas no app** (nada é carregado da internet) e aparecem com autor e licença na tela de cada exercício; ao ampliar a imagem, o app mostra também o link do original.
 
-Arquivos: `src/GymTrack.Mobile/Resources/Raw/media/bundled/exercises/` (o app para computador embute os mesmos arquivos). Os GIFs aparecem animados na tela do exercício e na ampliação; listas e histórico mostram a imagem estática. Registro usado pelo app: `src/GymTrack.Infrastructure/Seed/media-manifest.json`.
+Arquivos: `src/GymTrack.Mobile/Resources/Raw/media/bundled/exercises/`. Os GIFs aparecem animados na tela do exercício e na ampliação; listas e histórico mostram a imagem estática. Registro usado pelo app: `src/GymTrack.Infrastructure/Seed/media-manifest.json`.
 
 ## Alterações feitas pelo GymTrack
 

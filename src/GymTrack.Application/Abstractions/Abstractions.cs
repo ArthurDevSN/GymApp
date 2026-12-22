@@ -513,7 +513,7 @@ public interface IHealthDataProvider
 
     /// <summary>
     /// Pede ao sistema as permissões das categorias (e, com <paramref name="history"/>, a do histórico).
-    /// Chame na thread da interface, a partir de um toque/clique. Devolve as categorias concedidas.
+    /// Chame na thread da interface, a partir de um toque. Devolve as categorias concedidas.
     /// </summary>
     Task<HealthDataCategory> RequestAccessAsync(HealthDataCategory categories, bool history);
 

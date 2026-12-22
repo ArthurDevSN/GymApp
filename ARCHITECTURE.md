@@ -2,15 +2,18 @@
 
 ## Visão geral
 
-Clean Architecture com dependências apontando para dentro; dois apps (celular e computador) sobre o mesmo núcleo:
+Clean Architecture com dependências apontando para dentro; um app só para celular (Android primeiro, iOS compatível)
+sobre um núcleo sem dependência de interface:
 
 ```
-GymTrack.Mobile  ──┐
-                   ├──► GymTrack.Infrastructure ──► GymTrack.Application ──► GymTrack.Domain
-GymTrack.Desktop ──┘                                      ▲
-      │                                                   │
-      └───────────────────────────────────────────────────┘ (ViewModels usam apenas serviços de aplicação)
+GymTrack.Mobile ──► GymTrack.Infrastructure ──► GymTrack.Application ──► GymTrack.Domain
+      │                                                ▲
+      └────────────────────────────────────────────────┘ (ViewModels usam apenas serviços de aplicação)
 ```
+
+Domain, Application e Infrastructure continuam projetos separados (`net10.0` puro): as regras não podem depender de
+EF Core nem de MAUI, e os dois projetos de teste (`UnitTests` sobre a Application, `IntegrationTests` sobre a
+Infrastructure com SQLite real) rodam sem as cargas de trabalho do MAUI nem um emulador.
 
 | Projeto | Responsabilidade | Depende de |
 |---|---|---|
@@ -18,7 +21,6 @@ GymTrack.Desktop ──┘                                      ▲
 | **Application** (`net10.0`) | Casos de uso (serviços), contratos de persistência (`IUnitOfWork`, repositórios), `IBackupService`, `IMediaStorage`, `IClock`, validação com mensagens em pt-BR, DTOs e textos/formatadores (`Labels`). | Domain |
 | **Infrastructure** (`net10.0`) | EF Core 10 + SQLite (`GymTrackDbContext`, migrações, repositórios, unidade de trabalho), inicializador do banco (WAL + backup antes de migrar), seed da biblioteca de exercícios (JSON embutido), armazenamento de mídia em disco, backup/restauração. | Application |
 | **Mobile** (`net10.0-android`, `net10.0-ios`) | .NET MAUI: Shell com 5 abas, páginas XAML com bindings compilados, ViewModels (CommunityToolkit.Mvvm), design system, serviços de plataforma (cronômetro, exportação de arquivos, compartilhamento, seletor de fotos, permissões, leitura do Health Connect). | Infrastructure (composição) |
-| **Desktop** (`net10.0`) | Avalonia UI 12 para Windows, macOS e Linux: menu lateral, telas desenhadas para mouse e teclado, ViewModels adaptados dos do celular, serviços de computador (janelas de arquivo, aviso sonoro, notificações). | Infrastructure (composição) |
 
 ## Decisões principais
 
@@ -59,7 +61,7 @@ Requisito central do produto. Implementado em três camadas de proteção:
 A "mesma ficha" entre programas duplicados é identificada por `LineageId`, permitindo comparar sessões de programas diferentes.
 
 ### Perfis locais
-Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próprios dados, sem login nem internet.
+Várias pessoas podem usar o mesmo aparelho, cada uma com os próprios dados, sem login nem internet.
 
 - **O que é de cada perfil**: programas, fichas e versões, treinos, séries, recordes, preferências (`ProfileSettings`),
   exercícios personalizados e imagens importadas. A camada pessoal do catálogo (favorito, observações, descanso próprio,
@@ -82,12 +84,10 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
 - **Abertura do app**: instalação nova pede o primeiro perfil (só o nome é obrigatório); banco migrado abre direto no
   "Perfil principal" com um aviso único no Início ("Agora o GymTrack tem perfis"); com vários perfis, abre o último usado
   ou a lista, se "Perguntar o perfil ao abrir" estiver ligado. O PIN é pedido ao abrir e ao trocar de perfil.
-- **Troca de perfil na interface** (`ProfileFlow`, um em cada app): grava o que está pendente, confirma se uma ficha aberta tem
+- **Troca de perfil na interface** (`ProfileFlow`): grava o que está pendente, confirma se uma ficha aberta tem
   alterações não salvas e se há treino em andamento (que será pausado), pede o PIN e abre o Início do outro perfil com o tema
-  e o cronômetro dele. No celular, as telas de abertura (`StartPage`, criar, escolher, PIN) ficam fora do Shell e um novo
-  `AppShell` é montado ao entrar no perfil; no computador, a tela de abertura ocupa a janela sem o menu lateral e, ao entrar,
-  as pilhas de navegação são fechadas e o Início é aberto. O perfil em uso aparece no Início (celular) e no alto do menu
-  lateral, com um menu de troca (computador).
+  e o cronômetro dele. As telas de abertura (`StartPage`, criar, escolher, PIN) ficam fora do Shell e um novo `AppShell` é
+  montado ao entrar no perfil. O perfil em uso aparece no Início, com o avatar que abre a troca.
 - **Exclusão** (`ProfileService.DeleteAsync`): definitiva e sem cópia oculta. A tela oferece fazer um backup antes, mostra o que
   será apagado e pede o nome digitado e o PIN, se houver. O último perfil não pode ser excluído. Apaga todas as linhas e
   arquivos do perfil (fotos e imagens importadas) e mantém os dos outros.
@@ -137,15 +137,15 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
   última gordura independem do período. A análise da tendência usa o histórico inteiro (o período só recorta o gráfico); o gráfico
   mostra o peso de cada dia e a tendência tracejada; a composição mostrada é a do registro mais recente que tenha alguma.
   Telas: segmento Corpo em Evolução (atalhos para Medidas e Fotos), registro/correção com composição e observações
-  (`WeightEntryPage`) e histórico por mês com a variação em relação ao registro anterior (`WeightHistoryPage`), nos dois apps.
-  Os textos dos resumos ficam em `BodyText` (Application), iguais no celular e no computador.
+  (`WeightEntryPage`) e histórico por mês com a variação em relação ao registro anterior (`WeightHistoryPage`).
+  Os textos dos resumos ficam em `BodyText` (Application).
 - **Medidas** (`BodyCircumference`, `BodyCircumferenceService`): 12 locais (cintura, abdômen, peito, quadril, pescoço, braços,
   antebraço, coxas e panturrilhas), uma linha por local e dia, de 10 a 300 cm. O registro é por dia: preencher só o que mediu;
   esvaziar um campo apaga aquele local naquele dia; mudar a data move o dia inteiro (recusa se a nova data já tem medidas).
   Cada local tem histórico próprio (variação desde a anterior e desde a primeira) e há comparação entre duas datas. Valor manual
   vale mais que importado do mesmo local e dia; os dois nunca se somam. Telas: `MeasurementsPage` e `MeasurementEntryPage`.
-- **Fotos de evolução** (`ProgressPhoto`, `ProgressPhotoService`): a imagem vem da galeria (celular) ou de um arquivo
-  (computador), reduzida a 1600 px, e é guardada por `IMediaStorage` em `media/user/`; a linha guarda data, ângulo (frente,
+- **Fotos de evolução** (`ProgressPhoto`, `ProgressPhotoService`): a imagem vem da galeria (seletor do sistema, sem
+  permissão de armazenamento), reduzida a 1600 px, e é guardada por `IMediaStorage` em `media/user/`; a linha guarda data, ângulo (frente,
   lado, costas) e observações. Se a gravação no banco falhar, o arquivo é apagado. A linha do tempo agrupa por mês com filtro por
   ângulo; a comparação põe duas fotos lado a lado com o intervalo, o peso de cada dia (mesmo dia ou até 7 dias antes) e um aviso
   quando os ângulos diferem. Excluir uma foto apaga o arquivo se nenhuma outra linha de nenhum perfil o usa (`MediaCleanup`,
@@ -172,9 +172,9 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
 - **Contrato de plataforma** (`IHealthDataProvider`, Application): estado da plataforma, categorias suportadas e concedidas,
   pedido de permissões, totais diários, sessões e medições corporais de um período, acesso ao histórico e tela de permissões
   do sistema. Implementações: `HealthConnectProvider` (Android 14+, API `android.health.connect` do próprio sistema, só
-  leitura) e `UnavailableHealthDataProvider` (Android 10–13, iOS — HealthKit pendente — e computador), que explica por que a
+  leitura) e `UnavailableHealthDataProvider` (Android 10–13 e iOS, com o HealthKit pendente), que explica por que a
   integração não está disponível e mantém o CSV. `IAppInstallation` dá um identificador aleatório desta instalação
-  (`Preferences` no celular, arquivo `installation-id` na pasta de dados do computador).
+  (`AppInstallation`, guardado em `Preferences`).
 - **Regras da sincronização** (`HealthSyncService`):
   - Permissões pedidas só quando a pessoa liga a integração e escolhe as categorias; a de histórico, só em "Importar histórico".
     Uma categoria conta como concedida apenas com todas as suas permissões. Categoria com permissão retirada não é lida nem
@@ -196,11 +196,11 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
     registros do mesmo app de origem no intervalo da sessão.
   - Desligar mantém os dados (opção de apagá-los junto); "Apagar dados importados" remove só o que veio da plataforma, e o CSV
     tem a própria exclusão. Nada é gravado no Health Connect.
-- **Telas** (celular e computador): Evolução › Atividade (hoje, últimos 30 dias com gráficos de passos e energia, atividades e
+- **Telas**: Evolução › Atividade (hoje, últimos 30 dias com gráficos de passos e energia, atividades e
   dias recentes), `ActivityDayPage` (registro manual do dia e outras fontes), `ActivitySessionPage` (atividade digitada ou
   importada, só leitura quando importada) e `HealthIntegrationPage` (ligação, categorias, histórico, dados importados, CSV e
-  registro de importações). No computador não há leitura de plataforma: a tela mostra a ligação feita no celular (que chega pelo
-  backup), permite apagar os dados importados neste banco e importar/exportar CSV.
+  registro de importações). Sem plataforma de saúde disponível (Android 10–13, iOS), a mesma tela explica o motivo e mantém
+  a importação e a exportação por CSV.
 - **Privacidade**: dados de saúde ficam no SQLite local, entram no backup do usuário e saem só por exportação dele. A tela de
   privacidade exigida pelo Health Connect (`HealthPrivacyActivity`, aberta pelo alias `ViewPermissionUsageActivity`) mostra o
   mesmo texto da seção de privacidade da tela de Integrações (`HealthPrivacyText`).
@@ -239,14 +239,13 @@ Várias pessoas podem usar o mesmo aparelho ou computador, cada uma com os próp
   - Gasto total = basal + energia ativa (sem o basal não há total); saldo = consumido − gasto total, só nos dias com alimentos
     registrados. A média do gasto usa só os dias estimados e é mostrada como referência: o app não define a meta de calorias.
     O GymTrack não importa "calorias totais" de plataformas de saúde, só a energia ativa, para o basal nunca entrar duas vezes.
-- **Telas** (celular e computador): `FoodDiaryPage` (8 refeições; opções de cada uma: adicionar alimento, reutilizar uma refeição
+- **Telas**: `FoodDiaryPage` (8 refeições; opções de cada uma: adicionar alimento, reutilizar uma refeição
   anterior, aplicar uma favorita, salvar como favorita e copiar para outra refeição), `FoodsPage` (busca; com destino, escolher o
   alimento a registrar), `FoodEditPage`, `FoodEntryPage` (registrar ou corrigir, com a prévia da quantidade), `MealsPage`
   (favoritas e anteriores), `NutritionDetailsPage`, `HydrationPage` e `EnergyBalancePage`, além do segmento Nutrição de
   Evolução. As telas de um dia herdam de `NutritionDayViewModel` (dia escolhido, anterior e seguinte, sem dias futuros; a carga
   atrasada de um dia trocado é descartada). Dia e refeição viajam na rota (`NutritionQuery`: `date=aaaa-mm-dd`, `meal=1..8`).
-  No computador, `Controls/NutritionDayBar` é a barra do dia no cabeçalho, e `FoodEditPage` e `FoodEntryPage` salvam com Ctrl+S.
-- **Quantidades** digitadas com `NumberParser.ParseAmount` (igual nos dois apps): "37,5" e "37.5" são 37,5; "1.500" e
+- **Quantidades** digitadas com `NumberParser.ParseAmount` (`Helpers/Helpers.cs`): "37,5" e "37.5" são 37,5; "1.500" e
   "1.250,75" usam o ponto como separador de milhar. Campos inteiros continuam com `ParseInt`.
 - **Dados de exemplo**: 14 dias de água no perfil de exemplo (`IsSample`) e nenhum alimento — valores nutricionais de exemplo
   pareceriam reais. CSVs do diário (`BuildFoodCsvAsync`, nutrientes consumidos por registro) e da água (`BuildWaterCsvAsync`).
@@ -271,13 +270,12 @@ Regras, limites e exemplos em [docs/inteligencia-de-treino.md](docs/inteligencia
   Textos em `RecoveryText`, `TrendText` e `DeloadText` (sempre "estimativa", nunca "medida").
 - **Nada é automático**: as sugestões não bloqueiam o início de um treino nem alteram fichas, programas ou cargas; iniciar
   uma ficha pela tela de recuperação usa o mesmo `WorkoutLauncher` do Início.
-- **Telas** (celular e computador): `RecoveryPage` (aberta por Evolução › Treino), cartão "Tendência (últimas 8 semanas)" em
+- **Telas**: `RecoveryPage` (aberta por Evolução › Treino), cartão "Tendência (últimas 8 semanas)" em
   `ExerciseProgressPage` e uma segunda linha na sugestão de carga do treino quando há estagnação ou queda.
-- **Mapa corporal**: desenho próprio (formas simplificadas, sem arte de terceiros) em `Helpers/BodyMapGeometry.cs` do celular,
-  ligado ao projeto do computador como `Icons.cs`: caminhos SVG numa caixa de 100 × 230 por figura, espelhados. Desenhado por
-  `Controls/BodyMapView` (`GraphicsView` no celular, `Control` com `StreamGeometry` no computador), com as cores das faixas
-  (`Palette.Recovery`: `Danger`, `Warning` e `Success`, com os tons do tema claro `LightDanger`, `LightWarning` e
-  `LightSuccess`; no computador, `DangerBrush`, `RecoveryMidBrush` e `SuccessBrush`). A lista ao lado repete os dados em texto.
+- **Mapa corporal**: desenho próprio (formas simplificadas, sem arte de terceiros) em `Helpers/BodyMapGeometry.cs`:
+  caminhos SVG numa caixa de 100 × 230 por figura, espelhados. Desenhado por `Controls/BodyMapView` (`GraphicsView`), com as
+  cores das faixas (`Palette.Recovery`: `Danger`, `Warning` e `Success`, com os tons do tema claro `LightDanger`,
+  `LightWarning` e `LightSuccess`). A lista ao lado repete os dados em texto.
 
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
@@ -339,9 +337,8 @@ da última série. A duração desconta o tempo pausado.
 - **75 dessas ilustrações também têm GIF animado** (`<nome>.gif` ao lado do PNG, campo `animation` do manifesto): os dois quadros
   que o Everkinetic publica para o exercício (relaxamento e contração), com o mesmo recorte, alternados a cada 1 s. Gerados por
   `tools/gifs-everkinetic.py`. O GIF aparece animado só nas telas de destaque — detalhe do exercício e ampliação (aberta também
-  pela miniatura no treino) —, via `MediaImage.Animated` (celular, `Image` com `IsAnimationPlaying`) e `MediaImage.Animation`
-  (computador, controles `AnimatedImage`/`ZoomImage`, porque o Avalonia não anima GIFs). Listas, fichas e histórico continuam
-  com o PNG, mais leve. A animação é achada pelo caminho da imagem estática (`ExerciseLibrarySeeder.AnimationFor`), então
+  pela miniatura no treino) —, via `MediaImage.Animated` (`Image` com `IsAnimationPlaying`). Listas, fichas e histórico
+  continuam com o PNG, mais leve. A animação é achada pelo caminho da imagem estática (`ExerciseLibrarySeeder.AnimationFor`), então
   snapshots de sessões (que guardam o PNG) não mudam. Sem animação: as 17 fotos do Commons, a remada unilateral (o outro quadro é
   de outro movimento) e a prancha lateral (isometria).
 - Os **7 exercícios restantes** (barra fixa assistida, remada na máquina, elevação lateral na polia, face pull, agachamento goblet,
@@ -349,8 +346,8 @@ da última série. A duração desconta o tempo pausado.
   porque não houve imagem livre verificável que mostrasse exatamente o exercício.
 - **Incluir ou trocar uma imagem**: coloque o arquivo na pasta acima, registre-o em `src/GymTrack.Infrastructure/Seed/media-manifest.json`
   (licença, autor e fonte reais), atualize `docs/licenses/imagens-exercicios.md` e incremente `version` do manifesto e
-  `BundledMediaRevision` nos dois `AppStartup`. O seeder atualiza os registros sem sobrescrever imagens escolhidas pelo usuário,
-  e o app de computador embute a mesma pasta (`GymTrack.Desktop.csproj`).
+  `BundledMediaRevision` em `Services/AppStartup.cs`. O seeder atualiza os registros sem sobrescrever imagens escolhidas pelo
+  usuário.
 - A legenda mostra "licença · autor"; ao ampliar, a legenda inclui o link do original.
 - O usuário pode importar fotos da galeria (seletor do sistema, sem permissão de armazenamento; redimensionadas para 1600 px, com rotação EXIF).
 - `ExerciseMedia.MediaType` já prevê GIF e vídeo (os GIFs da biblioteca não são registros próprios: acompanham a imagem pelo manifesto).
@@ -423,48 +420,6 @@ da última série. A duração desconta o tempo pausado.
 - **Suspensão**: ao perder o foco, a tela de treino grava na hora as edições ainda no atraso de 0,7 s (`OnAppDeactivated`),
   porque o iOS suspende o app logo depois.
 
-### Versão para computador (Avalonia)
-
-O .NET MAUI não tem Linux e o backend Avalonia para MAUI ainda é prévia, então o app de computador é um projeto Avalonia
-próprio que reaproveita Domain/Application/Infrastructure sem mudanças. O banco, as migrações, o seed, as regras e o
-formato do backup são os mesmos: um backup do celular restaura no computador e vice-versa.
-
-- **ViewModels**: copiados do celular e adaptados (imagens `Bitmap`, cores `IBrush`, `DispatcherTimer` do Avalonia).
-  Para mudar pouco, o projeto tem "calços" com os nomes das APIs do MAUI: `MainThread`, `Preferences` (JSON na pasta de dados),
-  `Keyboard` e `IQueryAttributable`. Regra de negócio continua só em Domain/Application.
-- **Navegação** (`Services/NavigationService.cs`): uma pilha por seção do menu lateral, com as rotas do Shell
-  (`Pagina`, `..`, `../Pagina`, `//secao`) e `//secao/Pagina`. O treino em andamento sempre abre em `//home/SessionPage`,
-  então concluir ou descartar com `//home` fecha o fluxo inteiro. Telas com alterações não salvas são consultadas
-  (`ConfirmLeaveAsync`) antes de saírem da pilha e antes de fechar a janela.
-- **Diálogos** (`DialogService`): sobreposição dentro da janela (alerta, confirmação, escolha e pergunta), com fila e Esc.
-- **Perfis** (`Services/ProfileFlow.cs`): sem perfil ativo, a janela mostra só a tela de abertura (`ProfileFlow.Gate`: abrir o
-  banco, criar o primeiro perfil, escolher o perfil ou digitar o PIN), fora das pilhas de navegação e sem o menu lateral.
-  O PIN é digitado num campo mascarado (Enter entra). O perfil em uso fica no alto do menu lateral, com um menu para trocar de
-  perfil, editar o seu ou abrir a lista; Esc, Alt+← e Ctrl+S também funcionam nas telas de abertura.
-- **Saúde**: o computador não lê plataformas de saúde (`UnavailableHealthDataProvider` em `Composition`); os dados importados
-  no celular chegam pelo backup e aparecem como lá, só leitura. `DesktopInstallation` guarda o identificador da instalação.
-  CSV de atividade: `FileDialogService.ReadPickedAsync` (importar) e `BackupFlow.SaveCsvAsync` (exportar, com BOM UTF-8).
-- **Alimentação**: as mesmas telas do celular, com a barra do dia (`Controls/NutritionDayBar`: dia anterior, calendário, dia
-  seguinte e "Hoje") no cabeçalho e o diário, os detalhes, a água e o balanço em duas colunas.
-- **Fechar a janela**: grava as edições ainda no atraso de 0,7 s do treino (`FlushPendingAsync`) e pergunta sobre fichas
-  não salvas; o treino em andamento continua salvo e é retomado na próxima abertura (mesma recuperação do celular).
-- **Visual**: as cores de `Styles/Colors.axaml` repetem as do celular (escuro e claro) e `Helpers/Palette` as repete para
-  gráficos; classes de estilo em `Styles/Controls.axaml`. `Icons.cs` e a fonte MDI são **as mesmas do celular** (arquivos
-  ligados ao projeto), então um ícone novo continua exigindo regerar o subconjunto da fonte. Gráficos com
-  LiveCharts2 para Avalonia; mapa de calor e mapa corporal desenhados em código (`Controls/HeatmapView.cs`,
-  `Controls/BodyMapView.cs`, este com a geometria ligada do celular).
-- **Arquivos**: backup, CSV e imagens usam as janelas nativas do sistema (`StorageProvider`). Ao exportar, o app pergunta
-  primeiro onde salvar e só então gera o arquivo. Imagens escolhidas são giradas conforme o EXIF e reduzidas a 1600 px.
-- **Aviso do descanso** (`Services/RestAlerts.cs`): bipe sintetizado pelo próprio app (sem arquivo de áudio de terceiros);
-  com a janela em segundo plano, `notify-send` (Linux), `osascript` (macOS) e `FlashWindowEx` (Windows).
-- **Dados**: `%LOCALAPPDATA%\GymTrack`, `~/Library/Application Support/GymTrack` ou `~/.local/share/GymTrack`
-  (`GYMTRACK_DATA_DIR` troca a pasta). Placeholders próprios embutidos (`Resources/media/bundled`, texto sem
-  menção à galeria do celular) e as mesmas imagens de exercícios do celular (vinculadas no `.csproj`), copiados para a pasta de mídia
-  na primeira execução.
-- **Pacotes** (`tools/publish-desktop.sh`): autocontidos, sem *trimming* (o EF Core usa reflexão). Windows e Linux em
-  arquivo único; macOS em `.app` (Info.plist e ícone em `Packaging/`) com assinatura ad hoc gerada pelo SDK — sem
-  notarização, que exige a conta paga da Apple. Licenças e avisos de terceiros vão na pasta `licencas/` de cada pacote.
-
 ## Testes
 
 - **UnitTests**: regras de domínio (volume, 1RM, recordes, sugestão de carga, versionamento, rodízio, comparação, frequência,
@@ -473,7 +428,9 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
 - **IntegrationTests**: app completo com SQLite em arquivo (DI real): migrações e seed, reabertura sem perda, restrições do banco,
   biblioteca, programas, versionamento, preservação do histórico ao trocar/arquivar/excluir programas e renomear exercícios,
   registro de séries, recuperação após "fechamento inesperado", pausas, recordes (detecção e recálculo), dashboard,
-  backup/restauração (ida e volta, arquivos inválidos, adulterados e falha no meio da restauração), dados de exemplo e CSV.
+  backup/restauração (ida e volta, arquivos inválidos, adulterados, falha no meio da restauração e backups dos formatos 2 a 6
+  de versões anteriores — inclusive os do antigo app para computador —, simulados a partir de um backup atual, que restauram
+  só com o que trazem), dados de exemplo e CSV.
   Peso (`BodyMeasurementTests`): registro, correção e exclusão com horário local ↔ UTC, mensagens em kg e lb, último registro
   do dia nos gráficos, períodos, peso inicial do perfil, isolamento entre perfis, registros importados (não editáveis, sem
   duplicidade), restrições do banco, CSV e pesagens de exemplo.
@@ -513,31 +470,13 @@ formato do backup são os mesmos: um backup do celular restaura no computador e 
   indicadores), `DeloadRecommendationCalculatorTests` (histórico mínimo, cada sinal e os níveis), `SmartProgressionTests`
   (resultado idêntico ao anterior sem dados novos, redução só com duas sessões, RIR e observação da tendência) e
   `TrainingTextTests`.
-- **Desktop.Tests**: o app de computador real (mesmo `App.axaml`, DI e SQLite) renderizado sem janela (Avalonia Headless):
-  cria o primeiro perfil pela tela de abertura, percorre todas as telas com dados de exemplo (no perfil de exemplo), as de peso
-  e evolução corporal (Evolução › Corpo com tendência e composição, histórico, registro e correção, medidas, fotos e comparação)
-  e as de perfis (menu de troca, lista, edição com PIN e exclusão,
-  desbloqueio, telas de abertura) nos temas escuro e claro e falha com erro de binding, exceção registrada ou alerta de erro;
-  executa um treino completo (série, descanso, diálogo, resumo); valida
-  as rotas da navegação, a troca de perfil com treino em andamento e com PIN, registrar, corrigir e excluir um peso pelas telas
-  (inclusive composição e observações), registrar, comparar, corrigir e excluir medidas, ver, corrigir, comparar e excluir fotos,
-  o peso inicial de um perfil novo, as metas diárias (mensagens de validação, gravação e resumo) e a edição de experiência,
-  objetivo e unidade, e que fechar a janela grava séries recém-digitadas e pergunta sobre fichas não salvas.
-  Atividade (`ActivityTests`): registrar, corrigir e excluir o dia e atividades pelas telas ("9.500" passos = 9.500), dados
-  vindos do celular só leitura (atividade e peso), textos da tela de integrações, importar e apagar CSV e apagar importados.
-  Alimentação (no percurso de telas): Evolução › Nutrição, diário, escolha de alimento com destino, registro e correção,
-  alimentos, cadastro e edição, refeições favoritas, opções de uma refeição, reutilizar uma refeição anterior, detalhes, água
-  (dia anterior e correção de um registro) e balanço energético com a explicação do cálculo.
-  Recuperação muscular (no percurso de telas): mapa, fichas do programa de exemplo, estímulo semanal, deload, tendência dos
-  exercícios, explicação do cálculo e o cartão de tendência na evolução de um exercício aberto pela lista.
-  `GYMTRACK_SCREENSHOTS=pasta` salva as imagens.
 
 ## Pontos de extensão (preparados)
 
 - `IUnitOfWorkFactory`/repositórios isolam o EF Core — um backend ASP.NET Core ou sincronização pode ser adicionado como outra implementação.
 - GUIDs v7, `CreatedAt/UpdatedAt` e backup completo em JSON facilitam sincronização com Google Drive.
-- `IRestTimerPlatform`, `IFileExporter` têm implementações para Android e iOS e versões nulas para outras plataformas
-  (Windows/Mac Catalyst: adicionar o TFM e implementar as duas interfaces).
+- `IRestTimerPlatform`, `IFileExporter` e `IHealthDataProvider` têm implementações para Android e iOS; não há versão
+  genérica de reserva (o `MauiProgram` dá erro de compilação em outro alvo). O app é só para celular.
 - `ExerciseMedia` preparado para GIF/vídeo; `ProfileSettings`, `DeviceSettings` e o schema aceitam novas colunas via migrações.
 - Perfis com `ProfileId` em toda tabela pessoal: dados novos entram como tabelas pessoais (`IProfileOwned`), já cobertas por
   filtro, backup e exclusão, como o peso (`BodyMeasurements`) entrou na etapa 2, as medidas e fotos na fase 2, a atividade

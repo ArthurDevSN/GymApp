@@ -5,7 +5,7 @@ namespace GymTrack.Application.Text;
 /// <summary>Linha de informação (rótulo e valor) mostrada nos resumos.</summary>
 public sealed record SummaryLine(string Label, string Value);
 
-/// <summary>Textos do resumo individual do perfil, iguais no celular e no computador.</summary>
+/// <summary>Textos do resumo individual do perfil.</summary>
 public static class OverviewText
 {
     public static IReadOnlyList<SummaryLine> Personal(ProfileOverview o) =>
@@ -60,11 +60,8 @@ public static class OverviewText
         return lines;
     }
 
-    /// <summary>
-    /// O que a exclusão do perfil apaga, para a confirmação. <paramref name="device"/> é a palavra do app
-    /// ("aparelho" ou "computador").
-    /// </summary>
-    public static string DeleteSummary(ProfileDataCounts counts, string device)
+    /// <summary>O que a exclusão do perfil apaga, para a confirmação.</summary>
+    public static string DeleteSummary(ProfileDataCounts counts)
     {
         var parts = new List<string>
         {
@@ -82,7 +79,7 @@ public static class OverviewText
         if (counts.WaterDays > 0) parts.Add(Labels.Count(counts.WaterDays, "dia de hidratação", "dias de hidratação"));
         var list = string.Join(", ", parts[..^1]) + " e " + parts[^1];
         return $"Serão apagados para sempre {list}, além de recordes, fotos e preferências deste perfil. " +
-               $"Nenhuma cópia fica guardada no {device}.";
+               "Nenhuma cópia fica guardada no aparelho.";
     }
 
     public static IReadOnlyList<SummaryLine> Training(ProfileOverview o)

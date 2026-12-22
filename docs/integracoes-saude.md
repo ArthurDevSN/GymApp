@@ -7,13 +7,12 @@ Regras de dados em [DATABASE.md](../DATABASE.md) ("Atividade e saúde"); arquite
 
 | Fonte | Situação | Onde está |
 |---|---|---|
-| Digitado no app | Pronto (celular e computador) | Evolução › Atividade |
-| Arquivo CSV | Pronto (importar e exportar, celular e computador) | Evolução › Atividade › Integrações e importação |
+| Digitado no app | Pronto | Evolução › Atividade |
+| Arquivo CSV | Pronto (importar e exportar) | Evolução › Atividade › Integrações e importação |
 | Health Connect, Android 14 ou mais novo | **Implementado e compilado** (só leitura). Coberto por testes com uma plataforma falsa; **ainda não executado num aparelho real** | `Platforms/Android/HealthConnectProvider.cs` |
 | Health Connect, Android 10 a 13 | Não suportado: a tela explica e oferece o CSV | `HealthConnect.CreateProvider` |
 | Samsung Health / Galaxy Watch | Pelo Health Connect, quando o Samsung Health está configurado para compartilhar com ele | sem código próprio |
 | HealthKit (app Saúde do iPhone) | **Não implementado**: exige Mac com Xcode, conta Apple e iPhone para compilar e testar | `MauiProgram.cs` registra o provedor indisponível |
-| App para computador | Não lê plataformas; os dados importados no celular chegam pelo backup, só leitura | `Composition.cs` |
 
 ## Fluxo no celular (Android 14+)
 
@@ -143,4 +142,3 @@ sem mudar regras nem telas.
   aberta pelo Health Connect e a leitura de dados reais precisam ser conferidos num Android 14+.
 - Remoções na origem só são espelhadas nos últimos 30 dias (veja a tabela acima).
 - Sem leitura em segundo plano: os dados novos entram quando o app é aberto.
-- No computador, a tela de integrações conta e apaga só os dados do Health Connect (o HealthKit não existe ainda).

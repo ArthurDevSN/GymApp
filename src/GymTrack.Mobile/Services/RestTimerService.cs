@@ -19,20 +19,6 @@ public interface IRestTimerPlatform
     void AlertNow(bool sound, bool vibrate);
 }
 
-public sealed class NullRestTimerPlatform : IRestTimerPlatform
-{
-    public bool HandlesAlerts => false;
-    public void Schedule(DateTime endsAtUtc, string label, bool sound, bool vibrate, bool showNotification) { }
-    public void ShowPaused(int remainingSeconds, string label, bool showNotification) { }
-    public void Cancel() { }
-
-    public void AlertNow(bool sound, bool vibrate)
-    {
-        if (!vibrate) return;
-        try { Vibration.Default.Vibrate(TimeSpan.FromMilliseconds(600)); } catch { /* sem vibração */ }
-    }
-}
-
 /// <summary>
 /// Cronômetro de descanso. O tempo restante é sempre calculado a partir do horário de término (UTC),
 /// então continua correto com o app minimizado, a tela bloqueada ou após o processo ser encerrado.

@@ -4,7 +4,7 @@ using GymTrack.Domain.Services;
 
 namespace GymTrack.Application.Text;
 
-/// <summary>Textos da alimentação e da hidratação (iguais no celular e no computador).</summary>
+/// <summary>Textos da alimentação e da hidratação.</summary>
 public static class NutritionText
 {
     public static string MealName(MealType meal) => meal switch

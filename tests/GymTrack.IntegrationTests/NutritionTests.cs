@@ -465,7 +465,7 @@ public class NutritionTests
         var profiles = app.Get<ProfileService>();
         var counts = await profiles.CountDataAsync(guest);
         Assert.Equal((2, 1, 1), (counts.FoodDays, counts.CustomFoods, counts.WaterDays));
-        var summary = OverviewText.DeleteSummary(counts, "aparelho");
+        var summary = OverviewText.DeleteSummary(counts);
         Assert.Contains("2 dias de alimentação", summary);
         Assert.Contains("1 alimento personalizado", summary);
         Assert.Contains("1 dia de hidratação", summary);

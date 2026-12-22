@@ -406,7 +406,10 @@ com as mesmas regras da migração `AddProfiles` (tudo vai para o "Perfil princi
 sem registros de peso; os do **formato 3** (antes das metas) restauram com experiência "não informada" e sem metas diárias; os do
 **formato 4** (antes da evolução corporal) restauram sem medidas, sem fotos de evolução e sem composição/observações nos pesos; os do
 **formato 5** (antes da atividade) restauram sem atividade diária, atividades físicas, importações e ligações; os do **formato 6**
-(antes da alimentação) restauram sem alimentos, diário alimentar, refeições favoritas e água.
+(antes da alimentação) restauram sem alimentos, diário alimentar, refeições favoritas e água. Os backups do antigo app para
+computador (removido) usam os mesmos formatos e restauram no celular do mesmo jeito. Testes: `Version_1_backup_is_converted_into_the_same_data_as_the_migrated_database`
+(formato 1, backup gerado pela própria versão 1.0) e `Backups_in_older_formats_still_restore_with_the_data_they_carry`
+(formatos 2 a 6, simulados tirando de um backup atual o que veio depois de cada formato).
 Ligações com plataformas de saúde restauradas em outro aparelho (ou depois de reinstalar o app) ficam inativas até serem refeitas:
 as permissões do sistema não vão no backup.
 Medições sem valor, fora das faixas do banco, com origem desconhecida ou importadas em duplicidade no mesmo perfil são recusadas na

@@ -4,7 +4,7 @@ using GymTrack.Domain.Enums;
 
 namespace GymTrack.Application.Text;
 
-/// <summary>Textos da atividade diária, das atividades físicas e das importações (iguais no celular e no computador).</summary>
+/// <summary>Textos da atividade diária, das atividades físicas e das importações.</summary>
 public static class ActivityText
 {
     public static string MetricName(DailyMetric metric) => metric switch

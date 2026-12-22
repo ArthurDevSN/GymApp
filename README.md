@@ -2,18 +2,18 @@
 
 Aplicativo Android e iOS (.NET MAUI) para gerenciar programas de musculação, executar treinos registrando cada série,
 acompanhar a evolução e guardar **anos de histórico** com segurança — 100% offline.
-Também há uma **versão para computador** (Windows, macOS e Linux, com Avalonia UI) com as mesmas funcionalidades,
-o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#versão-para-computador-windows-macos-e-linux).
+Feito só para celular: o Android vem primeiro e o iOS continua compatível. A antiga versão para computador foi
+descontinuada — veja [Quem usava o app para computador](#quem-usava-o-app-para-computador).
 
 ## Funcionalidades
 
-- **Perfis locais**: várias pessoas no mesmo aparelho ou computador, cada uma com os próprios programas, treinos, histórico,
+- **Perfis locais**: várias pessoas no mesmo aparelho, cada uma com os próprios programas, treinos, histórico,
   recordes, favoritos, observações, exercícios personalizados e preferências (a biblioteca de exercícios é compartilhada).
   Nome, foto, nascimento (idade calculada), sexo biológico, altura, objetivo (emagrecimento, hipertrofia, ganho de peso,
   manutenção, condicionamento físico), experiência com musculação, unidade de peso e peso inicial opcionais;
   **metas diárias** opcionais (passos, calorias, proteína, carboidratos, gorduras, fibras e água) e **resumo do perfil**
   (dados pessoais, metas, corpo e treino); **PIN opcional** com código de recuperação;
-  troca rápida (pelo avatar no Início ou pelo menu lateral no computador) e "Perguntar o perfil ao abrir" para aparelhos
+  troca rápida (pelo avatar no Início) e "Perguntar o perfil ao abrir" para aparelhos
   compartilhados. O PIN protege as telas do perfil, não o arquivo do banco.
 - **Início (dashboard)**: treino em andamento, programa ativo, próximo treino sugerido (dias agendados ou rodízio A→B→C),
   escolha manual de qualquer ficha, treinos na semana/mês, tempo e volume do mês, último treino, recordes recentes,
@@ -60,7 +60,7 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
   registro guarda a origem (digitado, arquivo ou Health Connect); os importados ficam como vieram, só leitura.
 - **Medidas corporais**: cintura, abdômen, peito, quadril, pescoço, braços, antebraço, coxas e panturrilhas, em centímetros; cada
   local com histórico e gráfico próprios; comparação entre duas datas; correção e exclusão de um dia.
-- **Fotos de evolução**: importadas da galeria (no computador, de um arquivo), com data, ângulo (frente, lado, costas) e
+- **Fotos de evolução**: importadas da galeria, com data, ângulo (frente, lado, costas) e
   observações; linha do tempo por mês com filtro por ângulo; comparação lado a lado com o intervalo e o peso de cada data. As fotos
   ficam só no aparelho e entram no backup.
 - **Atividade diária**: passos, distância, energia ativa e frequência cardíaca (repouso e média) por dia, digitados, importados de
@@ -74,8 +74,8 @@ o mesmo banco e o mesmo formato de backup — veja [Versão para computador](#ve
   (últimos 30 dias, no máximo a cada 15 min) ou manual, importação do histórico (1, 2 ou 5 anos) com a permissão própria,
   registro de importações, desligar mantendo ou apagando os dados e "Apagar dados importados". Dados do Samsung Health e do
   Galaxy Watch chegam pelo Health Connect, quando o app da Samsung está configurado para enviá-los. Um perfil por aparelho.
-  No iPhone (HealthKit) e no computador a integração não está disponível: use o CSV (no computador, os dados importados
-  no celular chegam pelo backup). Detalhes em [docs/integracoes-saude.md](docs/integracoes-saude.md).
+  No iPhone (HealthKit) e no Android 10 a 13 a integração ainda não está disponível: use o CSV.
+  Detalhes em [docs/integracoes-saude.md](docs/integracoes-saude.md).
 - **Alimentação**: cadastro dos seus alimentos (nome, categoria, descrição, unidade — g, ml ou unidade —, quantidade de
   referência, calorias e, opcionais, proteínas, carboidratos, gorduras e fibras: campo vazio é "não informado", nunca zero), busca
   sem acentos, filtros por categoria, favoritos e recentes; alimento já usado é arquivado, não apagado. **Diário alimentar** com
@@ -113,13 +113,11 @@ GymTrack.sln
 │   ├── GymTrack.Domain            Entidades, enums e regras puras (volume, 1RM, recordes, versionamento, frequência, recuperação, platô)
 │   ├── GymTrack.Application       Casos de uso, contratos (repositórios/UoW), validação, DTOs, textos pt-BR
 │   ├── GymTrack.Infrastructure    EF Core + SQLite, migrações, repositórios, seed da biblioteca, mídia, backup
-│   ├── GymTrack.Mobile            App .NET MAUI (Android e iOS): Shell, páginas XAML, ViewModels, serviços de plataforma
-│   └── GymTrack.Desktop           App para computador (Avalonia): Windows, macOS e Linux
+│   └── GymTrack.Mobile            App .NET MAUI (Android e iOS): Shell, páginas XAML, ViewModels, serviços de plataforma
 ├── tests/
 │   ├── GymTrack.UnitTests         Regras de domínio, validação, formatação, comparação
-│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup
-│   └── GymTrack.Desktop.Tests     Interface do computador sem janela: todas as telas nos dois temas, perfis, peso, atividade, navegação
-├── tools/                         Scripts de build do APK e dos pacotes para computador (PowerShell e bash)
+│   └── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup
+├── tools/                         Scripts de build do APK (PowerShell e bash) e gerador dos GIFs dos exercícios
 ├── docs/integracoes-saude.md      Health Connect, HealthKit (pendente), Samsung Health, CSV e requisitos da Google Play
 ├── docs/inteligencia-de-treino.md Recuperação muscular estimada, platô, deload e progressão: regras, limites e exemplos
 ├── docs/publicacao-google-play.md Passo a passo para publicar na Google Play (não executado)
@@ -153,7 +151,6 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e [RO
 # Testes (não exigem Android)
 dotnet test tests/GymTrack.UnitTests
 dotnet test tests/GymTrack.IntegrationTests
-dotnet test tests/GymTrack.Desktop.Tests     # GYMTRACK_SCREENSHOTS=pasta salva uma imagem de cada tela
 
 # Rodar em um aparelho/emulador conectado (Debug)
 dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android
@@ -221,42 +218,6 @@ Para a **Google Play** (pacote AAB, chave de upload, declaração de apps de sa�
 2. Permita "Instalar apps desconhecidos" para o app usado para abrir o arquivo.
 3. Na primeira vez que iniciar um treino, permita as **notificações** (contagem regressiva na tela de bloqueio).
 
-## Versão para computador (Windows, macOS e Linux)
-
-Feita com [Avalonia UI](https://avaloniaui.net) (MIT), porque o .NET MAUI não roda no Linux. Reaproveita
-`Domain`, `Application` e `Infrastructure` sem alterações: mesmas regras, mesmo banco SQLite e mesmo backup `.zip`.
-As telas foram redesenhadas para monitor (menu lateral, cartões em colunas, mouse e teclado).
-
-```bash
-# Rodar a partir do código (só precisa do .NET SDK 10; não usa as cargas de trabalho do MAUI)
-dotnet run --project src/GymTrack.Desktop
-
-# Pacotes autocontidos (não exigem .NET instalado) em artifacts/desktop/
-bash tools/publish-desktop.sh                 # Linux, macOS ou WSL: win-x64, osx-arm64, osx-x64 e linux-x64
-pwsh tools/publish-desktop.ps1                # Windows: só o pacote win-x64
-```
-
-| Sistema | Pacote | Como abrir |
-|---|---|---|
-| Windows 10/11 (64 bits) | `GymTrack-Desktop-<versão>-win-x64.zip` | Extraia e abra `GymTrack.exe`. Sem assinatura digital paga, o SmartScreen pode pedir **Mais informações › Executar assim mesmo** na primeira vez. |
-| macOS 14+ (Apple Silicon) | `...-osx-arm64.zip` | Arraste `GymTrack.app` para Aplicativos e, na primeira vez, **botão direito › Abrir**. Se o macOS disser que o app está danificado: `xattr -dr com.apple.quarantine /Applications/GymTrack.app`. |
-| macOS 14+ (Intel) | `...-osx-x64.zip` | Igual ao anterior. |
-| Linux x64 | `...-linux-x64.tar.gz` | Extraia e rode `./GymTrack/GymTrack`; `./GymTrack/instalar-atalho.sh` cria o atalho no menu. |
-
-- **Dados**: Windows `%LOCALAPPDATA%\GymTrack`, macOS `~/Library/Application Support/GymTrack`,
-  Linux `~/.local/share/GymTrack` (a variável `GYMTRACK_DATA_DIR` troca a pasta). Configurações › **Abrir pasta**.
-- **Celular ↔ computador**: Configurações › **Exportar backup** em um e **Restaurar backup** no outro
-  (o arquivo traz todos os perfis, inclusive fotos e imagens; a restauração substitui os perfis que havia no destino).
-  Na primeira abertura, a tela de criar o perfil também oferece **Restaurar um backup**.
-  Não há sincronização automática: o app continua 100% offline.
-- **Perfis**: o perfil em uso fica no alto do menu lateral; clique nele para trocar de perfil, editar o seu ou gerenciar os perfis.
-- **Atalhos**: Ctrl+1…5 (seções), Ctrl+, (configurações), Ctrl+S (salvar), Ctrl+F (buscar), Esc ou Alt+← (voltar);
-  no macOS, ⌘ no lugar de Ctrl. O botão "voltar" do mouse também volta.
-- **Aviso de fim do descanso**: som gerado pelo próprio app e, com a janela em segundo plano, notificação do sistema
-  (macOS e Linux, via `notify-send`) e destaque na barra de tarefas (Windows).
-- O macOS não permite gerar `.app` assinado e notarizado sem a conta paga de desenvolvedor da Apple: os binários
-  têm assinatura ad hoc (exigida no Apple Silicon), daí o passo do "Abrir" na primeira execução.
-
 ## Primeiros passos no app
 
 Na primeira abertura, crie o seu perfil (só o nome é obrigatório) ou restaure um backup. Quem atualiza de uma versão anterior
@@ -269,7 +230,7 @@ entra direto no **Perfil principal**, com todos os dados de antes; dê a ele seu
 5. **Evolução › Corpo › Registrar peso** — acompanhe o peso e, se quiser, a gordura e a composição corporal (de preferência sempre
    nas mesmas condições, por exemplo ao acordar). Em **Medidas** e **Fotos**, registre as circunferências e as fotos de evolução.
 6. **Evolução › Atividade** — registre os passos do dia e atividades físicas, ou ligue o Health Connect em
-   **Integrações e importação** (no computador: importe um CSV ou restaure um backup do celular).
+   **Integrações e importação**.
 7. **Evolução › Nutrição › Abrir o diário de hoje** — cadastre os alimentos que você come (valores do rótulo ou de uma tabela de
    composição) e registre as refeições; a água e o balanço energético ficam na mesma seção. As metas de calorias,
    macronutrientes, fibras e água são opcionais e definidas por você em **Metas diárias**.
@@ -280,9 +241,23 @@ Para conhecer o app com dados, use **Carregar exemplo**: é criado um **perfil d
 alimento, porque o app não inventa valores nutricionais), que pode ser removido
 por inteiro em Configurações › Dados de exemplo.
 
+## Quem usava o app para computador
+
+A versão para computador (Windows, macOS e Linux, em Avalonia UI) foi descontinuada e saiu do repositório; o código
+continua no histórico do git (o último commit com ela é o `f874c4f`). O formato do backup é o mesmo do celular, então os
+dados passam para o aparelho sem conversão:
+
+1. No app para computador: Configurações › **Exportar backup** (o `.zip` traz todos os perfis, fotos e imagens).
+2. Copie o arquivo para o celular e, no GymTrack, use Configurações › **Restaurar backup** (ou, na primeira abertura,
+   **Restaurar um backup**). A restauração substitui os perfis que havia no aparelho: se já usa o app no celular,
+   exporte antes um backup dele.
+
+A remoção não apaga nada no computador: o banco e as fotos continuam na pasta de dados de lá
+(Windows `%LOCALAPPDATA%\GymTrack`, macOS `~/Library/Application Support/GymTrack`, Linux `~/.local/share/GymTrack`).
+
 ## Licenças de terceiros
 
 Inter (SIL OFL 1.1), Material Design Icons (Apache 2.0), SQLitePCLRaw (Apache 2.0), SQLite (domínio público),
-.NET MAUI / Avalonia / EF Core / CommunityToolkit / LiveCharts2 / SkiaSharp (MIT). Os pacotes para computador levam os textos
-das licenças e a lista de componentes na pasta `licencas/` (`src/GymTrack.Desktop/Packaging/AVISOS-DE-TERCEIROS.txt`).
+.NET MAUI / EF Core / CommunityToolkit / LiveCharts2 / SkiaSharp (MIT). No app, em Configurações › Licenças e créditos;
+os textos das licenças ficam em [docs/licenses](docs/licenses).
 As imagens dos exercícios vêm do Everkinetic (CC BY-SA 4.0) e do Wikimedia Commons (CC BY, CC BY-SA, CC0 ou domínio público), adaptadas e redistribuídas sob a mesma licença (os GIFs animados juntam os dois quadros que o Everkinetic publica para cada exercício e são gerados por `tools/gifs-everkinetic.py`); autor, licença e fonte de cada uma em [docs/licenses/imagens-exercicios.md](docs/licenses/imagens-exercicios.md). Sete exercícios ainda usam placeholders próprios (veja "Imagens dos exercícios" em [ARCHITECTURE.md](ARCHITECTURE.md)).

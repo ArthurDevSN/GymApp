@@ -5,7 +5,7 @@ using GymTrack.Domain.Services;
 namespace GymTrack.Application.Text;
 
 /// <summary>
-/// Textos do balanço energético (iguais no celular e no computador). Todo valor calculado é apresentado como estimativa,
+/// Textos do balanço energético. Todo valor calculado é apresentado como estimativa,
 /// com o que faltou para calcular e a origem da energia ativa.
 /// </summary>
 public static class EnergyText

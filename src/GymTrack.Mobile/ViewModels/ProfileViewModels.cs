@@ -509,7 +509,7 @@ public sealed partial class ProfileEditViewModel(
         if (choice is null || (choice == backupFirst && !await backups.ExportAsync())) return;
 
         var counts = await profiles.CountDataAsync(id);
-        DeleteSummary = OverviewText.DeleteSummary(counts, "aparelho");
+        DeleteSummary = OverviewText.DeleteSummary(counts);
         DeleteNameHint = $"Digite “{_savedName}” para confirmar";
         DeleteName = DeletePin = "";
         IsPinFormVisible = false;

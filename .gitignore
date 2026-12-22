@@ -1,8 +1,8 @@
 # Build
 bin/
 obj/
-artifacts/*.apk
-artifacts/desktop/
+# Saída dos scripts de build (APK); cobre também pacotes antigos que ainda estejam na pasta
+artifacts/
 *.user
 *.suo
 .vs/

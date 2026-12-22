@@ -6,7 +6,7 @@ namespace GymTrack.Mobile.Helpers;
 
 /// <summary>
 /// Geometria do mapa corporal da recuperação muscular: desenho próprio do GymTrack (formas simplificadas, sem arte de
-/// terceiros), compartilhado pelo celular e pelo computador (arquivo ligado no csproj do Desktop, como Icons.cs).
+/// terceiros), desenhada por <see cref="Controls.BodyMapView"/>.
 /// Cada figura (frente e costas) ocupa uma caixa de 100 × 230; as regiões são caminhos SVG absolutos (M, L, C, Z)
 /// desenhados para o lado esquerdo da imagem e espelhados para o direito.
 /// </summary>

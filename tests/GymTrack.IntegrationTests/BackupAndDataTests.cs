@@ -1,12 +1,14 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Common;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
 using GymTrack.Domain.Common;
 using GymTrack.Domain.Enums;
+using GymTrack.Infrastructure.Backup;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymTrack.IntegrationTests;
@@ -153,6 +155,133 @@ public class BackupTests
         Assert.Equal(before, await CountsAsync(app));
         await using var db = app.CreateProfileDb();
         Assert.True(await db.Programs.AnyAsync(p => p.Name == "Criado depois"));
+    }
+
+    private sealed record AllCounts(int Profiles, int Programs, int Sessions, int Sets, int Weights, int Circumferences,
+        int ActivityDays, int ActivitySessions, int Water);
+
+    private static async Task<AllCounts> AllCountsAsync(TestApp app)
+    {
+        await using var db = app.CreateAllProfilesDb();
+        return new AllCounts(await db.Profiles.CountAsync(), await db.Programs.IgnoreQueryFilters().CountAsync(),
+            await db.Sessions.IgnoreQueryFilters().CountAsync(), await db.SessionSets.IgnoreQueryFilters().CountAsync(),
+            await db.BodyMeasurements.IgnoreQueryFilters().CountAsync(), await db.BodyCircumferences.IgnoreQueryFilters().CountAsync(),
+            await db.DailyHealthValues.IgnoreQueryFilters().CountAsync(), await db.ActivitySessions.IgnoreQueryFilters().CountAsync(),
+            await db.WaterEntries.IgnoreQueryFilters().CountAsync());
+    }
+
+    /// <summary>
+    /// Reescreve um backup atual como um de formato anterior: tira as listas e as colunas que vieram depois desse
+    /// formato (veja <see cref="BackupService.CurrentFormatVersion"/>) e refaz o hash do manifesto.
+    /// </summary>
+    private static async Task RewriteAsFormatAsync(string path, int formatVersion)
+    {
+        string[] Lists(int from) => from switch
+        {
+            3 => ["bodyMeasurements"],
+            5 => ["bodyCircumferences", "progressPhotos"],
+            6 => ["dailyHealthValues", "activitySessions", "importBatches", "healthConnections"],
+            7 => ["foods", "profileFoodStates", "foodEntries", "favoriteMeals", "favoriteMealItems", "waterEntries"],
+            _ => []
+        };
+        (string List, string[] Properties)[] Columns(int from) => from switch
+        {
+            4 => [("profiles", ["experienceLevel"]),
+                  ("profileSettings", ["dailyStepGoal", "dailyCalorieGoalKcal", "dailyProteinGoalG", "dailyCarbsGoalG",
+                      "dailyFatGoalG", "dailyFiberGoalG", "dailyWaterGoalMl"])],
+            5 => [("bodyMeasurements", ["leanMassKg", "fatMassKg", "muscleMassKg", "notes"])],
+            _ => []
+        };
+
+        JsonObject data, manifest;
+        using (var zip = ZipFile.OpenRead(path))
+        {
+            data = JsonNode.Parse(await new StreamReader(zip.GetEntry("data.json")!.Open()).ReadToEndAsync())!.AsObject();
+            manifest = JsonNode.Parse(await new StreamReader(zip.GetEntry("manifest.json")!.Open()).ReadToEndAsync())!.AsObject();
+        }
+        for (var later = formatVersion + 1; later <= BackupService.CurrentFormatVersion; later++)
+        {
+            foreach (var list in Lists(later))
+                Assert.True(data.Remove(list), $"lista {list} ausente no backup atual");
+            foreach (var (list, properties) in Columns(later))
+            {
+                if (data[list] is not JsonArray items) continue; // a lista já saiu com um formato anterior
+                foreach (var item in items)
+                    foreach (var property in properties)
+                        item!.AsObject().Remove(property);
+            }
+        }
+        var bytes = Encoding.UTF8.GetBytes(data.ToJsonString());
+        manifest["formatVersion"] = formatVersion;
+        manifest["dataSha256"] = Convert.ToHexString(SHA256.HashData(bytes));
+
+        File.Delete(path);
+        using var rewritten = ZipFile.Open(path, ZipArchiveMode.Create);
+        await using (var s = rewritten.CreateEntry("manifest.json").Open()) await s.WriteAsync(Encoding.UTF8.GetBytes(manifest.ToJsonString()));
+        await using (var s = rewritten.CreateEntry("data.json").Open()) await s.WriteAsync(bytes);
+    }
+
+    /// <summary>
+    /// Backups de versões anteriores do GymTrack (formatos 2 a 6, inclusive os gerados pelo antigo app para computador,
+    /// que usava este mesmo formato) não têm as listas nem as colunas criadas depois: continuam restaurando, com o que
+    /// trazem, e o que não trazem não é inventado.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task Backups_in_older_formats_still_restore_with_the_data_they_carry(int formatVersion)
+    {
+        await using var app = await TestApp.CreateAsync();
+        var (programId, templateId) = await app.CreateProgramAsync("Programa de antes", true, "A", "supino-reto-barra");
+        await app.RunSessionAsync(templateId, 40);
+        await app.Get<BodyMeasurementService>().SaveEntryAsync(null,
+            new BodyEntryInput(app.Clock.Today, new TimeOnly(7, 0), 80m, 20m, Notes: "Em jejum", LeanMassKg: 64m));
+        await using (var db = app.CreateProfileDb())
+        {
+            (await db.Profiles.SingleAsync(p => p.Id == app.ProfileId)).ExperienceLevel = ExperienceLevel.Intermediate;
+            (await db.ProfileSettings.SingleAsync()).DailyStepGoal = 9000;
+            await db.SaveChangesAsync();
+        }
+        await app.Get<SampleDataService>().LoadAsync(); // treinos, peso, medidas, atividade e água num perfil de exemplo
+        var before = await AllCountsAsync(app);
+        Assert.True(before is { Profiles: 2, Weights: > 1, Circumferences: > 0, ActivityDays: > 0, ActivitySessions: > 0, Water: > 0 });
+
+        var path = await app.Get<IBackupService>().CreateBackupAsync(Path.Combine(app.Root, "export"));
+        await RewriteAsFormatAsync(path, formatVersion);
+        Assert.Equal(formatVersion, (await app.Get<IBackupService>().InspectAsync(path)).FormatVersion);
+
+        await app.Get<ProgramService>().CreateAsync(new ProgramInput("Criado depois", null, TrainingGoal.Strength, null, null, null), false);
+        await app.Get<IBackupService>().RestoreAsync(path);
+
+        Assert.Equal(before with
+        {
+            Weights = formatVersion >= 3 ? before.Weights : 0,
+            Circumferences = formatVersion >= 5 ? before.Circumferences : 0,
+            ActivityDays = formatVersion >= 6 ? before.ActivityDays : 0,
+            ActivitySessions = formatVersion >= 6 ? before.ActivitySessions : 0,
+            Water = 0 // a água chegou no formato 7
+        }, await AllCountsAsync(app));
+        await using (var db = app.CreateProfileDb())
+        {
+            Assert.False(await db.Programs.AnyAsync(p => p.Name == "Criado depois"));
+            var profile = await db.Profiles.SingleAsync(p => p.Id == app.ProfileId);
+            var settings = await db.ProfileSettings.SingleAsync();
+            (ExperienceLevel, int?) details = formatVersion >= 4 ? (ExperienceLevel.Intermediate, 9000) : (ExperienceLevel.NotInformed, null);
+            Assert.Equal(details, (profile.ExperienceLevel, settings.DailyStepGoal));
+            if (formatVersion >= 3)
+            {
+                var weight = await db.BodyMeasurements.SingleAsync(m => m.WeightKg == 80m);
+                (string?, decimal?) composition = formatVersion >= 5 ? ("Em jejum", 64m) : (null, null);
+                Assert.Equal(composition, (weight.Notes, weight.LeanMassKg));
+                Assert.Equal(((decimal?)80m, (decimal?)20m), (weight.WeightKg, weight.BodyFatPercent));
+            }
+        }
+        Assert.Equal("Programa de antes", (await app.Get<ProgramService>().GetAsync(programId))!.Name);
+        var records = await app.Get<PersonalRecordService>().GetForExerciseAsync(await app.ExerciseIdAsync("supino-reto-barra"));
+        Assert.Equal(40m, records.Single(r => r.RecordType == RecordType.MaxWeight).Value); // recalculados na restauração
     }
 }
 

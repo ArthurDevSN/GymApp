@@ -554,7 +554,7 @@ public class ActivityTests
         var profiles = app.Get<ProfileService>();
         var counts = await profiles.CountDataAsync(guest);
         Assert.Equal((2, 2), (counts.ActivityDays, counts.ActivitySessions));
-        Assert.Contains("2 dias de atividade e 2 atividades físicas", OverviewText.DeleteSummary(counts, "aparelho"));
+        Assert.Contains("2 dias de atividade e 2 atividades físicas", OverviewText.DeleteSummary(counts));
 
         await app.SwitchToAsync(a);
         await profiles.DeleteAsync(guest, "Convidado", null);
@@ -654,15 +654,15 @@ public class ActivityTests
         await Assert.ThrowsAsync<DomainException>(() => sync.ImportHistoryAsync(app.Clock.Today.AddDays(-90)));
         Assert.Equal(0, platform.Reads);
 
-        // O provedor dos sistemas sem integração (computador, e iOS por enquanto) diz o motivo e não lê nada.
+        // O provedor sem integração (iOS por enquanto, com o HealthKit pendente, e Android 10 a 13) diz o motivo e não lê nada.
         var none = new UnavailableHealthDataProvider(DataSource.HealthKit, "Apple Saúde", "Ainda não disponível neste sistema.");
-        var desktop = new HealthSyncService(app.Get<IUnitOfWorkFactory>(), app.Clock, app.Get<IAppInstallation>(), none);
-        var unavailable = await desktop.GetStatusAsync();
+        var withoutIntegration = new HealthSyncService(app.Get<IUnitOfWorkFactory>(), app.Clock, app.Get<IAppInstallation>(), none);
+        var unavailable = await withoutIntegration.GetStatusAsync();
         Assert.Equal((HealthLinkState.Unavailable, "Ainda não disponível neste sistema.", "Apple Saúde", HealthDataCategory.None),
             (unavailable.State, unavailable.UnavailableReason, unavailable.ProviderName, unavailable.SupportedCategories));
-        Assert.Null(await desktop.RefreshAsync(force: true));
+        Assert.Null(await withoutIntegration.RefreshAsync(force: true));
         Assert.Equal("Ainda não disponível neste sistema.",
-            (await Assert.ThrowsAsync<DomainException>(() => desktop.ConnectAsync(HealthDataCategory.Steps))).Message);
+            (await Assert.ThrowsAsync<DomainException>(() => withoutIntegration.ConnectAsync(HealthDataCategory.Steps))).Message);
     }
 }
 

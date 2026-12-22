@@ -118,5 +118,4 @@ a nova, coberta por testes). A sugestão continua só preenchendo as séries qua
   secundários): mudar os secundários de um exercício muda a estimativa dos treinos passados.
 - Atividades físicas importadas (Health Connect, CSV) e passos não entram na recuperação muscular: só os treinos do GymTrack.
 - Os limites (τ, faixas, 1,5%, 3%, 8 semanas…) são escolhas do app, documentadas aqui e testadas; não são valores clínicos.
-- Telas do celular compiladas com a validação de bindings (XamlC), mas ainda não abertas num aparelho; as do computador são
-  percorridas nos dois temas pelo teste de telas.
+- Telas do celular compiladas com a validação de bindings (XamlC), mas ainda não abertas num aparelho.

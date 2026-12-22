@@ -23,7 +23,10 @@ Destaque verde neon substituído por dourado, com neutros quentes no modo escuro
 (texto dourado escuro com contraste adequado, vermelho mais escuro para ações destrutivas). Barras do sistema do Android
 acompanham o tema, o tema escolhido abre já na primeira tela e ícone e tela de abertura também ficaram dourados.
 
-## Versão 1.3 — versão para computador (Windows, macOS e Linux)
+## Versão 1.3 — versão para computador (Windows, macOS e Linux) — descontinuada
+
+> Removida depois da fase 5 do 2.0: o GymTrack passou a ser só para celular (veja "Só celular" abaixo). O código continua
+> no histórico do git.
 
 Novo projeto `GymTrack.Desktop` em Avalonia UI 12 com todas as telas do celular redesenhadas para monitor (menu lateral,
 cartões em colunas, atalhos de teclado, diálogos na própria janela, zoom de imagem com a roda do mouse), temas escuro e
@@ -81,7 +84,8 @@ braço...) entram depois como colunas novas ou tabela própria, com migração.
 ## GymTrack 2.0 — fitness, saúde, nutrição e inteligência de treinamento (em andamento)
 
 Implementação por fases, na ordem das dependências. Cada fase só é marcada como entregue com migração (quando há dados novos),
-backup, telas nos dois apps, documentação e os três projetos de teste passando.
+backup, telas do celular, documentação e os dois projetos de teste passando. As fases 1 a 5 também foram entregues no app para
+computador, removido em seguida (veja "Só celular"): as menções a ele nessas fases são o registro do que foi feito na época.
 
 | Fase | Conteúdo | Situação |
 |---|---|---|
@@ -201,9 +205,27 @@ Regras, limites e exemplos em [docs/inteligencia-de-treino.md](docs/inteligencia
 - **Limitações**: os grupos secundários vêm do cadastro atual do exercício (as sessões não guardam os secundários); atividades
   importadas e passos não entram na recuperação; o cartão de recuperação no Início fica para a fase 7 (cartões configuráveis).
 
+## Só celular — remoção da versão para computador
+
+O GymTrack passa a ser desenvolvido só para celular: o Android vem primeiro e o iOS continua compatível.
+
+- **Removidos**: os projetos `GymTrack.Desktop` (Avalonia 12, 170 arquivos) e `GymTrack.Desktop.Tests` (11 arquivos), os scripts
+  `tools/publish-desktop.sh` e `tools/publish-desktop.ps1`, as entradas da solução e os pacotes usados só por eles (Avalonia,
+  Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Fonts.Inter, Avalonia.Headless.XUnit,
+  LiveChartsCore.SkiaSharpView.Avalonia, Microsoft.Extensions.DependencyInjection e xunit.v3).
+- **Código compartilhado**: `OverviewText.DeleteSummary` perdeu o parâmetro com a palavra do aparelho ("computador"); os
+  provedores genéricos de reserva do celular (`NullRestTimerPlatform`, `UnsupportedFileExporter`), que só serviriam a outro
+  alvo, saíram, e o `MauiProgram` dá erro de compilação em qualquer alvo que não seja Android ou iOS.
+- **Dados**: nada mudou no banco, nas migrações, nas regras nem no backup (formato 7), então não há migração. Um backup do app
+  para computador restaura no celular (passo a passo no README), e um teste novo confirma que backups dos formatos 2 a 6
+  (simulados tirando de um backup atual o que veio depois de cada formato) continuam restaurando, só com o que trazem.
+- **Mantidos**: Domain, Application e Infrastructure como projetos separados (as regras não dependem de EF Core nem de MAUI, e
+  os testes rodam sem as cargas de trabalho do MAUI); a normalização de caminhos com barra invertida, para backups antigos; e o
+  `UnavailableHealthDataProvider` (Android 10 a 13 e iOS).
+
 ## Próximas etapas da evolução (plano aprovado)
 
-Cada etapa termina com os três projetos de teste passando e uma versão utilizável. Depois da etapa 1, as etapas 2, 3 e 6 podem
+Cada etapa termina com os dois projetos de teste passando e uma versão utilizável. Depois da etapa 1, as etapas 2, 3 e 6 podem
 andar em paralelo.
 
 | Etapa | Entrega | Depende de |
@@ -238,10 +260,6 @@ andar em paralelo.
    depois, Live Activities para mostrar a contagem regressiva na tela de bloqueio (extensão em Swift) e layout para iPad.
 9. **Modelo compilado do EF Core** (`dotnet ef dbcontext optimize --precompile-queries`) antes de migrar para o .NET 11,
    quando o iOS passa a usar o runtime CoreCLR e o interpretador Mono deixa de existir.
-10. **Computador**: abrir os pacotes em um Windows e em um Mac reais; se for distribuir para outras pessoas, assinatura de
-    código (certificado no Windows; Developer ID + notarização no macOS) e instaladores (MSIX/Inno Setup, `.dmg`, Flatpak/AppImage).
-11. **Computador**: notificação nativa do Windows (hoje o aviso em segundo plano é som + destaque na barra de tarefas) e
-    arrastar-e-soltar para reordenar exercícios da ficha (hoje por setas).
 
 ## Funcionalidades futuras (arquitetura preparada, não implementadas)
 
@@ -255,7 +273,7 @@ andar em paralelo.
 | Desbloqueio por biometria, backup e mescla de um único perfil | Perfis com PIN e backup com todos os perfis (formato 2 em diante) já separam os dados por `ProfileId` |
 | IA para análise de desempenho | Séries planas (`SetRecord`, com RPE/RIR) e as análises locais da fase 5 (recuperação, tendência, deload) já calculadas no domínio |
 | Versão web | Domain/Application são bibliotecas .NET puras, sem dependência de MAUI |
-| ~~Versão Windows / Mac~~ | Entregue na 1.3 como app Avalonia (Windows, macOS e Linux) — ver "Versão para computador" no README |
+| ~~Versão Windows / Mac~~ | Entregue na 1.3 como app Avalonia e removida depois: o GymTrack é só para celular |
 | GIFs e vídeos demonstrativos | `ExerciseMedia.MediaType` já prevê `Gif` e `Video` |
 
 ## Limitações conhecidas

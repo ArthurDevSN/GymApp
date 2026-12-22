@@ -84,10 +84,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IHealthDataProvider>(new UnavailableHealthDataProvider(DataSource.HealthKit, "app Saúde",
             "A integração com o app Saúde ainda não está disponível nesta versão do GymTrack. Você pode importar a atividade por arquivo CSV."));
 #else
-        builder.Services.AddSingleton<IRestTimerPlatform, NullRestTimerPlatform>();
-        builder.Services.AddSingleton<IFileExporter, UnsupportedFileExporter>();
-        builder.Services.AddSingleton<IHealthDataProvider>(new UnavailableHealthDataProvider(DataSource.HealthConnect, "Health Connect",
-            "Não há plataforma de saúde neste sistema. Você pode importar a atividade por arquivo CSV."));
+#error O GymTrack só tem implementações de plataforma para Android e iOS.
 #endif
 
         // Shell (um novo a cada entrada num perfil), páginas e ViewModels

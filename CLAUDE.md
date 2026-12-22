@@ -1,7 +1,7 @@
 # CLAUDE.md — guia para assistentes de código neste repositório
 
-GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, 100% offline,
-e versão para computador (Windows, macOS e Linux) em Avalonia UI sobre o mesmo núcleo.
+GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, 100% offline.
+É só para celular: Android é a prioridade e o iOS continua compatível. A antiga versão para computador (Avalonia) foi removida.
 Leia também [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e, para recuperação, platô, deload e progressão,
 [docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md).
 
@@ -14,6 +14,8 @@ Leia também [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e, p
   Nunca faça hotlink nem invente licenças; na falta de imagem válida, use os placeholders identificados.
   Toda imagem nova também entra em `docs/licenses/imagens-exercicios.md` (autor, licença, link e alterações).
 - Nada de botões sem função nem dados mockados permanentes. Dados de exemplo só via `SampleDataService` (marcados com `IsSample`, removíveis).
+- **Só celular**: não crie projeto, alvo (Windows, Mac Catalyst) nem layout pensado para computador ou monitor grande.
+  Android primeiro, sem quebrar o iOS: toda mudança de plataforma vale para os dois sistemas.
 
 ## Comandos
 
@@ -25,21 +27,18 @@ dotnet build src/GymTrack.Mobile -f net10.0-android -p:MauiXamlInflator=XamlC   
 dotnet build src/GymTrack.Mobile -f net10.0-ios          # só no macOS (ou Windows com Mac pareado e -p:GymTrackIncludeIos=true)
 dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android   # instala e abre no aparelho/emulador
 dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release   # APK em bin/Release/net10.0-android/publish/
-dotnet run --project src/GymTrack.Desktop                # app para computador (só o .NET SDK 10)
-dotnet test tests/GymTrack.Desktop.Tests                 # todas as telas do computador, sem janela (GYMTRACK_SCREENSHOTS=pasta)
-bash tools/publish-desktop.sh                            # pacotes win-x64, osx-arm64, osx-x64, linux-x64 em artifacts/desktop/
 ```
 
 Rode os dois projetos de teste antes de concluir qualquer alteração de regra, serviço ou persistência.
 
 ## Arquitetura (dependências só para dentro)
 
-`Domain` ← `Application` ← `Infrastructure` ← `Mobile` e `Desktop`
+`Domain` ← `Application` ← `Infrastructure` ← `Mobile`
 
 - **Domain**: entidades, enums e regras puras (`Services/Calculators.cs`, `Services/Planning.cs`, `Analytics/Analytics.cs`). Sem EF, sem MAUI.
 - **Application**: casos de uso (`Services/*Service.cs`), contratos (`Abstractions`), DTOs (`Models`), validação e textos (`Text/Labels.cs`).
 - **Infrastructure**: `GymTrackDbContext`, repositórios, `UnitOfWork`, migrações, seed da biblioteca, mídia, backup.
-- **Mobile**: Shell, páginas XAML, ViewModels (CommunityToolkit.Mvvm), serviços de plataforma (`Platforms/Android`).
+- **Mobile**: Shell, páginas XAML, ViewModels (CommunityToolkit.Mvvm), serviços de plataforma (`Platforms/Android` e `Platforms/iOS`).
 
 Regras práticas:
 
@@ -103,11 +102,14 @@ Regras práticas:
   (`pyftsubset` sobre o `materialdesignicons-webfont.ttf` do pacote `@mdi/font` 7.4.47, com todos os códigos de `Icons.cs`).
 - Ajustes nativos ficam em `Platforms/<Plataforma>/HandlerCustomizations.cs` (Android e iOS).
 - Código de plataforma só dentro de `Platforms/Android` ou `Platforms/iOS`, ou sob `#if ANDROID` / `#if IOS`.
-  Toda nova abstração de plataforma precisa de implementação para os dois sistemas (veja `IRestTimerPlatform` e `IFileExporter`).
+  Toda nova abstração de plataforma precisa de implementação para os dois sistemas (veja `IRestTimerPlatform` e `IFileExporter`);
+  não há implementação genérica de reserva: `MauiProgram` dá `#error` em qualquer alvo que não seja Android ou iOS.
 - Textos visíveis não citam uma plataforma específica ("Downloads", "Android"…); quando inevitável, venham da implementação de plataforma.
   Exceção: o nome da origem de um dado importado ("Health Connect", "Samsung Health"), que vem de `Labels.Source` ou do provedor.
+- Números digitados: campos inteiros usam `NumberParser.ParseInt` (`Helpers/Helpers.cs`): "9.500" é 9500, nunca 9,5.
+  Quantidades de alimento usam `NumberParser.ParseAmount`: "37,5" e "37.5" são 37,5; "1.500" é 1500.
 - Saúde (`IHealthDataProvider`): Android usa a API do sistema `android.health.connect` (Android 14+, sem a biblioteca Jetpack);
-  Android 10–13, iOS (HealthKit ainda não implementado) e computador usam `UnavailableHealthDataProvider`. Só leitura, sem
+  Android 10–13 e iOS (HealthKit ainda não implementado) usam `UnavailableHealthDataProvider`. Só leitura, sem
   gravar nada na plataforma. Permissões pedidas só quando a pessoa liga a integração; a de histórico, só em "Importar
   histórico". Permissão nova de saúde: `uses-permission` no manifesto, categoria em `HealthConnectProvider.CategoryPermissions`
   e o texto de `HealthPrivacyText`. A `HealthPrivacyActivity` e o alias `ViewPermissionUsageActivity` (declarado depois dela)
@@ -116,25 +118,6 @@ Regras práticas:
   `obj/Release/net10.0-android/android/AndroidManifest.xml` ao mexer em dependências.
 - Telas que escondem a barra de navegação ou de abas do Shell usam `SafeAreaEdges="Container"`.
   `Platforms/Android/EmulationQuirks.cs` corrige emuladores com CPU emulada por software; não remova.
-
-## Computador (src/GymTrack.Desktop, Avalonia 12)
-
-- Mesmo banco, migrações, regras e backup do celular: nada de lógica nova no Desktop que deveria estar em Domain/Application.
-- ViewModels foram copiados do celular e adaptados. **Mudou o comportamento de uma tela no celular? Replique no Desktop**
-  (e vice-versa). Diferenças permitidas: tipos de UI (`Bitmap`, `IBrush`, `DispatcherTimer`), textos de mouse/teclado
-  ("clique", nunca "toque") e serviços de plataforma (`FileDialogService`, `RestAlerts`).
-- `Icons.cs`, `BodyMapGeometry.cs` (mapa corporal, desenho próprio) e `MaterialDesignIcons.ttf` são os do celular (arquivos
-  ligados no csproj). Cores em `Styles/Colors.axaml` (faixas da recuperação: `DangerBrush`, `RecoveryMidBrush`, `SuccessBrush`)
-  e repetidas em `Helpers/Palette`, iguais às do celular. Não use a classe `accent` em `Button` (já é do tema Fluent);
-  para ícone dourado em botão use `gold`.
-- O computador não lê plataformas de saúde: dados importados no celular chegam pelo backup e aparecem só leitura.
-  Campos inteiros usam `NumberParser.ParseInt` (igual nos dois apps): "9.500" é 9500, nunca 9,5. Quantidades de alimento
-  usam `NumberParser.ParseAmount` (também igual): "37,5" e "37.5" são 37,5; "1.500" é 1500.
-- Telas: `UserControl` em `Views/` com o mesmo nome da página do celular, `x:DataType` em tudo, cabeçalho `c:PageHeader`
-  e registro em `Composition.Pages()`. Navegação por `INavigationService` com as rotas do Shell (veja ARCHITECTURE.md);
-  o treino abre sempre em `//home/SessionPage`. Sem perfil ativo, a janela mostra só a tela de abertura (`ProfileFlow.Gate`).
-- Rode `dotnet test tests/GymTrack.Desktop.Tests` depois de mexer em tela, estilo, ViewModel ou navegação do Desktop:
-  o teste percorre todas as telas nos dois temas e falha com erro de binding.
 
 ## Build Release
 
