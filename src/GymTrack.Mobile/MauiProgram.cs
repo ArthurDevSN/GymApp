@@ -130,6 +130,11 @@ public static class MauiProgram
         AddPage<HydrationPage, HydrationViewModel>(builder.Services);
         AddPage<EnergyBalancePage, EnergyBalanceViewModel>(builder.Services);
         AddPage<RecoveryPage, RecoveryViewModel>(builder.Services);
+        AddPage<ExerciseSubstitutePage, ExerciseSubstituteViewModel>(builder.Services);
+        AddPage<CalculatorsPage, CalculatorsViewModel>(builder.Services);
+        AddPage<CyclesPage, CyclesViewModel>(builder.Services);
+        AddPage<CycleDetailPage, CycleDetailViewModel>(builder.Services);
+        AddPage<CycleEditPage, CycleEditViewModel>(builder.Services);
         AddPage<ProfileSummaryPage, ProfileSummaryViewModel>(builder.Services);
         AddPage<SettingsPage, SettingsViewModel>(builder.Services);
         AddPage<ImageViewerPage, ImageViewerViewModel>(builder.Services);

@@ -1195,6 +1195,13 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<bool>("AutoStartRestTimer")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AvailablePlatesKg")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("BarWeightKg")
+                        .HasColumnType("REAL");
+
                     b.Property<int?>("DailyCalorieGoalKcal")
                         .HasColumnType("INTEGER");
 
@@ -1252,6 +1259,13 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<bool>("VibrationEnabled")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("WarmupRestSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WarmupScheme")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<double>("WeightIncrementKg")
                         .HasColumnType("REAL");
 
@@ -1303,6 +1317,95 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.ToTable("ProgressPhotos", null, t =>
                         {
                             t.HasCheckConstraint("CK_ProgressPhotos_Category", "\"Category\" IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.TrainingCycle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("EndedOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsSample");
+
+                    b.HasIndex("ProfileId", "StartDate");
+
+                    b.ToTable("TrainingCycles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TrainingCycles_EndedOn", "\"EndedOn\" IS NULL OR \"EndedOn\" >= \"StartDate\"");
+                        });
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.TrainingCyclePhase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProgramId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Weeks")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("ProgramId");
+
+                    b.HasIndex("CycleId", "SortOrder");
+
+                    b.ToTable("TrainingCyclePhases", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TrainingCyclePhases_Kind", "\"Kind\" BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("CK_TrainingCyclePhases_Weeks", "\"Weeks\" BETWEEN 1 AND 26");
                         });
                 });
 
@@ -1532,6 +1635,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                     b.Property<int>("ExerciseType")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("GroupNumber")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ImagePath")
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
@@ -1557,6 +1663,13 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ReplacedExerciseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReplacedExerciseName")
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("RepsMax")
@@ -1719,6 +1832,9 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ExerciseId")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("GroupNumber")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -2029,6 +2145,35 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GymTrack.Domain.Entities.TrainingCycle", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.TrainingCyclePhase", b =>
+                {
+                    b.HasOne("GymTrack.Domain.Entities.TrainingCycle", null)
+                        .WithMany("Phases")
+                        .HasForeignKey("CycleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTrack.Domain.Entities.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymTrack.Domain.Entities.TrainingProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("GymTrack.Domain.Entities.TrainingProgram", b =>
                 {
                     b.HasOne("GymTrack.Domain.Entities.Profile", null)
@@ -2181,6 +2326,11 @@ namespace GymTrack.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("GymTrack.Domain.Entities.Food", b =>
                 {
                     b.Navigation("ProfileStates");
+                });
+
+            modelBuilder.Entity("GymTrack.Domain.Entities.TrainingCycle", b =>
+                {
+                    b.Navigation("Phases");
                 });
 
             modelBuilder.Entity("GymTrack.Domain.Entities.TrainingProgram", b =>

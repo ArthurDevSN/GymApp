@@ -96,17 +96,30 @@ public sealed class WorkoutTemplateVersion : Entity, IProfileOwned
 
     public IEnumerable<WorkoutTemplateExercise> OrderedExercises => Exercises.OrderBy(e => e.SortOrder);
 
-    /// <summary>Duração estimada: tempo médio por série + descanso + transição entre exercícios.</summary>
+    /// <summary>
+    /// Duração estimada: tempo médio por série + descanso + transição entre exercícios. Num grupo (superset, bi-set…)
+    /// o descanso vem uma vez por rodada, e as rodadas são as do exercício do grupo com mais séries.
+    /// </summary>
     public int EstimateDurationMinutes()
     {
         const int secondsPerRepSet = 45;
         const int transitionSeconds = 60;
+        var ordered = OrderedExercises.ToList();
+        var groups = Services.ExerciseGrouping.Normalize(ordered.Select(e => e.GroupNumber).ToList());
         double total = 0;
-        foreach (var e in Exercises)
+        for (var i = 0; i < ordered.Count; i++)
         {
+            var e = ordered[i];
             var sets = Math.Max(0, e.PlannedSets) + Math.Max(0, e.WarmupSets);
             var setSeconds = e.DurationSeconds is > 0 ? e.DurationSeconds.Value : secondsPerRepSet;
-            total += sets * (setSeconds + Math.Max(0, e.RestSeconds)) + transitionSeconds;
+            total += sets * setSeconds + transitionSeconds;
+            if (groups[i] is null) total += sets * Math.Max(0, e.RestSeconds);
+        }
+        foreach (var block in Services.ExerciseGrouping.Blocks(groups).Where(b => b.IsGroup))
+        {
+            var members = ordered.Skip(block.Start).Take(block.Count).ToList();
+            var rounds = members.Max(m => Math.Max(0, m.PlannedSets) + Math.Max(0, m.WarmupSets));
+            total += rounds * Math.Max(0, members[^1].RestSeconds);
         }
         return (int)Math.Ceiling(total / 60d);
     }
@@ -128,6 +141,12 @@ public sealed class WorkoutTemplateExercise : Entity, IProfileOwned
     public decimal? SuggestedWeightKg { get; set; }
     public int RestSeconds { get; set; } = 90;
     public string? Notes { get; set; }
+
+    /// <summary>
+    /// Grupo (superset, bi-set…) do exercício: os exercícios vizinhos com o mesmo número são feitos em sequência.
+    /// Nulo = exercício solto. Números normalizados por <see cref="Services.ExerciseGrouping"/>.
+    /// </summary>
+    public int? GroupNumber { get; set; }
 
     public int? TargetReps => RepsMax ?? RepsMin;
 }

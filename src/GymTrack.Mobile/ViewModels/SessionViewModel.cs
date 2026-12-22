@@ -76,10 +76,11 @@ public sealed partial class SessionViewModel : BaseViewModel, IQueryAttributable
         Notes = session.Notes;
 
         Exercises.Clear();
-        var index = 0;
         var ordered = session.OrderedExercises.ToList();
-        foreach (var item in ordered)
-            Exercises.Add(new SessionExerciseItem(this, item, contexts.GetValueOrDefault(item.Id), Unit, ++index, ordered.Count));
+        var groups = GroupText.Describe(ordered.Select(e => e.GroupNumber).ToList(), ordered.Select(e => e.MuscleGroupId).ToList());
+        for (var i = 0; i < ordered.Count; i++)
+            Exercises.Add(new SessionExerciseItem(this, ordered[i], contexts.GetValueOrDefault(ordered[i].Id), Unit, i + 1, ordered.Count,
+                groups[i], i + 1 < groups.Length ? groups[i + 1] : null));
         IsEmpty = Exercises.Count == 0;
         UpdateStats();
         TickClock();
@@ -156,11 +157,41 @@ public sealed partial class SessionViewModel : BaseViewModel, IQueryAttributable
 
     private Task SaveNotesAsync() => SaveAsync(() => _sessions.UpdateNotesAsync(_id, Notes));
 
-    internal void StartRest(SessionExerciseItem exercise, string label)
+    internal void StartRest(int seconds, string label)
     {
-        if (exercise.RestSeconds <= 0) return;
-        Timer.Start(exercise.RestSeconds, label);
+        if (seconds <= 0) return;
+        Timer.Start(seconds, label);
     }
+
+    /// <summary>
+    /// Depois de concluir uma série: exercício solto, descanso (se automático). Num grupo (superset, bi-set…), a rodada
+    /// segue para o próximo exercício sem descanso; no fim da rodada, o descanso da rodada (<see cref="GroupSequence"/>).
+    /// </summary>
+    internal void AfterSetCompleted(SessionExerciseItem exercise, SessionSetItem set, int restSeconds, bool recordShown)
+    {
+        var members = exercise.Group is null ? [] : GroupMembers(exercise);
+        if (members.Count < 2)
+        {
+            if (AutoStartRest) StartRest(restSeconds, exercise.NextLabel(set));
+            return;
+        }
+        var states = members.Select(m => (IReadOnlyList<GroupSetState>)m.Sets.Select(s => new GroupSetState(s.SetType == SetType.Warmup, s.IsCompleted)).ToList()).ToList();
+        var step = GroupSequence.After(states, members.IndexOf(exercise), set.SetType == SetType.Warmup);
+        if (!step.Rest && step.NextMember is { } member)
+        {
+            if (Timer.IsActive) Timer.Cancel(); // entre os exercícios da rodada não há descanso
+            if (!recordShown) _ = Dialogs.ToastAsync($"Agora: {members[member].GroupCode} · {members[member].Name}");
+            return;
+        }
+        if (!AutoStartRest) return;
+        var label = step is { NextMember: { } next, NextSet: { } nextSet }
+            ? $"Próxima rodada: {members[next].GroupCode} · {members[next].Name} — série {members[next].Sets[nextSet].Badge}"
+            : $"{exercise.Group!.Title} concluído";
+        StartRest(restSeconds, label);
+    }
+
+    private List<SessionExerciseItem> GroupMembers(SessionExerciseItem exercise) =>
+        Exercises.Where(e => e.Group is { } g && g.Letter == exercise.Group!.Letter).ToList();
 
     private void OnRestFinished(object? sender, EventArgs e)
     {
@@ -257,11 +288,16 @@ public sealed partial class SessionExerciseItem : ObservableObject
     private int? _maxDuration;
     private readonly bool _hasHistory;
 
-    public SessionExerciseItem(SessionViewModel owner, WorkoutSessionExercise model, ExerciseContext? context, WeightUnit unit, int position, int total)
+    public SessionExerciseItem(SessionViewModel owner, WorkoutSessionExercise model, ExerciseContext? context, WeightUnit unit, int position, int total,
+        GroupLabel? group = null, GroupLabel? next = null)
     {
         _owner = owner;
         _model = model;
         Unit = unit;
+        Group = group;
+        IsLast = position == total;
+        NoRestText = group is { IsLast: false } && next is not null ? GroupText.NoRest(next.Code) : null;
+        InPlaceOfText = model.ReplacedExerciseName is { } replaced ? SubstitutionText.InPlaceOf(replaced) : null;
         Id = model.Id;
         ExerciseId = model.ExerciseId;
         Name = model.ExerciseName;
@@ -275,7 +311,13 @@ public sealed partial class SessionExerciseItem : ObservableObject
             ? $"{model.PlannedSets} × {(model.PlannedDurationSeconds is { } d ? Labels.Duration(d) : "tempo livre")}"
             : $"{model.PlannedSets} × {Labels.RepsRange(model.RepsMin, model.RepsMax)}";
         if (model.WarmupSets > 0) plan = $"{model.WarmupSets} aq. + {plan}";
-        Subtitle = $"{plan} · descanso {Labels.Duration(model.RestSeconds)}{(IsUnilateral ? " · por lado" : "")}";
+        var rest = group switch
+        {
+            { IsLast: false } => "sem descanso",
+            not null => $"descanso da rodada {Labels.Duration(model.RestSeconds)}",
+            _ => $"descanso {Labels.Duration(model.RestSeconds)}"
+        };
+        Subtitle = $"{plan} · {rest}{(IsUnilateral ? " · por lado" : "")}";
         PlannedNotes = model.PlannedNotes;
         Notes = model.Notes;
 
@@ -321,6 +363,17 @@ public sealed partial class SessionExerciseItem : ObservableObject
     public string Name { get; }
     public string Subtitle { get; }
     public string PositionText { get; }
+    public bool IsLast { get; }
+
+    /// <summary>Grupo (superset, bi-set…) do exercício nesta sessão; nulo = solto.</summary>
+    public GroupLabel? Group { get; }
+    public bool IsGrouped => Group is not null;
+    public string? GroupCode => Group?.Code;
+    public string CodePrefix => Group is { } g ? $"{g.Code} · " : "";
+    public string? GroupHeader => Group is { IsFirst: true } g ? $"{g.Title} · uma série de cada, descanso no fim da rodada" : null;
+    public string? NoRestText { get; }
+    public string? InPlaceOfText { get; }
+    public bool IsSubstitute => InPlaceOfText is not null;
     public ExerciseType Type { get; }
     public bool IsUnilateral { get; }
     public int RestSeconds { get; private set; }
@@ -434,7 +487,7 @@ public sealed partial class SessionExerciseItem : ObservableObject
     }
 
     [RelayCommand]
-    private void StartRest() => _owner.StartRest(this, Name);
+    private void StartRest() => _owner.StartRest(RestSeconds, Name);
 
     [RelayCommand]
     private Task Zoom() => _owner.NavigationService.GoToAsync(nameof(ImageViewerPage), new Dictionary<string, object>
@@ -449,16 +502,48 @@ public sealed partial class SessionExerciseItem : ObservableObject
     private async Task Menu()
     {
         const string up = "Mover para cima", down = "Mover para baixo", rest = "Alterar descanso", notes = "Observações do exercício",
-            progress = "Ver evolução", remove = "Remover do treino";
-        var choice = await _owner.DialogService.ChooseAsync(Name, [up, down, rest, notes, progress], destructive: remove);
+            progress = "Ver evolução", remove = "Remover do treino", swap = "Trocar exercício (só neste treino)",
+            tools = "Aquecimento e anilhas", join = "Agrupar com o próximo", separate = "Separar do grupo";
+        var options = new List<string>();
+        // Exercício com todas as séries concluídas não é trocado: para fazer outro, adiciona-se ao treino.
+        if (Sets.Count == 0 || Sets.Any(s => !s.IsCompleted)) options.Add(swap);
+        options.AddRange([tools, up, down]);
+        if (!IsLast) options.Add(join);
+        if (IsGrouped) options.Add(separate);
+        options.AddRange([IsGrouped ? "Alterar descanso da rodada" : rest, notes, progress]);
+        var choice = await _owner.DialogService.ChooseAsync(Name, options, destructive: remove);
+        if (choice == "Alterar descanso da rodada") choice = rest;
         switch (choice)
         {
+            case swap:
+                await _owner.FlushAllAsync();
+                await _owner.NavigationService.GoToAsync(nameof(ExerciseSubstitutePage), new Dictionary<string, object> { ["id"] = Id });
+                break;
+            case tools:
+                await _owner.FlushAllAsync();
+                var pending = Sets.FirstOrDefault(s => !s.IsCompleted && s.SetType != SetType.Warmup) ?? Sets.LastOrDefault(s => s.SetType != SetType.Warmup);
+                var query = new Dictionary<string, object>
+                {
+                    ["sessionExerciseId"] = Id,
+                    ["name"] = Name,
+                    ["barbell"] = _model.Equipment is EquipmentType.Barbell or EquipmentType.EzBar or EquipmentType.SmithMachine,
+                    ["hasCompletedSets"] = Sets.Any(s => s.IsCompleted)
+                };
+                if ((pending?.WeightKg ?? SuggestedWeightKg) is { } kg) query["weightKg"] = kg;
+                await _owner.NavigationService.GoToAsync(nameof(CalculatorsPage), query);
+                break;
+            case join or separate:
+                await _owner.SaveAsync(() => choice == join ? _owner.SessionService.JoinWithNextAsync(Id) : _owner.SessionService.SeparateFromGroupAsync(Id));
+                await _owner.ReloadAsync();
+                break;
             case up or down:
                 await _owner.SaveAsync(() => _owner.SessionService.MoveExerciseAsync(Id, choice == up ? -1 : 1));
                 await _owner.ReloadAsync();
                 break;
             case rest:
-                var text = await _owner.DialogService.PromptAsync("Descanso", "Tempo de descanso entre séries (segundos ou m:ss)", RestSeconds.ToString(), keyboard: Keyboard.Text, maxLength: 6);
+                var text = await _owner.DialogService.PromptAsync("Descanso",
+                    IsGrouped ? "Descanso no fim de cada rodada do grupo (segundos ou m:ss)" : "Tempo de descanso entre séries (segundos ou m:ss)",
+                    RestSeconds.ToString(), keyboard: Keyboard.Text, maxLength: 6);
                 if (text is null) return;
                 var seconds = NumberParser.ParseSeconds(text);
                 if (seconds is null) return;
@@ -467,6 +552,7 @@ public sealed partial class SessionExerciseItem : ObservableObject
                     await _owner.SessionService.UpdateExerciseAsync(Id, Notes, seconds.Value);
                     RestSeconds = seconds.Value;
                 });
+                if (IsGrouped) await _owner.ReloadAsync(); // o descanso da rodada vale para o grupo inteiro
                 break;
             case notes:
                 var note = await _owner.DialogService.PromptAsync("Observações", "Anotações sobre este exercício neste treino", Notes ?? "", maxLength: 1000);
@@ -637,7 +723,7 @@ public sealed partial class SessionSetItem : ObservableObject
                 await _exercise.Owner.DialogService.ToastAsync("🏆 " + record, longDuration: true);
             }
             else _exercise.Owner.Haptics.Tap();
-            if (_exercise.Owner.AutoStartRest) _exercise.Owner.StartRest(_exercise, _exercise.NextLabel(this));
+            _exercise.Owner.AfterSetCompleted(_exercise, this, result.RestSeconds, record is not null);
         }
         else IsRecord = false;
         _exercise.UpdateHeader();

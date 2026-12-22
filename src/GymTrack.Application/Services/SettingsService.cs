@@ -86,7 +86,7 @@ public sealed class SettingsService
             .Range(settings.WeightIncrementKg, "Incremento de carga", 0.25m, 50m)
             .Must(Enum.IsDefined(settings.WeightUnit), "Unidade inválida.")
             .Must(Enum.IsDefined(settings.Theme), "Tema inválido.");
-        foreach (var message in settings.InvalidGoals())
+        foreach (var message in settings.InvalidGoals().Concat(settings.InvalidLoadingTools()))
             validator.Must(false, message);
         validator.ThrowIfInvalid();
         settings.UpdatedAt = _clock.UtcNow;

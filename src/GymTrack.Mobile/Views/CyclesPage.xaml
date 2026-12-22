@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.CyclesPage"
+            x:DataType="vm:CyclesViewModel"
+            Title="Periodização">
+
+    <Grid>
+        <RefreshView Command="{Binding RefreshCommand}" IsRefreshing="{Binding IsRefreshing}">
+            <CollectionView ItemsSource="{Binding Cycles}" SelectionMode="None" Margin="16,0">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.Header>
+                    <Label Text="{Binding Explanation}" Style="{StaticResource Caption}" Margin="0,4,0,10" />
+                </CollectionView.Header>
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Padding="12,30" Spacing="12" HorizontalOptions="Center">
+                        <Label Text="{x:Static h:Icons.CalendarRange}" Style="{StaticResource IconMuted}" FontSize="48" />
+                        <Label Text="Nenhum ciclo ainda. Crie um com as fases do seu planejamento, por exemplo: adaptação, hipertrofia, força e deload."
+                               Style="{StaticResource Secondary}" HorizontalTextAlignment="Center" />
+                        <Button Text="Criar ciclo" Command="{Binding CreateCommand, Source={RelativeSource AncestorType={x:Type vm:CyclesViewModel}}, x:DataType=vm:CyclesViewModel}"
+                                HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+                <CollectionView.Footer>
+                    <BoxView HeightRequest="96" Color="Transparent" />
+                </CollectionView.Footer>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CycleCardItem">
+                        <Border Style="{StaticResource Card}">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsActive}" Value="True">
+                                    <Setter Property="Stroke" Value="{StaticResource Accent}" />
+                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:CyclesViewModel}}, x:DataType=vm:CyclesViewModel}" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding Name}" Style="{StaticResource H3}" />
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Start">
+                                        <Border Style="{StaticResource Chip}" Padding="8,3" IsVisible="{Binding IsSample}">
+                                            <Label Text="Exemplo" Style="{StaticResource Caption}" FontSize="11" />
+                                        </Border>
+                                        <Border Style="{StaticResource AccentChip}" Padding="8,3" IsVisible="{Binding IsActive}">
+                                            <Label Text="{Binding StatusText}" FontSize="11" FontFamily="InterBold" />
+                                        </Border>
+                                        <Border Style="{StaticResource Chip}" Padding="8,3" IsVisible="{Binding IsActive, Converter={StaticResource Not}}">
+                                            <Label Text="{Binding StatusText}" Style="{StaticResource Caption}" FontSize="11" />
+                                        </Border>
+                                    </HorizontalStackLayout>
+                                </Grid>
+                                <Label Text="{Binding SummaryText}" FontFamily="InterSemiBold" />
+                                <c:CyclePhaseBar Segments="{Binding Segments}" Marker="{Binding Marker}" />
+                                <Label Text="{Binding PhasesText}" Style="{StaticResource Caption}" />
+                                <Label Text="{Binding PeriodText}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+        <Button Text="{x:Static h:Icons.Plus}" Style="{StaticResource Fab}" Command="{Binding CreateCommand}"
+                SemanticProperties.Description="Novo ciclo" />
+    </Grid>
+</c:BasePage>

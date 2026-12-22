@@ -142,7 +142,8 @@ public sealed record BackupInfo(
     int ActivitySessions = 0,
     int FoodDays = 0,
     int CustomFoods = 0,
-    int WaterDays = 0);
+    int WaterDays = 0,
+    int TrainingCycles = 0);
 
 // ---------- Perfis ----------
 
@@ -235,6 +236,29 @@ public sealed record LastPerformance(Guid SessionId, DateOnly Date, string Sessi
     public IReadOnlyList<PerformedSet> ToPerformedSets() =>
         Sets.Select(s => new PerformedSet(s.SetType, s.WeightKg, s.Reps, s.DurationSeconds, s.DistanceMeters, s.IsCompleted, s.Rpe, s.Rir)).ToList();
 }
+
+// ---------- Substituição de exercício e aquecimento (Fase 6) ----------
+
+/// <summary>Exercício que pode entrar no lugar de outro só neste treino, com os motivos da sugestão.</summary>
+public sealed record SubstituteOption(Exercise Exercise, SubstituteReasons Reasons, int TimesUsedForTarget);
+
+/// <summary>
+/// Exercício a substituir, o planejado na ficha (quando o atual já é um substituto e o planejado não está em outro
+/// ponto do treino) e as sugestões ordenadas. <see cref="InSession"/> são os exercícios que já estão no treino.
+/// </summary>
+public sealed record SubstituteOverview(
+    Guid SessionExerciseId,
+    string CurrentName,
+    string OriginalName,
+    bool IsSubstitute,
+    int CompletedSets,
+    int PendingSets,
+    Exercise? Planned,
+    IReadOnlyList<SubstituteOption> Suggestions,
+    IReadOnlySet<Guid> InSession);
+
+/// <summary>Série de aquecimento calculada, com a carga em kg.</summary>
+public sealed record WarmupSetInput(decimal? WeightKg, int Reps);
 
 public sealed record SessionDay(Guid SessionId, DateOnly Date, int Sets, decimal Volume, int DurationSeconds, IReadOnlyList<int> MuscleGroupIds);
 

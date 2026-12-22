@@ -21,7 +21,9 @@ public sealed class CsvExportService(IUnitOfWorkFactory uowFactory, IClock clock
     [
         "Data", "Início", "Fim", "Duração (min)", "Programa", "Ficha", "Versão da ficha", "Exercício", "Grupo muscular",
         "Equipamento", "Série", "Tipo de série", "Repetições", "Carga (kg)", "Duração (s)", "Distância (m)", "RPE", "RIR",
-        "Concluída", "Volume (kg)", "Observações da série", "Observações do exercício", "Observações do treino"
+        "Concluída", "Volume (kg)", "Observações da série", "Observações do exercício", "Observações do treino",
+        // Fase 6 (no fim, para não deslocar as colunas de quem já usa o arquivo).
+        "Grupo", "No lugar de"
     ];
 
     public static readonly string[] WeightHeader =
@@ -40,7 +42,9 @@ public sealed class CsvExportService(IUnitOfWorkFactory uowFactory, IClock clock
         sb.AppendLine(string.Join(';', Header.Select(Escape)));
         foreach (var s in sessions)
         {
-            foreach (var e in s.OrderedExercises)
+            var exercises = s.OrderedExercises.ToList();
+            var groups = GroupText.Describe(exercises.Select(e => e.GroupNumber).ToList(), exercises.Select(e => e.MuscleGroupId).ToList());
+            foreach (var (e, index) in exercises.Select((e, i) => (e, i)))
             {
                 foreach (var set in e.OrderedSets)
                 {
@@ -68,7 +72,9 @@ public sealed class CsvExportService(IUnitOfWorkFactory uowFactory, IClock clock
                         VolumeCalculator.SetVolume(e.ExerciseType, e.IsUnilateral, set).ToString("0.##", PtBr),
                         set.Notes ?? "",
                         e.Notes ?? "",
-                        s.Notes ?? ""
+                        s.Notes ?? "",
+                        groups[index] is { } group ? GroupText.Full(group) : "",
+                        e.ReplacedExerciseName ?? ""
                     ];
                     sb.AppendLine(string.Join(';', row.Select(Escape)));
                 }

@@ -11,7 +11,7 @@ carga do próximo treino. As regras ficam no Domain (`Analytics/MuscleRecovery.c
 - **Só informativo.** Nenhuma sugestão impede iniciar um treino, e nada altera fichas, programas ou cargas sozinho: a pessoa
   aplica a sugestão de carga se quiser (botão "Aplicar" no treino, como antes).
 - **Derivado.** Nada é gravado: tudo é calculado a partir das sessões finalizadas do perfil ativo, a cada abertura da tela.
-  Sem migração e sem mudança no backup (formato 7). Corrigir ou excluir uma sessão muda a estimativa na próxima abertura.
+  Sem migração e sem mudança no backup (a fase 5 manteve o formato 7). Corrigir ou excluir uma sessão muda a estimativa na próxima abertura.
 - **Por perfil.** As leituras passam pela unidade de trabalho do perfil ativo (filtro global): um perfil nunca vê os treinos de outro.
 
 ## Esforço (RPE e RIR)

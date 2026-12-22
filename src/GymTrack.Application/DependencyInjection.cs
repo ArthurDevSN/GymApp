@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddSingleton<ProgressService>();
         services.AddSingleton<MuscleRecoveryService>();
         services.AddSingleton<TrainingIntelligenceService>();
+        services.AddSingleton<CycleService>();
         services.AddSingleton<BodyMeasurementService>();
         services.AddSingleton<BodyCircumferenceService>();
         services.AddSingleton<ProgressPhotoService>();

@@ -196,7 +196,8 @@ public class ProfileIsolationTests
         // 8 tabelas do treino + preferências + camada pessoal dos exercícios + peso + medidas + fotos de evolução
         // + atividade diária, atividades físicas, registro de importações e ligações com plataformas de saúde
         // + camada pessoal dos alimentos, diário alimentar, refeições favoritas (e itens) e hidratação
-        Assert.Equal(22, personal.Count);
+        // + ciclos de treinamento e as fases deles
+        Assert.Equal(24, personal.Count);
 
         foreach (var type in personal)
         {
@@ -214,7 +215,7 @@ public class ProfileIsolationTests
         // Toda tabela que aponta para Profiles tem filtro (as do treino e as linhas com dono da biblioteca).
         foreach (var entity in db.Model.GetEntityTypes().Where(t => t.GetForeignKeys().Any(fk => fk.PrincipalEntityType.ClrType == typeof(Profile))))
             Assert.True(entity.GetDeclaredQueryFilters().Any(), $"{entity.ClrType.Name} aponta para Profiles sem filtro global.");
-        Assert.Equal(25, Profiles.ProfileColumns(db.Model).Count); // 22 pessoais + dono de exercícios, de mídias e de alimentos
+        Assert.Equal(27, Profiles.ProfileColumns(db.Model).Count); // 24 pessoais + dono de exercícios, de mídias e de alimentos
     }
 
     [Fact]
@@ -490,9 +491,11 @@ public class ProfilePinAndDeletionTests
         var storage = app.Get<IMediaStorage>();
         var exercises = app.Get<ExerciseService>();
         var profiles = app.Get<ProfileService>();
-        var (_, templateB) = await app.CreateProgramAsync("Programa B", true, "Treino B", "supino-reto-barra");
+        var (programB, templateB) = await app.CreateProgramAsync("Programa B", true, "Treino B", "supino-reto-barra");
         await app.RunSessionAsync(templateB, 50);
         await app.Get<SessionService>().StartFromTemplateAsync(templateB); // treino em andamento também sai
+        await app.Get<CycleService>().CreateAsync(new CycleInput("Ciclo do B", app.Clock.Today, null,
+            [new CyclePhaseInput(CyclePhaseKind.Hypertrophy, 4, programB, null), new CyclePhaseInput(CyclePhaseKind.Deload, 1, null, null)]));
         var customB = await exercises.CreateCustomAsync(Profiles.Custom("Remada do B", MuscleGroupIds.Back));
         await exercises.SetImageAsync(customB, new MemoryStream("foto-b"u8.ToArray()), ".png");
         await exercises.SetImageAsync(p.Bench, new MemoryStream("supino-b"u8.ToArray()), ".png");

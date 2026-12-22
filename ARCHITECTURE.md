@@ -254,7 +254,7 @@ Várias pessoas podem usar o mesmo aparelho, cada uma com os próprios dados, se
 Regras, limites e exemplos em [docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md). Resumo da arquitetura:
 
 - **Sem dado novo**: recuperação, tendência, deload e progressão são **derivados** das sessões finalizadas do perfil ativo,
-  calculados a cada abertura da tela e nunca gravados. Sem migração e sem mudança no backup (formato 7). As análises leem
+  calculados a cada abertura da tela e nunca gravados. Sem migração e sem mudança no backup (que era o formato 7). As análises leem
   `SetRecord` (agora com RPE e RIR) e o mapa de grupos secundários (`IExerciseRepository.GetSecondaryMusclesAsync`).
 - **Regras** (Domain): `EffortCalculator` (repetições em reserva a partir de RIR, RPE ou série até a falha);
   `Analytics/MuscleRecovery.cs` (`MuscleRecoveryCalculator`: fadiga residual por grupo com queda exponencial, comparada com a
@@ -276,6 +276,46 @@ Regras, limites e exemplos em [docs/inteligencia-de-treino.md](docs/inteligencia
   caminhos SVG numa caixa de 100 × 230 por figura, espelhados. Desenhado por `Controls/BodyMapView` (`GraphicsView`), com as
   cores das faixas (`Palette.Recovery`: `Danger`, `Warning` e `Success`, com os tons do tema claro `LightDanger`,
   `LightWarning` e `LightSuccess`). A lista ao lado repete os dados em texto.
+
+### Recursos avançados do treino (GymTrack 2.0, fase 6)
+Regras, limites e exemplos em [docs/recursos-avancados.md](docs/recursos-avancados.md). Resumo da arquitetura:
+
+- **Grupos (bi-set, superset, tri-set, giant set, circuito)**: só uma coluna, `GroupNumber`, na ficha e no snapshot da sessão —
+  vizinhos com o mesmo número formam um grupo de 2 ou mais. Todas as regras ficam em `Domain/Services/ExerciseGrouping.cs`:
+  normalizar (1..k, número sozinho vira solto), letras e códigos (A1, A2…; depois de Z, AA), tipo derivado do tamanho e dos
+  músculos (`ExerciseGroupKind`), juntar, separar, mover (dentro do grupo troca com o vizinho; na ponta, o grupo inteiro anda;
+  um solto passa pelo grupo inteiro) e o descanso da rodada (o do último membro). `GroupSequence.After` decide, depois de cada
+  série concluída, se a pessoa vai para o próximo exercício da rodada (sem descanso) ou descansa (fim da rodada). Os grupos
+  entram na estimativa de duração da ficha e na comparação de estrutura do versionamento (juntar ou separar numa ficha usada
+  cria versão). Durante o treino, `SessionService.JoinWithNextAsync`/`SeparateFromGroupAsync`/`MoveExerciseAsync` mudam só a
+  sessão; as séries continuam registradas uma a uma.
+- **Troca de exercício só no treino**: `SubstitutionRanker` (Domain) ordena candidatos do mesmo grupo muscular principal por
+  músculos secundários, equipamento, tipo, lateralidade, favoritos e histórico do perfil, incluindo quantas vezes o candidato
+  já substituiu este exercício (`ISessionRepository.GetSubstitutionCountsAsync`). `SessionService.GetSubstitutesAsync` monta a
+  tela e `SubstituteAsync` troca: sem série concluída, troca o item; com séries concluídas, elas ficam e as que faltam vão para
+  um item novo logo depois. O snapshot do item passa a ser o do exercício executado, com `ReplacedExerciseId`/`ReplacedExerciseName`
+  do planejado; a ficha nunca muda. `ExerciseRepository.IsReferencedAsync` também olha `ReplacedExerciseId`.
+- **Calculadoras**: `Domain/Services/LoadingTools.cs` — `WarmupScheme`/`WarmupCalculator` (etapas em % da carga de trabalho,
+  arredondadas ao incremento do perfil, sem repetir nem chegar à carga de trabalho), `PlateCalculator` (programação dinâmica em
+  centésimos; exata ou as mais próximas abaixo e acima) e `PlateInventory` (anilhas disponíveis em texto `;`). A configuração
+  pessoal fica em `ProfileSettings` (kg) e chega à tela pelo `LoadingSettings` (Application), que converte para a unidade de
+  exibição e grava `NULL` quando o valor é o padrão. `SessionService.ApplyWarmupAsync` troca as séries de aquecimento do
+  exercício pelas calculadas (só antes da primeira série concluída) e `SetCompletedAsync` usa `WarmupRestSeconds` depois de
+  um aquecimento.
+- **Periodização**: `TrainingCycle` e `TrainingCyclePhase` (tabelas pessoais, `IProfileOwned`) e `Domain/Services/Periodization.cs`
+  (`CyclePlanner`: datas das fases, semanas, posição e situação no dia, sobreposição). `CycleService` (Application) valida,
+  impede ciclos sobrepostos no perfil, encerra e retoma, e conta os treinos de cada semana e fase pelas datas das sessões.
+  Associar um programa a uma fase não o ativa: a tela oferece ativá-lo com confirmação, pelo `ProgramService` de sempre.
+- **Telas**: no treino, cartões agrupados com código e borda, "Trocar exercício (só neste treino)" no menu do exercício
+  (`ExerciseSubstitutePage`) e "Aquecimento e anilhas" (`CalculatorsPage`, que também abre por Configurações › Treino); no editor
+  de ficha, "Agrupar com o próximo/anterior" e "Separar do grupo", com o descanso só no último do grupo; no histórico, o grupo
+  e a troca aparecem no detalhe do treino. Periodização: cartão em Programas → `CyclesPage`, `CycleDetailPage` (fases e
+  calendário por semana) e `CycleEditPage`. Desenhos em código: `PlateBarView` (barra com as anilhas de um lado, espelhadas) e
+  `CyclePhaseBar` (faixa das fases com a marca de hoje), com as cores de `Palette.Phase` (`Info`, `ChartAccent`, `Danger`,
+  `Warning`, `Success` e `TextTertiary`). Textos em `Text/AdvancedTrainingText.cs` (`GroupText`, `SubstitutionText`,
+  `LoadingText`, `CycleText`).
+- **Dados**: migração `AddAdvancedTraining` (colunas anuláveis e duas tabelas novas; nada é recriado), backup formato 8,
+  CSV do histórico com `Grupo` e `No lugar de`, dados de exemplo com um bi-set, um superset e um ciclo de 12 semanas.
 
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
@@ -353,7 +393,7 @@ da última série. A duração desconta o tempo pausado.
 - `ExerciseMedia.MediaType` já prevê GIF e vídeo (os GIFs da biblioteca não são registros próprios: acompanham a imagem pelo manifesto).
 
 ### Backup
-- `.zip` com **todos os perfis** (formato 7): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
+- `.zip` com **todos os perfis** (formato 8): `manifest.json` (formato, versão, versão do app/schema, perfis, SHA-256 dos dados),
   `data.json` (todas as tabelas, serializadas com *source generation* — sem navegações) e `media/user/*` (imagens importadas,
   fotos de perfil e fotos de evolução). PINs e códigos de recuperação viajam como hash.
 - Restauração: valida formato, versão (rejeita backups de versões mais novas), integridade (hash) e consistência referencial —
@@ -365,7 +405,8 @@ da última série. A duração desconta o tempo pausado.
   (tudo vai para o "Perfil principal"). Os do formato 2 (perfis, antes do peso) restauram sem registros de peso;
   os do formato 3 (antes das metas), com experiência "não informada" e sem metas; os do formato 4 (antes da evolução corporal),
   sem medidas, fotos, composição nem observações; os do formato 5 (antes da atividade), sem atividade, importações e ligações
-  com plataformas de saúde; os do formato 6 (antes da alimentação), sem alimentos, diário, refeições favoritas e água. Uma ligação restaurada em outro aparelho fica inativa até ser refeita (o identificador da
+  com plataformas de saúde; os do formato 6 (antes da alimentação), sem alimentos, diário, refeições favoritas e água; os do
+  formato 7 (antes dos recursos avançados), sem grupos, trocas de exercício, configuração das calculadoras e ciclos. Uma ligação restaurada em outro aparelho fica inativa até ser refeita (o identificador da
   instalação não confere e as permissões do sistema não vão no backup). Cada fase que acrescenta dados ao backup sobe
   o `CurrentFormatVersion`, para que uma versão antiga do app recuse um backup que não saberia restaurar por inteiro.
   A criptografia opcional do backup com senha está prevista para antes da etapa 4.
@@ -428,7 +469,7 @@ da última série. A duração desconta o tempo pausado.
 - **IntegrationTests**: app completo com SQLite em arquivo (DI real): migrações e seed, reabertura sem perda, restrições do banco,
   biblioteca, programas, versionamento, preservação do histórico ao trocar/arquivar/excluir programas e renomear exercícios,
   registro de séries, recuperação após "fechamento inesperado", pausas, recordes (detecção e recálculo), dashboard,
-  backup/restauração (ida e volta, arquivos inválidos, adulterados, falha no meio da restauração e backups dos formatos 2 a 6
+  backup/restauração (ida e volta, arquivos inválidos, adulterados, falha no meio da restauração e backups dos formatos 2 a 7
   de versões anteriores — inclusive os do antigo app para computador —, simulados a partir de um backup atual, que restauram
   só com o que trazem), dados de exemplo e CSV.
   Peso (`BodyMeasurementTests`): registro, correção e exclusão com horário local ↔ UTC, mensagens em kg e lb, último registro
@@ -470,6 +511,18 @@ da última série. A duração desconta o tempo pausado.
   indicadores), `DeloadRecommendationCalculatorTests` (histórico mínimo, cada sinal e os níveis), `SmartProgressionTests`
   (resultado idêntico ao anterior sem dados novos, redução só com duas sessões, RIR e observação da tendência) e
   `TrainingTextTests`.
+  Recursos avançados (`AdvancedTrainingTests.cs`): grupos normalizados na ficha com o descanso da rodada e nova versão ao
+  separar numa ficha usada; grupos copiados para o treino, juntar, separar, mover e remover só na sessão; histórico e CSV
+  lendo o snapshot; troca antes de qualquer série (no lugar, ficha intacta, recordes do exercício feito) e depois de séries
+  concluídas (item novo com as que faltam), voltar ao planejado, trocas que melhoram as sugestões seguintes, regras (já no
+  treino, arquivado, tudo concluído, treino finalizado) e exercício citado só como planejado arquivado, não apagado;
+  aquecimento aplicado antes das séries de trabalho, substituído ao aplicar de novo e bloqueado depois de uma série concluída,
+  descanso do aquecimento; configuração das calculadoras validada, guardada em kg e por perfil; ciclos (datas, posição,
+  calendário, treinos por semana e fase, programa associado sem ativar, alteração das fases, encerrar e retomar,
+  sobreposição, validação, programa apagado, isolamento entre perfis), backup do formato 8 (ida e volta e recusa de linhas
+  inconsistentes) e dados de exemplo. Nos testes de unidade: `ExerciseGroupingTests`, `GroupSequenceTests`,
+  `SubstitutionRankerTests`, `WarmupTests`, `PlateCalculatorTests` (100 kg na barra de 20 kg = 25 + 15 de cada lado),
+  `LoadingSettingsTests`, `CyclePlannerTests` e `GroupedTemplateTests`.
 
 ## Pontos de extensão (preparados)
 
@@ -481,7 +534,8 @@ da última série. A duração desconta o tempo pausado.
 - Perfis com `ProfileId` em toda tabela pessoal: dados novos entram como tabelas pessoais (`IProfileOwned`), já cobertas por
   filtro, backup e exclusão, como o peso (`BodyMeasurements`) entrou na etapa 2, as medidas e fotos na fase 2, a atividade
   (`DailyHealthValues`, `ActivitySessions`, `ImportBatches`, `HealthConnections`) na fase 3 e a alimentação e a água
-  (`ProfileFoodStates`, `FoodEntries`, `FavoriteMeals`, `FavoriteMealItems`, `WaterEntries`) na fase 4.
+  (`ProfileFoodStates`, `FoodEntries`, `FavoriteMeals`, `FavoriteMealItems`, `WaterEntries`) na fase 4 e os ciclos
+  (`TrainingCycles`, `TrainingCyclePhases`) na fase 6.
 - Biblioteca de alimentos: `Foods` com `OwnerProfileId` nulo e `SeedKey` já aceita itens versionados, como a biblioteca de
   exercícios (seeder por `SeedKey`, sem tocar na camada pessoal). Falta só a fonte de dados com licença compatível.
   Micronutrientes: colunas anuláveis novas em `Foods` e `FoodEntries` e um valor novo em `Nutrient`.

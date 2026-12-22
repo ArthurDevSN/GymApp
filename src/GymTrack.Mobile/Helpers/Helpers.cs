@@ -63,6 +63,7 @@ public static class Palette
     public static Color Danger => IsDark ? Color.FromArgb("#FF5A5F") : Color.FromArgb("#C9343A");
     public static Color Warning => IsDark ? Color.FromArgb("#FF8A3D") : Color.FromArgb("#B85A0E");
     public static Color Success => IsDark ? Color.FromArgb("#4CC38A") : Color.FromArgb("#1E7F4F");
+    public static Color Info { get; } = Color.FromArgb("#4DB6FF"); // mesmo valor nos dois temas (Colors.xaml); não usar em texto no claro
     public static Color AccentText => IsDark ? Accent : Color.FromArgb("#83650F");
     /// <summary>Linhas, colunas e mapa de calor: no tema claro, um dourado mais escuro para destacar no fundo branco.</summary>
     public static Color ChartAccent => IsDark ? Accent : Color.FromArgb("#B8860B");
@@ -75,6 +76,17 @@ public static class Palette
     public static Color TextTertiary => IsDark ? Color.FromArgb("#6F685F") : Color.FromArgb("#8C8478");
 
     /// <summary>Cor de tendência: alta (dourado), queda (vermelho), igual (neutro).</summary>
+    /// <summary>Cor de cada fase do ciclo (barra das fases, calendário e listas).</summary>
+    public static Color Phase(GymTrack.Domain.Enums.CyclePhaseKind kind) => kind switch
+    {
+        GymTrack.Domain.Enums.CyclePhaseKind.Adaptation => Info,
+        GymTrack.Domain.Enums.CyclePhaseKind.Hypertrophy => ChartAccent,
+        GymTrack.Domain.Enums.CyclePhaseKind.Strength => Danger,
+        GymTrack.Domain.Enums.CyclePhaseKind.Intensification => Warning,
+        GymTrack.Domain.Enums.CyclePhaseKind.Recovery => Success,
+        _ => TextTertiary
+    };
+
     public static Color Trend(int sign) => sign > 0 ? AccentText : sign < 0 ? Danger : TextTertiary;
 
     /// <summary>Faixa da recuperação estimada: baixa (vermelho), intermediária (laranja), elevada (verde).</summary>

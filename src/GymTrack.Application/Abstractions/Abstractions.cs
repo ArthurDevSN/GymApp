@@ -85,6 +85,7 @@ public interface IUnitOfWork : IAsyncDisposable
     IFoodEntryRepository FoodEntries { get; }
     IFavoriteMealRepository FavoriteMeals { get; }
     IWaterEntryRepository WaterEntries { get; }
+    ITrainingCycleRepository TrainingCycles { get; }
     ISettingsRepository Settings { get; }
 
     Task SaveChangesAsync(CancellationToken ct = default);
@@ -199,6 +200,8 @@ public interface ISessionRepository
     Task<IReadOnlyList<SetRecord>> GetSetRecordsAsync(SetRecordFilter filter, CancellationToken ct = default);
     Task<IReadOnlyList<SessionDay>> GetSessionDaysAsync(DateOnly? from, DateOnly? to, CancellationToken ct = default);
     Task<IReadOnlyList<ExerciseUsage>> GetExerciseUsageAsync(CancellationToken ct = default);
+    /// <summary>Quantas vezes cada exercício já foi usado no lugar de <paramref name="replacedExerciseId"/> (substituições em sessões).</summary>
+    Task<IReadOnlyDictionary<Guid, int>> GetSubstitutionCountsAsync(Guid replacedExerciseId, CancellationToken ct = default);
     void Add(WorkoutSession session);
     void Remove(WorkoutSession session);
     void AddExercise(WorkoutSessionExercise exercise);
@@ -433,6 +436,21 @@ public interface IFavoriteMealRepository
 
     void Add(FavoriteMeal meal);
     void Remove(FavoriteMeal meal);
+}
+
+public interface ITrainingCycleRepository
+{
+    /// <summary>Ciclo do perfil com as fases, rastreado.</summary>
+    Task<TrainingCycle?> GetAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Todos os ciclos do perfil com as fases, sem rastreamento, do início mais recente para o mais antigo.</summary>
+    Task<IReadOnlyList<TrainingCycle>> ListAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<TrainingCycle>> GetSamplesAsync(CancellationToken ct = default);
+    void Add(TrainingCycle cycle);
+    void Remove(TrainingCycle cycle);
+    void AddPhase(TrainingCyclePhase phase);
+    void RemovePhase(TrainingCyclePhase phase);
 }
 
 public interface IWaterEntryRepository

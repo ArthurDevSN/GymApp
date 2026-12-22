@@ -151,6 +151,134 @@ public sealed class HeatmapView : GraphicsView
 }
 
 /// <summary>
+/// Barra montada: as anilhas de cada lado (a mais pesada perto do centro), espelhadas, com a cor e a altura de cada peso.
+/// Só ilustra: o texto ao lado traz os valores.
+/// </summary>
+public sealed class PlateBarView : GraphicsView
+{
+    public static readonly BindableProperty PlatesProperty = BindableProperty.Create(
+        nameof(Plates), typeof(IReadOnlyList<PlateDrawItem>), typeof(PlateBarView), null,
+        propertyChanged: (b, _, _) => ((PlateBarView)b).Invalidate());
+
+    public PlateBarView()
+    {
+        Drawable = new PlateBarDrawable(this);
+        HeightRequest = 96;
+        BackgroundColor = Colors.Transparent;
+    }
+
+    public IReadOnlyList<PlateDrawItem>? Plates
+    {
+        get => (IReadOnlyList<PlateDrawItem>?)GetValue(PlatesProperty);
+        set => SetValue(PlatesProperty, value);
+    }
+
+    private sealed class PlateBarDrawable(PlateBarView view) : IDrawable
+    {
+        public void Draw(ICanvas canvas, RectF rect)
+        {
+            var plates = view.Plates ?? [];
+            var midY = rect.Center.Y;
+            var maxHeight = rect.Height - 8;
+            const float gap = 2f;
+            const float collar = 6f;
+            var centerWidth = Math.Min(90f, rect.Width * 0.28f);
+            var sleeve = (rect.Width - centerWidth) / 2 - collar;
+            var plateWidth = plates.Count == 0 ? 14f : Math.Clamp((sleeve - 8) / plates.Count - gap, 4f, 16f);
+
+            // Barra (pegada no centro, luvas nas pontas).
+            canvas.FillColor = Palette.Border;
+            canvas.FillRoundedRectangle(rect.Left, midY - 5, rect.Width, 10, 4);
+            canvas.FillColor = Palette.TextTertiary;
+            canvas.FillRoundedRectangle(rect.Center.X - centerWidth / 2 - collar, midY - 9, collar, 18, 2);
+            canvas.FillRoundedRectangle(rect.Center.X + centerWidth / 2, midY - 9, collar, 18, 2);
+
+            for (var i = 0; i < plates.Count; i++)
+            {
+                var plate = plates[i];
+                var height = maxHeight * plate.Height;
+                var offset = centerWidth / 2 + collar + gap + i * (plateWidth + gap);
+                canvas.FillColor = plate.Color;
+                canvas.FillRoundedRectangle(rect.Center.X - offset - plateWidth, midY - height / 2, plateWidth, height, 3);
+                canvas.FillRoundedRectangle(rect.Center.X + offset, midY - height / 2, plateWidth, height, 3);
+            }
+        }
+    }
+}
+
+/// <summary>Trecho da barra das fases: fração do ciclo e cor da fase.</summary>
+public sealed record PhaseSegment(float Fraction, Color Color)
+{
+    public static IReadOnlyList<PhaseSegment> From(IReadOnlyList<GymTrack.Domain.Services.PhaseWindow> phases)
+    {
+        var total = phases.Sum(p => p.Weeks);
+        return total <= 0 ? [] : phases.Select(p => new PhaseSegment((float)p.Weeks / total, Palette.Phase(p.Kind))).ToList();
+    }
+}
+
+/// <summary>Barra das fases do ciclo, proporcional às semanas, com a marca de hoje quando o ciclo está em andamento.</summary>
+public sealed class CyclePhaseBar : GraphicsView
+{
+    public static readonly BindableProperty SegmentsProperty = BindableProperty.Create(
+        nameof(Segments), typeof(IReadOnlyList<PhaseSegment>), typeof(CyclePhaseBar), null,
+        propertyChanged: (b, _, _) => ((CyclePhaseBar)b).Invalidate());
+
+    public static readonly BindableProperty MarkerProperty = BindableProperty.Create(
+        nameof(Marker), typeof(double?), typeof(CyclePhaseBar), null,
+        propertyChanged: (b, _, _) => ((CyclePhaseBar)b).Invalidate());
+
+    public CyclePhaseBar()
+    {
+        Drawable = new CyclePhaseBarDrawable(this);
+        HeightRequest = 18;
+        BackgroundColor = Colors.Transparent;
+    }
+
+    public IReadOnlyList<PhaseSegment>? Segments
+    {
+        get => (IReadOnlyList<PhaseSegment>?)GetValue(SegmentsProperty);
+        set => SetValue(SegmentsProperty, value);
+    }
+
+    public double? Marker
+    {
+        get => (double?)GetValue(MarkerProperty);
+        set => SetValue(MarkerProperty, value);
+    }
+
+    private sealed class CyclePhaseBarDrawable(CyclePhaseBar view) : IDrawable
+    {
+        public void Draw(ICanvas canvas, RectF rect)
+        {
+            var segments = view.Segments ?? [];
+            const float barHeight = 8f;
+            const float gap = 2f;
+            var top = rect.Bottom - barHeight - 1;
+            var width = rect.Width - gap * Math.Max(0, segments.Count - 1);
+            var x = rect.Left;
+            foreach (var segment in segments)
+            {
+                var w = Math.Max(2f, width * segment.Fraction);
+                canvas.FillColor = segment.Color;
+                canvas.FillRoundedRectangle(x, top, w, barHeight, 3);
+                x += w + gap;
+            }
+            if (view.Marker is { } marker && segments.Count > 0)
+            {
+                var mx = rect.Left + (float)marker * rect.Width;
+                canvas.FillColor = Palette.TextPrimary;
+                var path = new PathF();
+                path.MoveTo(mx - 5, rect.Top);
+                path.LineTo(mx + 5, rect.Top);
+                path.LineTo(mx, top - 1);
+                path.Close();
+                canvas.FillPath(path);
+            }
+        }
+    }
+}
+
+/// <summary>
 /// Mapa corporal (frente e costas) colorido pela faixa da recuperação estimada de cada grupo muscular.
 /// Geometria própria em <see cref="BodyMapGeometry"/>. Só exibe: a lista ao lado traz os textos.
 /// </summary>

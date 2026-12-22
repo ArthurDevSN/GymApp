@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            x:Class="GymTrack.Mobile.Views.CycleDetailPage"
+            x:DataType="vm:CycleDetailViewModel"
+            Title="Ciclo">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Editar" Command="{Binding EditCommand}">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource FontFamily="MDI" Glyph="{x:Static h:Icons.Pencil}" Size="22"
+                                 Color="{AppThemeBinding Light={StaticResource LightTextPrimary}, Dark={StaticResource DarkTextPrimary}}" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,4,16,28" Spacing="12">
+            <!-- Resumo -->
+            <Border Style="{StaticResource HeroCard}">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label Text="{Binding Name}" Style="{StaticResource H2}" />
+                        <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Start">
+                            <Border Style="{StaticResource Chip}" Padding="8,3" IsVisible="{Binding IsSample}">
+                                <Label Text="Exemplo" Style="{StaticResource Caption}" FontSize="11" />
+                            </Border>
+                            <Border Style="{StaticResource AccentChip}" Padding="8,3">
+                                <Label Text="{Binding StatusText}" FontSize="11" FontFamily="InterBold" />
+                            </Border>
+                        </HorizontalStackLayout>
+                    </Grid>
+                    <Label Text="{Binding SummaryText}" FontFamily="InterSemiBold" />
+                    <c:CyclePhaseBar Segments="{Binding Segments}" Marker="{Binding Marker}" Margin="0,4" />
+                    <Label Text="{Binding PeriodText}" Style="{StaticResource Caption}" />
+                    <Label Text="{Binding WorkoutsText}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Fases -->
+            <Label Text="Fases" Style="{StaticResource SectionTitle}" />
+            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Phases}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CyclePhaseItem">
+                        <Border Style="{StaticResource Card}" Padding="12">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter Property="Stroke" Value="{StaticResource Accent}" />
+                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Grid ColumnDefinitions="6,*" ColumnSpacing="12">
+                                <BoxView Color="{Binding Color}" CornerRadius="3" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Title}" FontFamily="InterBold" />
+                                        <Border Grid.Column="1" Style="{StaticResource AccentChip}" Padding="8,2" IsVisible="{Binding IsCurrent}">
+                                            <Label Text="Agora" FontSize="11" FontFamily="InterBold" />
+                                        </Border>
+                                    </Grid>
+                                    <Label Text="{Binding Period}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding Description}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding ProgramText}" FontSize="13" FontFamily="InterSemiBold">
+                                        <Label.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding OpenProgramCommand}" />
+                                        </Label.GestureRecognizers>
+                                    </Label>
+                                    <Label Text="{Binding Notes}" Style="{StaticResource Caption}" FontAttributes="Italic" IsVisible="{Binding HasNotes}" />
+                                    <Button Text="Ativar este programa" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" MinimumHeightRequest="38"
+                                            Command="{Binding ActivateCommand}" IsVisible="{Binding CanActivate}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <!-- Calendário de semanas -->
+            <Label Text="Calendário" Style="{StaticResource SectionTitle}" Margin="0,6,0,0" />
+            <FlexLayout Wrap="Wrap" JustifyContent="Start" BindableLayout.ItemsSource="{Binding Weeks}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CycleWeekItem">
+                        <Border Style="{StaticResource CardAlt}" Padding="0" Margin="0,0,6,6" WidthRequest="78" Opacity="{Binding Opacity}">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter Property="Stroke" Value="{StaticResource Accent}" />
+                                    <Setter Property="StrokeThickness" Value="2" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <VerticalStackLayout Spacing="1">
+                                <BoxView Color="{Binding Color}" HeightRequest="5" />
+                                <VerticalStackLayout Padding="8,4,8,6" Spacing="0">
+                                    <Label Text="{Binding Number}" FontFamily="InterBold" FontSize="13" />
+                                    <Label Text="{Binding Dates}" Style="{StaticResource Caption}" FontSize="11" />
+                                    <Label Text="{Binding Workouts}" Style="{StaticResource Caption}" FontSize="11">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding HasWorkouts}" Value="True">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccentText}, Dark={StaticResource DarkAccentText}}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </FlexLayout>
+
+            <!-- Observações -->
+            <VerticalStackLayout Spacing="4" IsVisible="{Binding Notes, Converter={StaticResource HasText}}">
+                <Label Text="Observações" Style="{StaticResource SectionTitle}" />
+                <Label Text="{Binding Notes}" Style="{StaticResource Secondary}" />
+            </VerticalStackLayout>
+
+            <!-- Ações -->
+            <Button Text="Encerrar ciclo hoje" Style="{StaticResource SecondaryButton}" Command="{Binding EndCommand}" IsVisible="{Binding IsActive}" Margin="0,8,0,0" />
+            <Button Text="Retomar ciclo" Style="{StaticResource SecondaryButton}" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}" Margin="0,8,0,0" />
+            <Button Text="Excluir ciclo" Style="{StaticResource GhostButton}" TextColor="{AppThemeBinding Light={StaticResource LightDanger}, Dark={StaticResource Danger}}"
+                    Command="{Binding DeleteCommand}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

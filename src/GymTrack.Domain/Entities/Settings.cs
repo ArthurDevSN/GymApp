@@ -57,6 +57,19 @@ public sealed class ProfileSettings : Entity, IProfileOwned
     public int? DailyFiberGoalG { get; set; }
     public int? DailyWaterGoalMl { get; set; }
 
+    // Calculadoras de aquecimento e de anilhas (nulos = padrões da unidade de carga; veja PlateInventory e WarmupScheme).
+    /// <summary>Peso da barra, em kg.</summary>
+    public decimal? BarWeightKg { get; set; }
+
+    /// <summary>Anilhas disponíveis, em kg ("25;20;15;10;5;2.5;1.25").</summary>
+    public string? AvailablePlatesKg { get; set; }
+
+    /// <summary>Etapas do aquecimento, percentual:repetições ("40:8;60:5;80:3").</summary>
+    public string? WarmupScheme { get; set; }
+
+    /// <summary>Descanso entre as séries de aquecimento, em segundos.</summary>
+    public int? WarmupRestSeconds { get; set; }
+
     public DateTime UpdatedAt { get; set; }
 
     /// <summary>Metas fora das faixas aceitas (vazio = todas válidas).</summary>
@@ -86,6 +99,23 @@ public sealed class ProfileSettings : Entity, IProfileOwned
         ShowRir = other.ShowRir;
         WeightIncrementKg = other.WeightIncrementKg;
         FirstDayOfWeek = other.FirstDayOfWeek;
+        BarWeightKg = other.BarWeightKg;
+        AvailablePlatesKg = other.AvailablePlatesKg;
+        WarmupScheme = other.WarmupScheme;
+        WarmupRestSeconds = other.WarmupRestSeconds;
+    }
+
+    /// <summary>Configuração das calculadoras fora das faixas aceitas (vazio = válida).</summary>
+    public IEnumerable<string> InvalidLoadingTools()
+    {
+        if (BarWeightKg is { } bar && !Services.PlateInventory.IsValidBar(bar))
+            yield return "Peso da barra: informe um valor entre 0 e 100 kg.";
+        if (AvailablePlatesKg is not null && Services.PlateInventory.Parse(AvailablePlatesKg) is null)
+            yield return "Anilhas: escolha de 1 a 15 pesos entre 0,1 e 100 kg.";
+        if (WarmupScheme is not null && Services.WarmupScheme.Parse(WarmupScheme) is null)
+            yield return "Aquecimento: use de 1 a 8 etapas, com percentuais crescentes entre 10% e 95% e de 1 a 30 repetições.";
+        if (WarmupRestSeconds is < 0 or > 1800)
+            yield return "Descanso do aquecimento: informe de 0 a 1800 segundos.";
     }
 }
 

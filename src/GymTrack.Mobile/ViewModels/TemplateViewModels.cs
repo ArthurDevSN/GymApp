@@ -19,11 +19,20 @@ public sealed partial class PlannedExerciseItem : ObservableObject
 {
     private readonly TemplateEditViewModel _owner;
 
+    // Propriedades só de exibição do grupo: mudam junto com a lista e não marcam a ficha como alterada.
+    private static readonly HashSet<string> DisplayOnly =
+        [nameof(GroupCode), nameof(GroupTitle), nameof(IsGrouped), nameof(ShowRest), nameof(RestLabel), nameof(NoRestText), nameof(CardMargin)];
+
+    private static readonly Thickness SoloMargin = new(16, 0, 16, 10);
+    private static readonly Thickness LinkedMargin = new(16, 0, 16, 4);
+
     public PlannedExerciseItem(TemplateEditViewModel owner, Exercise exercise, WeightUnit unit,
-        int sets, int warmups, int? repsMin, int? repsMax, int? duration, decimal? weightKg, int rest, string? notes)
+        int sets, int warmups, int? repsMin, int? repsMax, int? duration, decimal? weightKg, int rest, string? notes, int? groupNumber = null)
     {
         _owner = owner;
         ExerciseId = exercise.Id;
+        MuscleGroupId = exercise.PrimaryMuscleGroupId;
+        GroupNumber = groupNumber;
         Name = exercise.Name;
         Type = exercise.Type;
         Subtitle = $"{MuscleGroup.NameOf(exercise.PrimaryMuscleGroupId)} · {Labels.Equipment(exercise.Equipment)}{(exercise.IsUnilateral ? " · unilateral" : "")}";
@@ -40,6 +49,7 @@ public sealed partial class PlannedExerciseItem : ObservableObject
     }
 
     public Guid ExerciseId { get; }
+    public int MuscleGroupId { get; }
     public string Name { get; }
     public string Subtitle { get; }
     public ImageSource Image { get; }
@@ -58,12 +68,37 @@ public sealed partial class PlannedExerciseItem : ObservableObject
     [ObservableProperty] public partial string RestText { get; set; }
     [ObservableProperty] public partial string? Notes { get; set; }
 
+    /// <summary>Número do grupo (superset, bi-set…) na ficha; nulo = solto. Mantido normalizado pelo editor.</summary>
+    [ObservableProperty] public partial int? GroupNumber { get; set; }
+
+    [ObservableProperty] public partial string? GroupCode { get; set; }
+    [ObservableProperty] public partial string? GroupTitle { get; set; }
+    [ObservableProperty] public partial bool IsGrouped { get; set; }
+    [ObservableProperty] public partial bool ShowRest { get; set; } = true;
+    [ObservableProperty] public partial string RestLabel { get; set; } = "Descanso (s)";
+    [ObservableProperty] public partial string? NoRestText { get; set; }
+    [ObservableProperty] public partial Thickness CardMargin { get; set; } = SoloMargin;
+
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        _owner.MarkDirty();
+        if (e.PropertyName is null || !DisplayOnly.Contains(e.PropertyName))
+            _owner.MarkDirty();
     }
 
+    /// <summary>Código, título do grupo (no primeiro) e descanso: só o último do grupo tem o descanso da rodada.</summary>
+    internal void ShowGroup(GroupLabel? label, string? nextCode)
+    {
+        GroupCode = label?.Code;
+        GroupTitle = label is { IsFirst: true } ? label.Title : null;
+        IsGrouped = label is not null;
+        ShowRest = label is null || label.IsLast;
+        RestLabel = label is null ? "Descanso (s)" : "Descanso da rodada (s)";
+        NoRestText = label is { IsLast: false } && nextCode is not null ? GroupText.NoRest(nextCode) : null;
+        CardMargin = label is { IsLast: false } ? LinkedMargin : SoloMargin;
+    }
+
+    [RelayCommand] private Task Group() => _owner.ChooseGroupingAsync(this);
     [RelayCommand] private void MoveUp() => _owner.Move(this, -1);
     [RelayCommand] private void MoveDown() => _owner.Move(this, 1);
     [RelayCommand] private void Remove() => _owner.RemoveItem(this);
@@ -79,7 +114,8 @@ public sealed partial class PlannedExerciseItem : ObservableObject
         UsesDuration ? NumberParser.ParseInt(DurationText) : null,
         UsesWeight ? NumberParser.WeightToKg(WeightText, unit) : null,
         NumberParser.ParseSeconds(RestText) ?? 0,
-        Notes);
+        Notes,
+        GroupNumber);
 }
 
 public sealed partial class TemplateEditViewModel(
@@ -93,6 +129,7 @@ public sealed partial class TemplateEditViewModel(
     private bool _suspendDirty;
     private bool _programActive;
     private ObservableCollection<ChipItem>? _days;
+    private List<PlannedExerciseItem> _order = []; // ordem antes do último arrastar-e-soltar
 
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial string? Notes { get; set; }
@@ -147,8 +184,9 @@ public sealed partial class TemplateEditViewModel(
         {
             if (e.Exercise is null) continue;
             Exercises.Add(new PlannedExerciseItem(this, e.Exercise, Unit, e.PlannedSets, e.WarmupSets, e.RepsMin, e.RepsMax,
-                e.DurationSeconds, e.SuggestedWeightKg, e.RestSeconds, e.Notes));
+                e.DurationSeconds, e.SuggestedWeightKg, e.RestSeconds, e.Notes, e.GroupNumber));
         }
+        RefreshGroups();
         var muscles = string.Join(", ", (current?.OrderedExercises ?? []).Where(e => e.Exercise is not null)
             .Select(e => e.Exercise!.PrimaryMuscleGroupId).Distinct().Select(MuscleGroup.NameOf));
         InfoText = current is null ? "" :
@@ -174,22 +212,122 @@ public sealed partial class TemplateEditViewModel(
     partial void OnNameChanged(string value) => MarkDirty();
     partial void OnNotesChanged(string? value) => MarkDirty();
 
+    /// <summary>Setas: dentro do grupo trocam com o vizinho; na ponta, o grupo inteiro anda; um solto passa pelo grupo inteiro.</summary>
     internal void Move(PlannedExerciseItem item, int delta)
     {
         var index = Exercises.IndexOf(item);
-        var target = index + delta;
-        if (index < 0 || target < 0 || target >= Exercises.Count) return;
-        Exercises.Move(index, target);
+        if (index < 0) return;
+        var groups = Exercises.Select(e => e.GroupNumber).ToList();
+        var result = ExerciseGrouping.Move(groups, index, delta);
+        if (!result.Changed(ExerciseGrouping.Normalize(groups))) return;
+        Apply(result);
         MarkDirty();
     }
 
     internal void RemoveItem(PlannedExerciseItem item)
     {
         Exercises.Remove(item);
+        RefreshGroups();
         MarkDirty();
     }
 
-    public void OnReordered() => MarkDirty();
+    /// <summary>
+    /// Depois do arrastar-e-soltar: um exercício solto em meio a um grupo entra no grupo; um que saiu do grupo fica
+    /// solto (veja <see cref="ExerciseGrouping.Normalize"/>).
+    /// </summary>
+    public void OnReordered()
+    {
+        var moved = FindMoved(_order, Exercises);
+        if (moved is not null)
+        {
+            var index = Exercises.IndexOf(moved);
+            var before = index > 0 ? Exercises[index - 1].GroupNumber : null;
+            var after = index < Exercises.Count - 1 ? Exercises[index + 1].GroupNumber : null;
+            if (before is not null && before == after) moved.GroupNumber = before;
+        }
+        RefreshGroups();
+        MarkDirty();
+    }
+
+    // Um arrastar move um item só: o primeiro ponto em que as listas diferem diz qual foi.
+    private static PlannedExerciseItem? FindMoved(IReadOnlyList<PlannedExerciseItem> before, IReadOnlyList<PlannedExerciseItem> after)
+    {
+        if (before.Count != after.Count) return null;
+        for (var i = 0; i < after.Count; i++)
+            if (!ReferenceEquals(before[i], after[i]))
+                return i + 1 < before.Count && ReferenceEquals(after[i], before[i + 1]) ? before[i] : after[i];
+        return null;
+    }
+
+    internal async Task ChooseGroupingAsync(PlannedExerciseItem item)
+    {
+        var index = Exercises.IndexOf(item);
+        if (index < 0) return;
+        var options = new List<string>();
+        if (index < Exercises.Count - 1) options.Add(JoinNext);
+        if (index > 0) options.Add(JoinPrevious);
+        if (item.IsGrouped) options.Add(Separate);
+        if (options.Count == 0)
+        {
+            await Dialogs.ToastAsync("Adicione outro exercício para montar um superset ou bi-set.");
+            return;
+        }
+        var choice = await Dialogs.ChooseAsync("Agrupar exercícios", options);
+        switch (choice)
+        {
+            case JoinNext:
+                Join(index);
+                break;
+            case JoinPrevious:
+                Join(index - 1);
+                break;
+            case Separate:
+                Apply(ExerciseGrouping.Separate(Exercises.Select(e => e.GroupNumber).ToList(), index));
+                MarkDirty();
+                break;
+        }
+    }
+
+    private const string JoinNext = "Agrupar com o próximo";
+    private const string JoinPrevious = "Agrupar com o anterior";
+    private const string Separate = "Separar do grupo";
+
+    /// <summary>Junta o exercício ao seguinte; o grupo fica com o maior descanso entre os dos exercícios (o da rodada).</summary>
+    private void Join(int index)
+    {
+        var groups = ExerciseGrouping.JoinWithNext(Exercises.Select(e => e.GroupNumber).ToList(), index);
+        for (var i = 0; i < Exercises.Count; i++) Exercises[i].GroupNumber = groups[i];
+        var members = ExerciseGrouping.Members(groups, index);
+        var rest = members.Max(m => NumberParser.ParseSeconds(Exercises[m].RestText) ?? 0);
+        foreach (var m in members) Exercises[m].RestText = rest.ToString();
+        RefreshGroups();
+        MarkDirty();
+    }
+
+    private void Apply(GroupingResult result)
+    {
+        var old = Exercises.ToList();
+        for (var i = 0; i < result.Order.Length; i++)
+        {
+            var item = old[result.Order[i]];
+            var current = Exercises.IndexOf(item);
+            if (current != i) Exercises.Move(current, i);
+            item.GroupNumber = result.Groups[i];
+        }
+        RefreshGroups();
+    }
+
+    /// <summary>Normaliza os grupos e atualiza códigos (A1, A2…), títulos e campos de descanso.</summary>
+    private void RefreshGroups()
+    {
+        var normalized = ExerciseGrouping.Normalize(Exercises.Select(e => e.GroupNumber).ToList());
+        for (var i = 0; i < Exercises.Count; i++)
+            if (Exercises[i].GroupNumber != normalized[i]) Exercises[i].GroupNumber = normalized[i];
+        var labels = GroupText.Describe(normalized, Exercises.Select(e => e.MuscleGroupId).ToList());
+        for (var i = 0; i < Exercises.Count; i++)
+            Exercises[i].ShowGroup(labels[i], i + 1 < labels.Length ? labels[i + 1]?.Code : null);
+        _order = Exercises.ToList();
+    }
 
     [RelayCommand]
     private void ToggleDay(ChipItem chip)
@@ -217,6 +355,7 @@ public sealed partial class TemplateEditViewModel(
                 Exercises.Add(new PlannedExerciseItem(this, e, Unit, 3, 0, reps ? 8 : null, reps ? 12 : null,
                     ExerciseMetrics.UsesDuration(e.Type) ? 60 : null, null, e.DefaultRestSeconds ?? defaultRest, null));
             }
+            RefreshGroups();
             MarkDirty();
         });
     }
@@ -311,14 +450,19 @@ public sealed partial class TemplateVersionsViewModel(AppServices services, Temp
         foreach (var v in template.Versions.OrderByDescending(v => v.VersionNumber))
         {
             var used = usage.GetValueOrDefault(v.VersionNumber);
-            var lines = v.OrderedExercises.Select((e, i) =>
+            var ordered = v.OrderedExercises.ToList();
+            var groups = GroupText.Describe(ordered.Select(e => e.GroupNumber).ToList(),
+                ordered.Select(e => e.Exercise?.PrimaryMuscleGroupId ?? 0).ToList());
+            var lines = ordered.Select((e, i) =>
             {
                 var plan = e.DurationSeconds is { } d
                     ? $"{e.PlannedSets} × {Labels.Duration(d)}"
                     : $"{e.PlannedSets} × {Labels.RepsRange(e.RepsMin, e.RepsMax)}";
                 if (e.WarmupSets > 0) plan = $"{e.WarmupSets} aq. + {plan}";
                 var load = e.SuggestedWeightKg is { } w ? $" · {Labels.Weight(w, unit)}" : "";
-                return new VersionExerciseLine($"{i + 1}. {e.Exercise?.Name ?? "Exercício"} — {plan}{load} · descanso {Labels.Duration(e.RestSeconds)}");
+                var group = groups[i] is { } g ? $" ({g.Code} · {g.KindName})" : "";
+                var rest = groups[i] is { IsLast: false } ? "sem descanso" : $"descanso {Labels.Duration(e.RestSeconds)}";
+                return new VersionExerciseLine($"{i + 1}. {e.Exercise?.Name ?? "Exercício"}{group} — {plan}{load} · {rest}");
             }).ToList();
             Versions.Add(new VersionItem(
                 $"Versão {v.VersionNumber}",

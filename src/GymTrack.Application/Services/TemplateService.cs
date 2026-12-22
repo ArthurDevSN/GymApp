@@ -63,10 +63,12 @@ public sealed class TemplateService(IUnitOfWorkFactory uowFactory, IClock clock)
 
     /// <summary>
     /// Salva a lista de exercícios planejados. Se a versão atual já foi usada por alguma sessão e houve alteração
-    /// estrutural, cria uma nova versão e preserva a anterior; caso contrário, atualiza a versão atual.
+    /// estrutural (inclusive nos grupos), cria uma nova versão e preserva a anterior; caso contrário, atualiza a versão
+    /// atual. Os grupos são normalizados e todos os exercícios de um grupo ficam com o descanso da rodada (o do último).
     /// </summary>
     public async Task<SaveTemplateResult> SaveExercisesAsync(Guid templateId, IReadOnlyList<PlannedExerciseSpec> items, CancellationToken ct = default)
     {
+        items = ExerciseGrouping.NormalizePlan(items);
         ValidateItems(items);
         await using var uow = await uowFactory.CreateAsync();
         var template = await uow.Templates.GetAsync(templateId, ct) ?? throw new NotFoundException("Ficha não encontrada.");
@@ -194,7 +196,8 @@ public sealed class TemplateService(IUnitOfWorkFactory uowFactory, IClock clock)
         DurationSeconds = e.DurationSeconds,
         SuggestedWeightKg = e.SuggestedWeightKg,
         RestSeconds = e.RestSeconds,
-        Notes = e.Notes
+        Notes = e.Notes,
+        GroupNumber = e.GroupNumber
     };
 
     private static IEnumerable<WorkoutTemplateExercise> Build(IReadOnlyList<PlannedExerciseSpec> items, Guid versionId) =>
@@ -210,7 +213,8 @@ public sealed class TemplateService(IUnitOfWorkFactory uowFactory, IClock clock)
             DurationSeconds = item.DurationSeconds,
             SuggestedWeightKg = item.SuggestedWeightKg,
             RestSeconds = item.RestSeconds,
-            Notes = item.Notes.NullIfBlank()
+            Notes = item.Notes.NullIfBlank(),
+            GroupNumber = item.GroupNumber
         });
 
     internal static void Validate(TemplateInput input) =>

@@ -137,7 +137,25 @@ public sealed class WorkoutSessionExercise : Entity, IProfileOwned
     public string? PlannedNotes { get; set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>Grupo (superset, bi-set…) do exercício nesta sessão; copiado da ficha ao iniciar. Nulo = solto.</summary>
+    public int? GroupNumber { get; set; }
+
+    /// <summary>
+    /// Exercício planejado que este substituiu só nesta sessão (a ficha não muda). Sem chave estrangeira: com
+    /// <see cref="ReplacedExerciseName"/>, é um registro do histórico, como o restante do snapshot.
+    /// </summary>
+    public Guid? ReplacedExerciseId { get; set; }
+
+    /// <summary>Nome do exercício substituído no momento da troca.</summary>
+    public string? ReplacedExerciseName { get; set; }
+
     public List<WorkoutSessionSet> Sets { get; set; } = [];
+
+    public bool IsSubstitute => ReplacedExerciseId is not null;
+
+    /// <summary>Carga planejada na ficha para este exercício; não vale para um substituto (era a carga do outro exercício).</summary>
+    public decimal? PlannedWeightKg => IsSubstitute ? null : SuggestedWeightKg;
 
     public IEnumerable<WorkoutSessionSet> OrderedSets => Sets.OrderBy(s => s.SetNumber);
 

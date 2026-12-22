@@ -149,6 +149,9 @@ public sealed partial class SettingsViewModel(
     private Task OpenDailyGoals() => Navigation.GoToAsync(nameof(DailyGoalsPage));
 
     [RelayCommand]
+    private Task OpenCalculators() => Navigation.GoToAsync(nameof(CalculatorsPage));
+
+    [RelayCommand]
     private Task ExportBackup() => RunAsync(async () =>
     {
         await backups.ExportAsync();

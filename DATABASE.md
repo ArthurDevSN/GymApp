@@ -73,6 +73,9 @@ erDiagram
     FavoriteMeals ||--o{ FavoriteMealItems : "CASCADE"
     Foods ||--o{ FavoriteMealItems : "RESTRICT"
     Profiles ||--o{ WaterEntries : "ProfileId"
+    Profiles ||--o{ TrainingCycles : "ProfileId"
+    TrainingCycles ||--o{ TrainingCyclePhases : "CASCADE"
+    TrainingPrograms |o--o{ TrainingCyclePhases : "SET NULL"
 ```
 
 ## Tabelas
@@ -88,8 +91,15 @@ erDiagram
 **`ProfileSettings`** — preferências de cada perfil (uma linha por perfil, `ProfileId` único): tema, unidade (kg/lb), descanso padrão,
 comportamento do cronômetro, som, vibração, notificações, feedback tátil, tela ligada, RPE/RIR, incremento de carga, primeiro dia da semana
 e as **metas diárias** opcionais (`DailyStepGoal`, `DailyCalorieGoalKcal`, `DailyProteinGoalG`, `DailyCarbsGoalG`, `DailyFatGoalG`,
-`DailyFiberGoalG`, `DailyWaterGoalMl`; nulas = sem meta; faixas em `DailyGoalLimits`, conferidas ao salvar e na restauração).
-Um perfil novo copia as preferências do perfil em uso — menos as metas, que são pessoais — e pode escolher a unidade de peso na criação.
+`DailyFiberGoalG`, `DailyWaterGoalMl`; nulas = sem meta; faixas em `DailyGoalLimits`, conferidas ao salvar e na restauração)
+e a configuração das **calculadoras de aquecimento e de anilhas** (GymTrack 2.0, fase 6; nulas = padrão do app): `BarWeightKg`
+(0–100 kg; padrão 20 kg), `AvailablePlatesKg` (100; pesos em kg separados por `;`, com ponto decimal, de 0,1 a 100 kg, até 15
+tamanhos; padrão 25/20/15/10/5/2,5/1,25 kg, ou 45/35/25/10/5/2,5 lb quando a unidade é lb), `WarmupScheme` (200; etapas
+`percentual:repetições` separadas por `;`, de 10% a 95% em ordem crescente, até 8 etapas e 30 repetições; padrão `40:8;60:5;80:3`)
+e `WarmupRestSeconds` (0–1800 s; nulo = o descanso do exercício). As faixas são conferidas ao salvar e na restauração
+(`ProfileSettings.InvalidLoadingTools`); não há verificação no banco, porque acrescentar uma exigiria recriar a tabela no SQLite.
+Um perfil novo copia as preferências do perfil em uso (inclusive as das calculadoras) — menos as metas, que são pessoais — e pode
+escolher a unidade de peso na criação.
 
 **`ProfileExerciseStates`** — camada pessoal do catálogo compartilhado: `ProfileId`, `ExerciseId` (FK, cascade; único por perfil),
 `IsFavorite`, `Notes` (2000), `DefaultRestSeconds` (`CK_ProfileExerciseStates_DefaultRest`: 0–1800 s), `IsArchived`,
@@ -116,9 +126,13 @@ A versão atual é a de maior número.
 
 **`WorkoutTemplateExercises`** — exercícios planejados de uma versão.
 `Id`, `TemplateVersionId` (FK, cascade), `ExerciseId` (FK, **restrict**), `SortOrder`, `PlannedSets`, `WarmupSets`, `RepsMin`, `RepsMax`,
-`DurationSeconds`, `SuggestedWeightKg`, `RestSeconds`, `Notes` (500).
+`DurationSeconds`, `SuggestedWeightKg`, `RestSeconds`, `Notes` (500), `GroupNumber` (fase 6).
 - `CK_TemplateExercises_Sets`: 1–20 séries e 0–10 aquecimentos. `CK_TemplateExercises_Reps`: `RepsMin <= RepsMax`. `CK_TemplateExercises_Rest`: 0–1800 s.
 - Índice: (`TemplateVersionId`, `SortOrder`).
+- **Grupos (bi-set, superset, tri-set…)**: exercícios **vizinhos** com o mesmo `GroupNumber` formam um grupo de 2 ou mais; `NULL`
+  é exercício solto. O serviço normaliza ao salvar (`ExerciseGrouping.NormalizePlan`): números 1..k na ordem da ficha, número sozinho
+  vira `NULL` e todos os membros recebem o descanso do último (o descanso vem no fim de cada rodada). Juntar, separar ou mover um
+  grupo numa ficha já usada é mudança de estrutura: cria nova versão.
 
 ### Biblioteca
 
@@ -154,8 +168,17 @@ tempo: `SessionDate` (data local), `StartedAt`, `EndedAt`, `PausedAt`, `PausedSe
 **`WorkoutSessionExercises`** — snapshot do exercício e do planejamento no momento do treino.
 `Id`, `SessionId` (FK, cascade), `ExerciseId` (FK, restrict), `TemplateExerciseId`, `SortOrder`,
 `ExerciseName`, `ExerciseNameEn`, `MuscleGroupId`, `Equipment`, `ExerciseType`, `IsUnilateral`, `ImagePath`,
-`PlannedSets`, `WarmupSets`, `RepsMin`, `RepsMax`, `PlannedDurationSeconds`, `SuggestedWeightKg`, `RestSeconds`, `PlannedNotes`, `Notes`.
+`PlannedSets`, `WarmupSets`, `RepsMin`, `RepsMax`, `PlannedDurationSeconds`, `SuggestedWeightKg`, `RestSeconds`, `PlannedNotes`, `Notes`,
+`GroupNumber`, `ReplacedExerciseId` e `ReplacedExerciseName` (100) (fase 6).
 - Índices: (`SessionId`, `SortOrder`), `ExerciseId` (busca do "último treino" deste exercício em **todos** os programas, inclusive arquivados).
+- `GroupNumber` é o **snapshot do grupo** (mesma regra da ficha): copiado ao iniciar o treino e alterado só nesta sessão quando a
+  pessoa junta, separa ou move exercícios durante o treino — a ficha não muda. O histórico lê os grupos daqui.
+- **Troca de exercício só no treino**: o exercício executado fica em `ExerciseId` e no snapshot (nome, grupo muscular,
+  equipamento, tipo, imagem); `ReplacedExerciseId`/`ReplacedExerciseName` guardam o exercício planejado que ele substituiu (os
+  dois juntos, ou os dois nulos). `ReplacedExerciseId` **não tem FK** (o nome é o snapshot), mas conta como referência: um
+  exercício personalizado citado só ali é arquivado, não apagado. Sem série concluída, o item é trocado no lugar; com séries
+  concluídas, elas ficam no item original e as que faltam vão para um item novo logo depois dele (mesmo `TemplateExerciseId`).
+  Voltar ao planejado limpa as duas colunas. Recordes e análises ficam com o exercício executado.
 
 **`WorkoutSessionSets`** — cada série registrada individualmente.
 `Id`, `SessionExerciseId` (FK, cascade), `SetNumber`, `SetType` (aquecimento, preparatória, trabalho, drop set, back-off, até a falha),
@@ -176,6 +199,31 @@ A recuperação muscular estimada, a tendência por exercício, a sugestão de d
 são **derivadas** dessas tabelas a cada consulta e nunca gravadas: leem as séries concluídas de sessões finalizadas (com `Rpe` e
 `Rir`), o grupo principal do snapshot (`WorkoutSessionExercises.MuscleGroupId`) e os grupos secundários do cadastro atual
 (`ExerciseSecondaryMuscles`). Não há tabela nem coluna novas (veja docs/inteligencia-de-treino.md).
+
+### Periodização
+
+**`TrainingCycles`** — ciclo de treinamento (GymTrack 2.0, fase 6).
+`Id`, `ProfileId`, `Name` (100), `StartDate`, `EndedOn` (encerramento antes do fim planejado; `NULL` = segue o plano),
+`Notes` (2000), `IsSample`, `CreatedAt`, `UpdatedAt`.
+- `CK_TrainingCycles_EndedOn`: `EndedOn >= StartDate`.
+- Índices: (`ProfileId`, `StartDate`), `IsSample`.
+- O fim planejado, a semana e a fase de hoje e a situação (planejado, em andamento, concluído, encerrado antes) são **calculados**
+  (`CyclePlanner`): o ciclo começa em `StartDate`, as fases vêm uma depois da outra e o fim planejado é `StartDate` + 7 × semanas − 1.
+  Nada disso é gravado.
+- No mesmo perfil, dois ciclos não podem ter dias em comum (conferido pelo serviço ao criar, alterar e retomar). Encerrar grava
+  `EndedOn` = hoje e libera as semanas seguintes; retomar limpa `EndedOn` se as semanas não estiverem em outro ciclo.
+- Excluir um ciclo (confirmação na interface) apaga só o ciclo e as fases: programas e treinos não mudam.
+
+**`TrainingCyclePhases`** — fases do ciclo, em sequência.
+`Id`, `ProfileId`, `CycleId` (FK, cascade), `SortOrder`, `Kind` (1 adaptação, 2 hipertrofia, 3 força, 4 intensificação,
+5 recuperação, 6 deload), `Weeks`, `ProgramId` (FK opcional para `TrainingPrograms`, **SET NULL**), `Notes` (500).
+- `CK_TrainingCyclePhases_Weeks`: 1–26 semanas. `CK_TrainingCyclePhases_Kind`: 1–6.
+- Índices: (`CycleId`, `SortOrder`), `ProgramId`.
+- Limites conferidos pelo serviço e na restauração: de 1 a 12 fases e até 104 semanas por ciclo; início a partir de 2000.
+- Associar um programa a uma fase **não o ativa** nem muda a ficha: a tela da fase oferece ativá-lo, com confirmação. Um programa
+  apagado (só os nunca usados podem ser apagados) deixa a fase sem programa.
+- Os treinos de cada semana e fase são contados a partir de `WorkoutSessions.SessionDate` (sessões concluídas do perfil) na hora da
+  consulta; o ciclo não guarda sessões.
 
 ### Corpo
 
@@ -343,8 +391,8 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   inicial explica o problema e oferece restaurar a cópia de antes da atualização (o banco que falhou é guardado ao lado, como
   `.falhou`, para análise); a próxima abertura tenta atualizar de novo.
 - Migrações: `20261205124209_InitialCreate`, `20261218191126_AddProfiles`, `20261219130722_AddBodyMeasurements`,
-  `20261220084147_AddProfileDetails`, `20261220090627_AddBodyEvolution`, `20261220095213_AddDailyActivity` e
-  `20261221115522_AddNutrition`.
+  `20261220084147_AddProfileDetails`, `20261220090627_AddBodyEvolution`, `20261220095213_AddDailyActivity`,
+  `20261221115522_AddNutrition` e `20261222101409_AddAdvancedTraining`.
 - **`AddProfiles`** (perfis locais): cria `Profiles`, `ProfileSettings` e `ProfileExerciseStates`, acrescenta `ProfileId` às 8 tabelas
   do treino e `OwnerProfileId` a exercícios e imagens, e refaz os índices por perfil. Num banco já usado, tudo o que existe vai para
   um **"Perfil principal"**: preferências copiadas de `UserSettings`, camada pessoal do catálogo copiada de `Exercises` (a imagem
@@ -372,6 +420,12 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   copiado; as metas de calorias, macronutrientes, fibras e água já existiam em `ProfileSettings` (fase 1). O `Down` só apaga as
   seis tabelas.
 - GymTrack 2.0, fase 5 (inteligência de treinamento): **sem migração** — tudo é calculado a partir das tabelas de histórico.
+- **`AddAdvancedTraining`** (GymTrack 2.0, fase 6): só `ADD COLUMN` anuláveis — `GroupNumber` em `WorkoutTemplateExercises` e em
+  `WorkoutSessionExercises`, `ReplacedExerciseId` e `ReplacedExerciseName` em `WorkoutSessionExercises` e `BarWeightKg`,
+  `AvailablePlatesKg`, `WarmupScheme` e `WarmupRestSeconds` em `ProfileSettings` — e cria `TrainingCycles` e `TrainingCyclePhases`
+  (FK `RESTRICT` para `Profiles`, `CASCADE` do ciclo para as fases e `SET NULL` para `TrainingPrograms`). Nenhuma tabela é recriada
+  e nenhum dado muda: fichas e treinos existentes ficam sem grupos e sem trocas, e as calculadoras usam os padrões. O `Down` só
+  apaga as duas tabelas e as colunas novas.
 - Criar uma nova migração (sem perda de dados):
 
   ```bash
@@ -395,8 +449,8 @@ Arquivo `.zip`:
 
 | Entrada | Conteúdo |
 |---|---|
-| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 7, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
-| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e composição corporal, medidas, fotos de evolução, atividade diária por fonte, atividades físicas, registro de importações, ligações com plataformas de saúde, alimentos e a camada pessoal deles, diário alimentar, refeições favoritas, água, estado do aparelho) |
+| `manifest.json` | formato `GymTrack.Backup`, `FormatVersion` 8, versão do app e do schema, data, perfis, contagens, SHA-256 de `data.json` |
+| `data.json` | todas as tabelas de **todos os perfis** (perfis com PIN em hash, preferências, camada pessoal do catálogo, programas, fichas, versões, exercícios personalizados, sessões, séries, recordes, peso e composição corporal, medidas, fotos de evolução, atividade diária por fonte, atividades físicas, registro de importações, ligações com plataformas de saúde, alimentos e a camada pessoal deles, diário alimentar, refeições favoritas, água, ciclos de treinamento e fases, estado do aparelho; os grupos, as trocas de exercício e a configuração das calculadoras vão nas próprias linhas de fichas, sessões e preferências) |
 | `media/user/*` | imagens importadas, fotos de perfil e fotos de evolução |
 
 A restauração valida formato, versão, hash e consistência referencial (inclusive que nenhuma linha aponte para dados de outro perfil)
@@ -406,10 +460,11 @@ com as mesmas regras da migração `AddProfiles` (tudo vai para o "Perfil princi
 sem registros de peso; os do **formato 3** (antes das metas) restauram com experiência "não informada" e sem metas diárias; os do
 **formato 4** (antes da evolução corporal) restauram sem medidas, sem fotos de evolução e sem composição/observações nos pesos; os do
 **formato 5** (antes da atividade) restauram sem atividade diária, atividades físicas, importações e ligações; os do **formato 6**
-(antes da alimentação) restauram sem alimentos, diário alimentar, refeições favoritas e água. Os backups do antigo app para
+(antes da alimentação) restauram sem alimentos, diário alimentar, refeições favoritas e água; os do **formato 7** (antes dos
+recursos avançados) restauram sem grupos, sem trocas de exercício, com as calculadoras no padrão e sem ciclos. Os backups do antigo app para
 computador (removido) usam os mesmos formatos e restauram no celular do mesmo jeito. Testes: `Version_1_backup_is_converted_into_the_same_data_as_the_migrated_database`
 (formato 1, backup gerado pela própria versão 1.0) e `Backups_in_older_formats_still_restore_with_the_data_they_carry`
-(formatos 2 a 6, simulados tirando de um backup atual o que veio depois de cada formato).
+(formatos 2 a 7, simulados tirando de um backup atual o que veio depois de cada formato).
 Ligações com plataformas de saúde restauradas em outro aparelho (ou depois de reinstalar o app) ficam inativas até serem refeitas:
 as permissões do sistema não vão no backup.
 Medições sem valor, fora das faixas do banco, com origem desconhecida ou importadas em duplicidade no mesmo perfil são recusadas na
@@ -419,9 +474,12 @@ origem e identificador externo), importações com tipo ou situação desconheci
 identificador do aparelho ou repetidas (perfil e plataforma; plataforma e aparelho), alimentos fora das faixas do banco, sem
 origem ou com item de biblioteca repetido, registros do diário e itens de refeição favorita que apontem para um alimento
 inexistente ou personalizado de outro perfil, refeição favorita de outro perfil, água fora da faixa e camada pessoal de alimento
-repetida.
+repetida, número de grupo menor que 1, troca de exercício com só o id ou só o nome do planejado, configuração das calculadoras
+fora das faixas, ciclos sem nome ou encerrados antes do início e fases de ciclo inexistente, de outro perfil, com tipo ou semanas
+fora das faixas, com programa de outro perfil ou que passem de 12 fases ou 104 semanas no ciclo.
 
-As exportações CSV trazem os treinos (`gymtrack-historico-….csv`), o peso (`gymtrack-peso-….csv`: data, hora, peso em kg, gordura, origem, massa magra, massa de gordura, massa muscular e observações — só os
+As exportações CSV trazem os treinos (`gymtrack-historico-….csv`; uma linha por série, com o grupo — por exemplo, `A1 (Bi-set)` —
+e o exercício planejado quando houve troca, nas colunas `Grupo` e `No lugar de`), o peso (`gymtrack-peso-….csv`: data, hora, peso em kg, gordura, origem, massa magra, massa de gordura, massa muscular e observações — só os
 valores gravados, sem os calculados) e a atividade diária (`gymtrack-atividade-….csv`: data, passos, distância em km, energia ativa,
 FC de repouso, FC média e fontes — um valor por dia e métrica, como exibido), o diário alimentar (`gymtrack-alimentacao-….csv`:
 data, refeição, alimento, quantidade, unidade, calorias, proteínas, carboidratos, gorduras e fibras consumidas — vazio quando o

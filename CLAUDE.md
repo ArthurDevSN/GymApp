@@ -2,8 +2,9 @@
 
 GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, 100% offline.
 É só para celular: Android é a prioridade e o iOS continua compatível. A antiga versão para computador (Avalonia) foi removida.
-Leia também [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e, para recuperação, platô, deload e progressão,
-[docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md).
+Leia também [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), para recuperação, platô, deload e progressão,
+[docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md) e, para grupos (bi-set, superset), troca de exercício no treino,
+calculadoras de aquecimento e anilhas e periodização, [docs/recursos-avancados.md](docs/recursos-avancados.md).
 
 ## Regras do projeto
 
@@ -82,6 +83,12 @@ Regras práticas:
    `LoadSuggestionCalculator`), nada gravado, nenhuma sugestão bloqueia o treino ou altera fichas, programas e cargas sozinha,
    e os textos falam em estimativa, nunca em medida da recuperação do corpo. Limites e fórmulas em docs/inteligencia-de-treino.md:
    mudou uma regra, atualize o documento, os textos da tela (`TrainingText.cs`) e os testes.
+11. Grupos e trocas são do snapshot: `GroupNumber` (vizinhos com o mesmo número formam um grupo; regras só em `ExerciseGrouping`)
+   é normalizado ao salvar, e juntar/separar numa ficha usada cria versão. Mudanças durante o treino (agrupar, separar, trocar
+   exercício, aplicar aquecimento) alteram só a sessão, nunca a ficha. Um exercício trocado guarda o executado em `ExerciseId`
+   e o planejado em `ReplacedExerciseId`/`ReplacedExerciseName` (sem FK, mas conta como referência). Ciclos de periodização
+   nunca ativam programas sozinhos. Regras e limites em docs/recursos-avancados.md: mudou uma regra, atualize o documento,
+   os textos (`AdvancedTrainingText.cs`) e os testes.
 
 ## XAML e MAUI
 
@@ -97,7 +104,8 @@ Regras práticas:
 - Estilos e cores só em `Resources/Styles` (`AppThemeBinding` para claro/escuro). Cor nova ou alterada em `Colors.xaml`
   precisa ser repetida em `Helpers/Palette` (gráficos e controles desenhados em código). No tema claro, texto e ícones
   dourados usam `LightAccentText`, nunca `Accent` (contraste). Faixas da recuperação estimada: `Palette.Recovery`
-  (`Danger`, `Warning` e `Success`; no claro, `LightDanger`, `LightWarning` e `LightSuccess`). Ícones: constantes em `Helpers/Icons.cs`;
+  (`Danger`, `Warning` e `Success`; no claro, `LightDanger`, `LightWarning` e `LightSuccess`). Fases dos ciclos:
+  `Palette.Phase` (`Info`, `ChartAccent`, `Danger`, `Warning`, `Success` e `TextTertiary`). Ícones: constantes em `Helpers/Icons.cs`;
   a fonte `MaterialDesignIcons.ttf` é um **subconjunto** (124 glifos) — um ícone novo exige regerar o subconjunto da fonte MDI
   (`pyftsubset` sobre o `materialdesignicons-webfont.ttf` do pacote `@mdi/font` 7.4.47, com todos os códigos de `Icons.cs`).
 - Ajustes nativos ficam em `Platforms/<Plataforma>/HandlerCustomizations.cs` (Android e iOS).

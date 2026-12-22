@@ -1,5 +1,6 @@
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
+using GymTrack.Domain.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -90,6 +91,8 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
     public DbSet<FavoriteMeal> FavoriteMeals => Set<FavoriteMeal>();
     public DbSet<FavoriteMealItem> FavoriteMealItems => Set<FavoriteMealItem>();
     public DbSet<WaterEntry> WaterEntries => Set<WaterEntry>();
+    public DbSet<TrainingCycle> TrainingCycles => Set<TrainingCycle>();
+    public DbSet<TrainingCyclePhase> TrainingCyclePhases => Set<TrainingCyclePhase>();
     public DbSet<DeviceSettings> Settings => Set<DeviceSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -253,8 +256,11 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.Property(x => x.ImagePath).HasMaxLength(400);
             e.Property(x => x.PlannedNotes).HasMaxLength(500);
             e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.ReplacedExerciseName).HasMaxLength(100);
             e.Ignore(x => x.OrderedSets);
             e.Ignore(x => x.Volume);
+            e.Ignore(x => x.IsSubstitute);
+            e.Ignore(x => x.PlannedWeightKg);
             e.HasOne<Exercise>().WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Sets).WithOne().HasForeignKey(x => x.SessionExerciseId).OnDelete(DeleteBehavior.Cascade);
             OwnedByProfile(e);
@@ -498,8 +504,39 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
         m.Entity<ProfileSettings>(e =>
         {
             e.ToTable("ProfileSettings");
+            e.Property(x => x.AvailablePlatesKg).HasMaxLength(PlateInventory.MaxTextLength);
+            e.Property(x => x.WarmupScheme).HasMaxLength(WarmupScheme.MaxTextLength);
             OwnedByProfile(e, indexed: false);
             e.HasIndex(x => x.ProfileId).IsUnique();
+        });
+
+        m.Entity<TrainingCycle>(e =>
+        {
+            e.ToTable("TrainingCycles", t => t.HasCheckConstraint("CK_TrainingCycles_EndedOn", "\"EndedOn\" IS NULL OR \"EndedOn\" >= \"StartDate\""));
+            e.Property(x => x.Name).HasMaxLength(TrainingCycle.NameMaxLength).IsRequired();
+            e.Property(x => x.Notes).HasMaxLength(TrainingCycle.NotesMaxLength);
+            e.Ignore(x => x.OrderedPhases);
+            e.Ignore(x => x.TotalWeeks);
+            e.Ignore(x => x.PlannedEnd);
+            e.Ignore(x => x.EffectiveEnd);
+            e.HasMany(x => x.Phases).WithOne().HasForeignKey(x => x.CycleId).OnDelete(DeleteBehavior.Cascade);
+            OwnedByProfile(e, indexed: false); // o índice abaixo começa por ProfileId
+            e.HasIndex(x => new { x.ProfileId, x.StartDate });
+            e.HasIndex(x => x.IsSample);
+        });
+
+        m.Entity<TrainingCyclePhase>(e =>
+        {
+            e.ToTable("TrainingCyclePhases", t =>
+            {
+                t.HasCheckConstraint("CK_TrainingCyclePhases_Weeks", $"\"Weeks\" BETWEEN 1 AND {TrainingCyclePhase.MaxWeeks}");
+                t.HasCheckConstraint("CK_TrainingCyclePhases_Kind", "\"Kind\" BETWEEN 1 AND 6");
+            });
+            e.Property(x => x.Notes).HasMaxLength(TrainingCyclePhase.NotesMaxLength);
+            // Programa apagado (só os nunca usados podem ser apagados): a fase fica sem programa.
+            e.HasOne<TrainingProgram>().WithMany().HasForeignKey(x => x.ProgramId).OnDelete(DeleteBehavior.SetNull);
+            OwnedByProfile(e);
+            e.HasIndex(x => new { x.CycleId, x.SortOrder });
         });
 
         m.Entity<ProfileExerciseState>(e =>

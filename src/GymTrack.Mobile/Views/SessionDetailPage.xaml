@@ -60,8 +60,14 @@
                                         <Image Source="{Binding Image}" Aspect="AspectFill" />
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                        <Label Text="{Binding GroupText}" FontFamily="InterSemiBold" FontSize="12" IsVisible="{Binding IsGrouped}"
+                                               TextColor="{AppThemeBinding Light={StaticResource LightAccentText}, Dark={StaticResource DarkAccentText}}" />
                                         <Label Text="{Binding Name}" FontFamily="InterBold" />
                                         <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                                        <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsSubstitute}">
+                                            <Label Text="{x:Static h:Icons.Swap}" Style="{StaticResource IconMuted}" FontSize="13" VerticalOptions="Center" />
+                                            <Label Text="{Binding InPlaceOfText}" Style="{StaticResource Caption}" FontAttributes="Italic" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
                                     </VerticalStackLayout>
                                     <Label Grid.Column="2" Text="{Binding VolumeText}" Style="{StaticResource Caption}" VerticalOptions="Center" />
                                 </Grid>

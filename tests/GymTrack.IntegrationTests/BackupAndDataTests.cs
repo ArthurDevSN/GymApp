@@ -158,7 +158,7 @@ public class BackupTests
     }
 
     private sealed record AllCounts(int Profiles, int Programs, int Sessions, int Sets, int Weights, int Circumferences,
-        int ActivityDays, int ActivitySessions, int Water);
+        int ActivityDays, int ActivitySessions, int Water, int Cycles, int CyclePhases);
 
     private static async Task<AllCounts> AllCountsAsync(TestApp app)
     {
@@ -167,7 +167,8 @@ public class BackupTests
             await db.Sessions.IgnoreQueryFilters().CountAsync(), await db.SessionSets.IgnoreQueryFilters().CountAsync(),
             await db.BodyMeasurements.IgnoreQueryFilters().CountAsync(), await db.BodyCircumferences.IgnoreQueryFilters().CountAsync(),
             await db.DailyHealthValues.IgnoreQueryFilters().CountAsync(), await db.ActivitySessions.IgnoreQueryFilters().CountAsync(),
-            await db.WaterEntries.IgnoreQueryFilters().CountAsync());
+            await db.WaterEntries.IgnoreQueryFilters().CountAsync(), await db.TrainingCycles.IgnoreQueryFilters().CountAsync(),
+            await db.TrainingCyclePhases.IgnoreQueryFilters().CountAsync());
     }
 
     /// <summary>
@@ -182,6 +183,7 @@ public class BackupTests
             5 => ["bodyCircumferences", "progressPhotos"],
             6 => ["dailyHealthValues", "activitySessions", "importBatches", "healthConnections"],
             7 => ["foods", "profileFoodStates", "foodEntries", "favoriteMeals", "favoriteMealItems", "waterEntries"],
+            8 => ["trainingCycles", "trainingCyclePhases"],
             _ => []
         };
         (string List, string[] Properties)[] Columns(int from) => from switch
@@ -190,6 +192,9 @@ public class BackupTests
                   ("profileSettings", ["dailyStepGoal", "dailyCalorieGoalKcal", "dailyProteinGoalG", "dailyCarbsGoalG",
                       "dailyFatGoalG", "dailyFiberGoalG", "dailyWaterGoalMl"])],
             5 => [("bodyMeasurements", ["leanMassKg", "fatMassKg", "muscleMassKg", "notes"])],
+            8 => [("templateExercises", ["groupNumber"]),
+                  ("sessionExercises", ["groupNumber", "replacedExerciseId", "replacedExerciseName"]),
+                  ("profileSettings", ["barWeightKg", "availablePlatesKg", "warmupScheme", "warmupRestSeconds"])],
             _ => []
         };
 
@@ -222,7 +227,7 @@ public class BackupTests
     }
 
     /// <summary>
-    /// Backups de versões anteriores do GymTrack (formatos 2 a 6, inclusive os gerados pelo antigo app para computador,
+    /// Backups de versões anteriores do GymTrack (formatos 2 a 7, inclusive os gerados pelo antigo app para computador,
     /// que usava este mesmo formato) não têm as listas nem as colunas criadas depois: continuam restaurando, com o que
     /// trazem, e o que não trazem não é inventado.
     /// </summary>
@@ -232,6 +237,7 @@ public class BackupTests
     [InlineData(4)]
     [InlineData(5)]
     [InlineData(6)]
+    [InlineData(7)]
     public async Task Backups_in_older_formats_still_restore_with_the_data_they_carry(int formatVersion)
     {
         await using var app = await TestApp.CreateAsync();
@@ -247,7 +253,7 @@ public class BackupTests
         }
         await app.Get<SampleDataService>().LoadAsync(); // treinos, peso, medidas, atividade e água num perfil de exemplo
         var before = await AllCountsAsync(app);
-        Assert.True(before is { Profiles: 2, Weights: > 1, Circumferences: > 0, ActivityDays: > 0, ActivitySessions: > 0, Water: > 0 });
+        Assert.True(before is { Profiles: 2, Weights: > 1, Circumferences: > 0, ActivityDays: > 0, ActivitySessions: > 0, Water: > 0, Cycles: > 0 });
 
         var path = await app.Get<IBackupService>().CreateBackupAsync(Path.Combine(app.Root, "export"));
         await RewriteAsFormatAsync(path, formatVersion);
@@ -262,7 +268,9 @@ public class BackupTests
             Circumferences = formatVersion >= 5 ? before.Circumferences : 0,
             ActivityDays = formatVersion >= 6 ? before.ActivityDays : 0,
             ActivitySessions = formatVersion >= 6 ? before.ActivitySessions : 0,
-            Water = 0 // a água chegou no formato 7
+            Water = formatVersion >= 7 ? before.Water : 0,
+            Cycles = 0, // os ciclos chegaram no formato 8
+            CyclePhases = 0
         }, await AllCountsAsync(app));
         await using (var db = app.CreateProfileDb())
         {

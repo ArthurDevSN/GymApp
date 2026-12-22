@@ -22,6 +22,8 @@ descontinuada — veja [Quem usava o app para computador](#quem-usava-o-app-para
   criar, editar, duplicar, ativar (apenas um ativo — garantido também no banco), arquivar, desarquivar e excluir com dupla confirmação.
 - **Fichas**: exercícios, ordem (arrastar-e-soltar ou setas), séries, aquecimento, faixa de repetições ou duração, carga sugerida,
   descanso, observações, dias da semana, grupos musculares e duração estimada.
+  **Bi-sets, supersets, tri-sets e circuitos**: agrupe exercícios vizinhos (A1, A2…), feitos em sequência com o descanso só no
+  fim de cada rodada; separe ou reordene quando quiser.
   **Versionamento automático**: alterar uma ficha já utilizada cria uma nova versão e preserva a anterior.
 - **Biblioteca com 101 exercícios** em 14 grupos musculares (nome em português e inglês, grupos secundários, equipamento,
   tipo, descrição e instruções), busca sem acentos, filtros por grupo/equipamento, favoritos, exercícios personalizados,
@@ -32,6 +34,12 @@ descontinuada — veja [Quem usava o app para computador](#quem-usava-o-app-para
   coluna "anterior" com indicação visual de melhora/piora, **sugestão de carga** (dupla progressão que considera as duas últimas
   sessões, RPE/RIR e a tendência do exercício, sempre aplicada só quando você toca em "Aplicar"), detecção de **recorde pessoal em tempo real**,
   adicionar/remover séries e exercícios sem alterar a ficha, pausa/retomada, salvamento automático e recuperação após fechamento inesperado.
+  Nos grupos, o app indica o próximo exercício da rodada e só descansa no fim dela; dá para juntar ou separar exercícios só no
+  treino do dia. **Trocar exercício (só neste treino)**: sugestões do mesmo grupo muscular ordenadas por músculos secundários,
+  equipamento, tipo, lateralidade, favoritos e o seu histórico (inclusive as trocas que você já fez), ou qualquer exercício pela
+  busca; a ficha não muda e o histórico guarda o exercício feito e qual ele substituiu.
+  **Aquecimento e anilhas**: séries de aquecimento calculadas em percentuais da carga (aplicáveis ao treino com um toque) e as
+  anilhas de cada lado da barra, com desenho; barra, anilhas disponíveis, etapas e descanso do aquecimento configuráveis por perfil.
 - **Cronômetro de descanso**: início automático ao concluir a série, tempo por exercício, pausar, reiniciar, pular, +15 s, +30 s,
   som e vibração opcionais e cálculo correto com o app minimizado. No Android, contagem regressiva na notificação/tela de bloqueio
   (serviço em primeiro plano); no iOS, aviso agendado pelo sistema para o fim do descanso (toca mesmo com o app suspenso).
@@ -44,6 +52,9 @@ descontinuada — veja [Quem usava o app para computador](#quem-usava-o-app-para
   Cada exercício mostra também a **tendência das últimas 8 semanas** (em progressão, possível estagnação ou queda) com os
   indicadores que a fundamentam.
   Em Nutrição: consumo de hoje com a meta, médias dos últimos 30 dias, água, gasto estimado e calorias por dia registrado.
+- **Periodização** (em Meus treinos): ciclos em fases seguidas — adaptação, hipertrofia, força, intensificação, recuperação e
+  deload —, cada uma com semanas, programa associado (sem ativá-lo sozinho) e observações; calendário por semana com a de hoje e os
+  treinos feitos, encerrar antes, retomar e histórico de ciclos. Regras em [docs/recursos-avancados.md](docs/recursos-avancados.md).
 - **Recuperação muscular** (estimativa, em Evolução › Treino): recuperação estimada de cada grupo muscular a partir dos treinos
   registrados — séries, volume, carga, repetições, RPE/RIR, grupos principais e secundários e tempo desde o treino —, comparada
   com o que você costuma fazer; faixas baixa, intermediária e elevada num **mapa corporal** (frente e costas), grupos treinados
@@ -236,8 +247,8 @@ entra direto no **Perfil principal**, com todos os dados de antes; dê a ele seu
    macronutrientes, fibras e água são opcionais e definidas por você em **Metas diárias**.
 8. **Configurações › Exportar backup completo** — guarde uma cópia fora do aparelho periodicamente.
 
-Para conhecer o app com dados, use **Carregar exemplo**: é criado um **perfil de exemplo** separado do seu (programa ABC +
-8 semanas fictícias de treinos, pesagens e medidas, 30 dias de atividade digitada, 3 atividades físicas e 14 dias de água; nenhum
+Para conhecer o app com dados, use **Carregar exemplo**: é criado um **perfil de exemplo** separado do seu (programa ABC com
+um bi-set e um superset, um ciclo de 12 semanas, 8 semanas fictícias de treinos, pesagens e medidas, 30 dias de atividade digitada, 3 atividades físicas e 14 dias de água; nenhum
 alimento, porque o app não inventa valores nutricionais), que pode ser removido
 por inteiro em Configurações › Dados de exemplo.
 

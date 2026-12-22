@@ -351,3 +351,36 @@ public enum Nutrient
     /// <summary>Fibras alimentares, em g.</summary>
     Fiber = 5
 }
+
+/// <summary>
+/// Tipo de um grupo de exercícios feitos em sequência, derivado da quantidade de exercícios e dos grupos musculares
+/// principais (não é gravado: muda sozinho quando o grupo muda).
+/// </summary>
+public enum ExerciseGroupKind
+{
+    /// <summary>Dois exercícios do mesmo grupo muscular principal.</summary>
+    BiSet = 1,
+
+    /// <summary>Dois exercícios de grupos musculares diferentes.</summary>
+    Superset = 2,
+
+    /// <summary>Três exercícios do mesmo grupo muscular principal.</summary>
+    TriSet = 3,
+
+    /// <summary>Quatro ou mais exercícios do mesmo grupo muscular principal.</summary>
+    GiantSet = 4,
+
+    /// <summary>Três ou mais exercícios de grupos musculares diferentes.</summary>
+    Circuit = 5
+}
+
+/// <summary>Fase de um ciclo de treinamento (periodização).</summary>
+public enum CyclePhaseKind
+{
+    Adaptation = 1,
+    Hypertrophy = 2,
+    Strength = 3,
+    Intensification = 4,
+    Recovery = 5,
+    Deload = 6
+}

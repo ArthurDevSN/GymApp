@@ -28,9 +28,14 @@ public sealed record ProgramCardItem(Guid Id, string Name, string Details, strin
     }
 }
 
-public sealed partial class ProgramsViewModel(AppServices services, ProgramService programs) : BaseViewModel(services)
+public sealed partial class ProgramsViewModel(AppServices services, ProgramService programs, CycleService cycles) : BaseViewModel(services)
 {
     private IReadOnlyList<ProgramSummary> _all = [];
+
+    /// <summary>Atalho para a periodização: o ciclo em andamento (ou o próximo planejado), se houver.</summary>
+    [ObservableProperty] public partial string CycleSummaryText { get; set; } = NoCycleText;
+
+    private const string NoCycleText = "Organize o treino em fases: adaptação, hipertrofia, força, deload…";
 
     private ObservableCollection<ChipItem>? _filters;
 
@@ -46,7 +51,14 @@ public sealed partial class ProgramsViewModel(AppServices services, ProgramServi
     {
         _all = await programs.ListAsync(null);
         Apply();
+        var list = await cycles.ListAsync();
+        var cycle = list.FirstOrDefault(c => c.Status == Domain.Services.CycleStatus.Active)
+                    ?? list.Where(c => c.Status == Domain.Services.CycleStatus.Planned).OrderBy(c => c.StartDate).FirstOrDefault();
+        CycleSummaryText = cycle is null ? NoCycleText : $"{cycle.Name} · {CycleText.Summary(cycle)}";
     }
+
+    [RelayCommand]
+    private Task OpenCycles() => Navigation.GoToAsync(nameof(CyclesPage));
 
     [RelayCommand]
     private void SelectFilter(ChipItem chip)

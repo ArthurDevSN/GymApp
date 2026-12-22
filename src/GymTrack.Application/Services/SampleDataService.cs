@@ -20,7 +20,8 @@ public sealed class SampleDataService(
 {
     public const string SampleProfileName = "Perfil de exemplo";
 
-    private sealed record Plan(string Key, int Sets, int Warmups, int RepsMin, int RepsMax, int Rest, decimal BaseKg);
+    /// <summary><paramref name="Group"/>: exercícios vizinhos com o mesmo número formam um grupo (bi-set, superset…).</summary>
+    private sealed record Plan(string Key, int Sets, int Warmups, int RepsMin, int RepsMax, int Rest, decimal BaseKg, int? Group = null);
 
     private static readonly (string Name, Plan[] Exercises)[] Templates =
     [
@@ -29,8 +30,8 @@ public sealed class SampleDataService(
             new("supino-reto-barra", 4, 1, 8, 10, 120, 50),
             new("supino-inclinado-barra", 3, 0, 8, 10, 120, 40),
             new("crucifixo-halteres", 3, 0, 10, 12, 90, 14),
-            new("triceps-pulley", 3, 0, 10, 12, 75, 30),
-            new("triceps-frances", 3, 0, 10, 12, 75, 16),
+            new("triceps-pulley", 3, 0, 10, 12, 75, 30, Group: 1), // bi-set de tríceps
+            new("triceps-frances", 3, 0, 10, 12, 75, 16, Group: 1),
         ]),
         ("Treino B — Costas e bíceps",
         [
@@ -44,8 +45,8 @@ public sealed class SampleDataService(
         [
             new("agachamento-livre", 4, 2, 6, 10, 150, 80),
             new("leg-press", 4, 0, 10, 12, 120, 180),
-            new("cadeira-extensora", 3, 0, 10, 12, 90, 45),
-            new("mesa-flexora", 3, 0, 10, 12, 90, 40),
+            new("cadeira-extensora", 3, 0, 10, 12, 90, 45, Group: 1), // superset quadríceps + posteriores
+            new("mesa-flexora", 3, 0, 10, 12, 90, 40, Group: 1),
             new("panturrilha-em-pe", 4, 0, 12, 15, 60, 70),
         ]),
     ];
@@ -62,7 +63,8 @@ public sealed class SampleDataService(
                 || (await uow.BodyCircumferences.ListAsync(ct)).Any(c => c.IsSample)
                 || (await uow.DailyHealthValues.GetSamplesAsync(ct)).Count > 0
                 || (await uow.ActivitySessions.GetSamplesAsync(ct)).Count > 0
-                || (await uow.WaterEntries.GetSamplesAsync(ct)).Count > 0)
+                || (await uow.WaterEntries.GetSamplesAsync(ct)).Count > 0
+                || (await uow.TrainingCycles.GetSamplesAsync(ct)).Count > 0)
                 return true;
         }
         return false;
@@ -121,7 +123,8 @@ public sealed class SampleDataService(
                     RepsMin = p.RepsMin,
                     RepsMax = p.RepsMax,
                     SuggestedWeightKg = p.BaseKg,
-                    RestSeconds = p.Rest
+                    RestSeconds = p.Rest,
+                    GroupNumber = p.Group
                 });
             }
             template2.Versions.Add(version);
@@ -133,6 +136,8 @@ public sealed class SampleDataService(
         {
             ProfileService.AddWithSettings(uow, profile, template);
             uow.Programs.Add(program);
+            await uow.SaveChangesAsync(c);
+            uow.TrainingCycles.Add(BuildCycle(program, today, now));
             await uow.SaveChangesAsync(c);
             if (includeHistory)
             {
@@ -196,8 +201,11 @@ public sealed class SampleDataService(
             var dailyValues = await uow.DailyHealthValues.GetSamplesAsync(c);
             var activities = await uow.ActivitySessions.GetSamplesAsync(c);
             var water = await uow.WaterEntries.GetSamplesAsync(c);
+            var cycles = await uow.TrainingCycles.GetSamplesAsync(c);
             if (sessions.Count == 0 && programs.Count == 0 && measurements.Count == 0 && circumferences.Count == 0
-                && dailyValues.Count == 0 && activities.Count == 0 && water.Count == 0) return false;
+                && dailyValues.Count == 0 && activities.Count == 0 && water.Count == 0 && cycles.Count == 0) return false;
+            foreach (var cycle in cycles)
+                uow.TrainingCycles.Remove(cycle);
             foreach (var value in dailyValues)
                 uow.DailyHealthValues.Remove(value);
             foreach (var activity in activities)
@@ -281,7 +289,8 @@ public sealed class SampleDataService(
                     RepsMin = plan.RepsMin,
                     RepsMax = plan.RepsMax,
                     SuggestedWeightKg = plan.BaseKg,
-                    RestSeconds = plan.Rest
+                    RestSeconds = plan.Rest,
+                    GroupNumber = plan.Group
                 };
                 var number = 1;
                 for (var w = 0; w < plan.Warmups; w++)
@@ -411,6 +420,37 @@ public sealed class SampleDataService(
                     UpdatedAt = now
                 };
         }
+    }
+
+    /// <summary>
+    /// Ciclo de exemplo de 12 semanas a partir do início do programa de exemplo (adaptação, hipertrofia, força e deload),
+    /// com o programa associado às fases de treino. Fica no meio do ciclo, para mostrar o calendário em andamento.
+    /// </summary>
+    private static TrainingCycle BuildCycle(TrainingProgram program, DateOnly today, DateTime now)
+    {
+        var cycle = new TrainingCycle
+        {
+            Name = "Exemplo — Ciclo de 12 semanas",
+            StartDate = today.AddDays(-56),
+            Notes = "Ciclo de demonstração. Pode ser removido em Configurações › Dados de exemplo.",
+            IsSample = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        (CyclePhaseKind Kind, int Weeks, bool WithProgram, string? Notes)[] phases =
+        [
+            (CyclePhaseKind.Adaptation, 2, true, "Cargas moderadas para retomar a técnica."),
+            (CyclePhaseKind.Hypertrophy, 6, true, null),
+            (CyclePhaseKind.Strength, 3, true, "Menos repetições e descansos maiores nos exercícios principais."),
+            (CyclePhaseKind.Deload, 1, false, "Metade das séries, mesma técnica.")
+        ];
+        foreach (var (phase, i) in phases.Select((p, i) => (p, i)))
+            cycle.Phases.Add(new TrainingCyclePhase
+            {
+                CycleId = cycle.Id, SortOrder = i, Kind = phase.Kind, Weeks = phase.Weeks,
+                ProgramId = phase.WithProgram ? program.Id : null, Notes = phase.Notes
+            });
+        return cycle;
     }
 
     private static WorkoutSessionSet SampleSet(Guid itemId, int number, SetType type, decimal weight, int reps, DateTime completedAt) => new()

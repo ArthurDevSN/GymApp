@@ -306,9 +306,12 @@ public sealed partial class HistoryViewModel(AppServices services, HistoryServic
 
 public sealed record SetLine(string Badge, string Text, string Extra, bool Completed, bool IsRecord, Guid SetId);
 
-public sealed record ExerciseBlock(string Name, string Subtitle, ImageSource Image, string VolumeText, IReadOnlyList<SetLine> Sets, string? Notes)
+public sealed record ExerciseBlock(string Name, string Subtitle, ImageSource Image, string VolumeText, IReadOnlyList<SetLine> Sets, string? Notes,
+    string? GroupText = null, string? InPlaceOfText = null)
 {
     public bool HasNotes => !string.IsNullOrWhiteSpace(Notes);
+    public bool IsGrouped => GroupText is not null;
+    public bool IsSubstitute => InPlaceOfText is not null;
 }
 
 public sealed partial class SessionDetailViewModel(
@@ -360,7 +363,10 @@ public sealed partial class SessionDetailViewModel(
         ];
         Notes = s.Notes;
         Exercises.Clear();
-        foreach (var e in s.OrderedExercises)
+        // Grupos e trocas vêm do snapshot da sessão (como foi feito), nunca da ficha atual.
+        var ordered = s.OrderedExercises.ToList();
+        var groups = GroupText.Describe(ordered.Select(e => e.GroupNumber).ToList(), ordered.Select(e => e.MuscleGroupId).ToList());
+        foreach (var (e, index) in ordered.Select((e, i) => (e, i)))
         {
             var working = 0;
             var lines = e.OrderedSets.Select(set =>
@@ -383,7 +389,9 @@ public sealed partial class SessionDetailViewModel(
             Exercises.Add(new ExerciseBlock(e.ExerciseName, $"{MuscleGroup.NameOf(e.MuscleGroupId)} · {plan}",
                 MediaImage.From(e.ImagePath, e.MuscleGroupId),
                 ExerciseMetrics.HasVolume(e.ExerciseType) ? Labels.Volume(e.Volume, unit) : "",
-                lines, e.Notes));
+                lines, e.Notes,
+                groups[index] is { } g ? $"{g.Code} · {g.KindName}" : null,
+                e.ReplacedExerciseName is { } original ? SubstitutionText.InPlaceOf(original) : null));
         }
     }
 

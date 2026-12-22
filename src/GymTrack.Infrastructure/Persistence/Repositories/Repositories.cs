@@ -82,9 +82,10 @@ internal sealed class ExerciseRepository(GymTrackDbContext db) : IExerciseReposi
     }
 
     // Decisão sobre uma linha compartilhada: considera as fichas e sessões de todos os perfis (só devolve sim/não).
+    // O exercício substituído num treino também conta: o histórico guarda o nome, mas arquivar preserva o vínculo.
     public async Task<bool> IsReferencedAsync(Guid id, CancellationToken ct = default) =>
         await db.TemplateExercises.IgnoreQueryFilters().AnyAsync(t => t.ExerciseId == id, ct)
-        || await db.SessionExercises.IgnoreQueryFilters().AnyAsync(s => s.ExerciseId == id, ct);
+        || await db.SessionExercises.IgnoreQueryFilters().AnyAsync(s => s.ExerciseId == id || s.ReplacedExerciseId == id, ct);
 
     public async Task<IReadOnlyList<MuscleGroup>> GetMuscleGroupsAsync(CancellationToken ct = default) =>
         await db.MuscleGroups.AsNoTracking().OrderBy(g => g.SortOrder).ToListAsync(ct);
@@ -318,6 +319,13 @@ internal sealed class SessionRepository(GymTrackDbContext db) : ISessionReposito
                 bySession.GetValueOrDefault(s.Id) ?? []))
             .ToList();
     }
+
+    public async Task<IReadOnlyDictionary<Guid, int>> GetSubstitutionCountsAsync(Guid replacedExerciseId, CancellationToken ct = default) =>
+        await db.SessionExercises.AsNoTracking()
+            .Where(e => e.ReplacedExerciseId == replacedExerciseId)
+            .GroupBy(e => e.ExerciseId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
     public async Task<IReadOnlyList<ExerciseUsage>> GetExerciseUsageAsync(CancellationToken ct = default)
     {
@@ -721,6 +729,28 @@ internal sealed class FavoriteMealRepository(GymTrackDbContext db) : IFavoriteMe
     public void Remove(FavoriteMeal meal) => db.FavoriteMeals.Remove(meal);
 }
 
+internal sealed class TrainingCycleRepository(GymTrackDbContext db) : ITrainingCycleRepository
+{
+    public Task<TrainingCycle?> GetAsync(Guid id, CancellationToken ct = default) =>
+        db.TrainingCycles.Include(c => c.Phases).FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<TrainingCycle>> ListAsync(CancellationToken ct = default) =>
+        await db.TrainingCycles.AsNoTracking().Include(c => c.Phases)
+            .OrderByDescending(c => c.StartDate).ThenByDescending(c => c.CreatedAt)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<TrainingCycle>> GetSamplesAsync(CancellationToken ct = default) =>
+        await db.TrainingCycles.Include(c => c.Phases).Where(c => c.IsSample).ToListAsync(ct);
+
+    public void Add(TrainingCycle cycle) => db.TrainingCycles.Add(cycle);
+
+    public void Remove(TrainingCycle cycle) => db.TrainingCycles.Remove(cycle);
+
+    public void AddPhase(TrainingCyclePhase phase) => db.TrainingCyclePhases.Add(phase);
+
+    public void RemovePhase(TrainingCyclePhase phase) => db.TrainingCyclePhases.Remove(phase);
+}
+
 internal sealed class WaterEntryRepository(GymTrackDbContext db) : IWaterEntryRepository
 {
     public Task<WaterEntry?> GetAsync(Guid id, CancellationToken ct = default) =>
@@ -852,6 +882,8 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
         await db.SessionSets.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.SessionExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.Sessions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.TrainingCyclePhases.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.TrainingCycles.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.TemplateExercises.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.TemplateVersions.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.Templates.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);

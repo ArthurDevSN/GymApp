@@ -34,6 +34,22 @@
                         <Button Text="Criar programa" Command="{Binding CreateCommand}" HorizontalOptions="Center" />
                     </VerticalStackLayout>
                 </CollectionView.EmptyView>
+                <CollectionView.Header>
+                    <!-- Periodização: ciclo em andamento ou atalho para criar -->
+                    <Border Style="{StaticResource CardAlt}" Padding="12,10" Margin="0,0,0,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenCyclesCommand}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Label Text="{x:Static h:Icons.CalendarRange}" Style="{StaticResource IconAccent}" FontSize="24" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                <Label Text="Periodização" FontFamily="InterSemiBold" />
+                                <Label Text="{Binding CycleSummaryText}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="2" Text="{x:Static h:Icons.ChevronRight}" Style="{StaticResource IconMuted}" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                </CollectionView.Header>
                 <CollectionView.Footer>
                     <BoxView HeightRequest="96" Color="Transparent" />
                 </CollectionView.Footer>

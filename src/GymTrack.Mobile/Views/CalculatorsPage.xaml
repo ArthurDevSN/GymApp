@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<c:BasePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+            xmlns:c="clr-namespace:GymTrack.Mobile.Controls"
+            xmlns:vm="clr-namespace:GymTrack.Mobile.ViewModels"
+            xmlns:h="clr-namespace:GymTrack.Mobile.Helpers"
+            xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+            xmlns:t="clr-namespace:GymTrack.Application.Text;assembly=GymTrack.Application"
+            x:Class="GymTrack.Mobile.Views.CalculatorsPage"
+            x:DataType="vm:CalculatorsViewModel"
+            Title="Aquecimento e anilhas">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,4,16,28" Spacing="14">
+            <Label Text="{Binding ExerciseName}" Style="{StaticResource H3}" IsVisible="{Binding HasExercise}" />
+
+            <!-- Carga e barra -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding WeightLabel}" Style="{StaticResource Overline}" />
+                    <Border Style="{StaticResource Field}">
+                        <Entry Text="{Binding WeightText}" Style="{StaticResource NumberEntry}" FontSize="24" FontFamily="InterBold" Placeholder="100">
+                            <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
+                        </Entry>
+                    </Border>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Usar barra e anilhas" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding UseBar}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Anilhas de cada lado -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="ANILHAS" Style="{StaticResource Overline}" />
+                    <Label Text="{Binding PlateTitle}" Style="{StaticResource H2}" />
+                    <Label Text="{Binding PlateText}" FontFamily="InterSemiBold" />
+                    <c:PlateBarView Plates="{Binding PlateVisual}" IsVisible="{Binding UseBar}" Margin="0,6" />
+                    <Label Text="{Binding PlateNote}" Style="{StaticResource Caption}" IsVisible="{Binding PlateNote, Converter={StaticResource HasText}}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Aquecimento -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="AQUECIMENTO" Style="{StaticResource Overline}" />
+                    <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding WarmupSets}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WarmupRow">
+                                <Border Style="{StaticResource CardAlt}" Padding="12,8">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Label Text="{Binding Title}" Style="{StaticResource Caption}" VerticalOptions="Center" WidthRequest="64" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="0">
+                                            <Label Text="{Binding Load}" FontFamily="InterBold" />
+                                            <Label Text="{Binding Plates}" Style="{StaticResource Caption}" IsVisible="{Binding HasPlates}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding WarmupEmptyText}" Style="{StaticResource Secondary}" IsVisible="{Binding WarmupEmptyText, Converter={StaticResource HasText}}" />
+                    <Label Text="{Binding WarmupRestText}" Style="{StaticResource Caption}" />
+                    <Label Text="{x:Static t:LoadingText.WarmupExplanation}" Style="{StaticResource Caption}" />
+                    <Button Text="Aplicar ao treino" Command="{Binding ApplyCommand}" IsVisible="{Binding CanApply}" />
+                    <Label Text="{Binding ApplyNote}" Style="{StaticResource Caption}" IsVisible="{Binding ApplyNote, Converter={StaticResource HasText}}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Configuração pessoal -->
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Text="Barra, anilhas e etapas do aquecimento" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Configurar" Style="{StaticResource GhostButton}" Command="{Binding ToggleSettingsCommand}" />
+            </Grid>
+            <Border Style="{StaticResource Card}" IsVisible="{Binding ShowSettings}">
+                <VerticalStackLayout Spacing="12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding UnitSymbol, StringFormat='Peso da barra ({0})'}" Style="{StaticResource Caption}" />
+                        <Border Style="{StaticResource Field}">
+                            <Entry Text="{Binding BarText}" Style="{StaticResource NumberEntry}" Placeholder="20">
+                                <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
+                            </Entry>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding UnitSymbol, StringFormat='Anilhas disponíveis ({0}, toque para marcar)'}" Style="{StaticResource Caption}" />
+                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding PlateChips}" BindableLayout.ItemTemplate="{StaticResource ChipTemplate}" />
+                        <Button Text="+ Outro peso" Style="{StaticResource GhostButton}" HorizontalOptions="Start" Command="{Binding AddPlateCommand}" />
+                        <Label Text="{x:Static t:LoadingText.PlateLimit}" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Etapas do aquecimento (% da carga e repetições)" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Steps}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:WarmupStepItem">
+                                    <Grid ColumnDefinitions="*,Auto,*,Auto,Auto" ColumnSpacing="6">
+                                        <Border Style="{StaticResource Field}" Padding="4,0">
+                                            <Entry Text="{Binding PercentText}" Style="{StaticResource NumberEntry}" Placeholder="40">
+                                                <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
+                                            </Entry>
+                                        </Border>
+                                        <Label Grid.Column="1" Text="% ×" VerticalOptions="Center" Style="{StaticResource Secondary}" />
+                                        <Border Grid.Column="2" Style="{StaticResource Field}" Padding="4,0">
+                                            <Entry Text="{Binding RepsText}" Style="{StaticResource NumberEntry}" Placeholder="8">
+                                                <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
+                                            </Entry>
+                                        </Border>
+                                        <Label Grid.Column="3" Text="reps" VerticalOptions="Center" Style="{StaticResource Secondary}" />
+                                        <Button Grid.Column="4" Text="{x:Static h:Icons.Close}" Style="{StaticResource IconButton}" WidthRequest="40"
+                                                Command="{Binding RemoveCommand}" SemanticProperties.Description="Remover etapa" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Button Text="+ Etapa" Style="{StaticResource GhostButton}" HorizontalOptions="Start" Command="{Binding AddStepCommand}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Descanso entre as séries de aquecimento (s, vazio = o do exercício)" Style="{StaticResource Caption}" />
+                        <Border Style="{StaticResource Field}">
+                            <Entry Text="{Binding RestText}" Style="{StaticResource NumberEntry}" Keyboard="Text" Placeholder="—">
+                                <Entry.Behaviors><toolkit:SelectAllTextBehavior /></Entry.Behaviors>
+                            </Entry>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Label Text="{Binding SettingsError}" Style="{StaticResource Caption}" IsVisible="{Binding SettingsError, Converter={StaticResource HasText}}"
+                           TextColor="{AppThemeBinding Light={StaticResource LightDanger}, Dark={StaticResource Danger}}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Restaurar padrões" Style="{StaticResource SecondaryButton}" Command="{Binding ResetSettingsCommand}" />
+                        <Button Grid.Column="1" Text="Salvar" Command="{Binding SaveSettingsCommand}" IsEnabled="{Binding IsSettingsDirty}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</c:BasePage>

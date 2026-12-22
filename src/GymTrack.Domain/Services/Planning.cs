@@ -125,7 +125,10 @@ public static class LoadSuggestionCalculator
     private static string FormatRir(decimal rir) => rir == Math.Truncate(rir) ? rir.ToString("0") : rir.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
 }
 
-/// <summary>Especificação de um exercício planejado (entrada do editor de fichas).</summary>
+/// <summary>
+/// Especificação de um exercício planejado (entrada do editor de fichas). <paramref name="GroupNumber"/>: grupo
+/// (superset, bi-set…) com os vizinhos de mesmo número; nulo = solto.
+/// </summary>
 public sealed record PlannedExerciseSpec(
     Guid ExerciseId,
     int PlannedSets,
@@ -135,7 +138,8 @@ public sealed record PlannedExerciseSpec(
     int? DurationSeconds,
     decimal? SuggestedWeightKg,
     int RestSeconds,
-    string? Notes);
+    string? Notes,
+    int? GroupNumber = null);
 
 public enum VersioningDecision
 {
@@ -146,7 +150,8 @@ public enum VersioningDecision
 
 /// <summary>
 /// Regras de versionamento de fichas: alterações estruturais em uma versão já utilizada por alguma sessão
-/// geram uma nova versão; versões nunca utilizadas podem ser editadas no lugar.
+/// geram uma nova versão; versões nunca utilizadas podem ser editadas no lugar. Os grupos (superset, bi-set…)
+/// fazem parte da estrutura e são comparados já normalizados.
 /// </summary>
 public static class TemplateVersioningPolicy
 {
@@ -154,10 +159,13 @@ public static class TemplateVersioningPolicy
     {
         var ordered = current.OrderBy(e => e.SortOrder).ToList();
         if (ordered.Count != proposed.Count) return true;
+        var currentGroups = ExerciseGrouping.Normalize(ordered.Select(e => e.GroupNumber).ToList());
+        var proposedGroups = ExerciseGrouping.Normalize(proposed.Select(p => p.GroupNumber).ToList());
         for (var i = 0; i < ordered.Count; i++)
         {
             var c = ordered[i];
             var p = proposed[i];
+            if (currentGroups[i] != proposedGroups[i]) return true;
             if (c.ExerciseId != p.ExerciseId
                 || c.PlannedSets != p.PlannedSets
                 || c.WarmupSets != p.WarmupSets
