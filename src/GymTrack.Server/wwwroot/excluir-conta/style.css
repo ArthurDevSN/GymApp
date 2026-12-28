@@ -1,0 +1,104 @@
+/* Cores do app (Resources/Styles/Colors.xaml): tema claro e escuro conforme o sistema. */
+:root {
+  --background: #F7F6F3;
+  --surface: #FFFFFF;
+  --border: #E5E0D7;
+  --text: #17140F;
+  --text-secondary: #5F584E;
+  --danger: #C9343A;
+  --on-danger: #FFFFFF;
+  --success: #1E7F4F;
+  --focus: #83650F;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0E0D0B;
+    --surface: #181613;
+    --border: #2D2924;
+    --text: #F5F2EC;
+    --text-secondary: #A8A096;
+    --danger: #FF5A5F;
+    --on-danger: #14110B;
+    --success: #4CC38A;
+    --focus: #E0B23E;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 1rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+
+form {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+
+/* Duas linhas: a chave inteira fica à vista enquanto é digitada (a quebra cai nos traços). */
+#key {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text);
+  font: 1.05rem/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  resize: none;
+  field-sizing: content;
+}
+
+.help { margin: 0.25rem 0 1rem; color: var(--text-secondary); font-size: 0.9rem; }
+
+.check {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  min-height: 44px;
+  font-weight: 400;
+  margin-bottom: 1rem;
+}
+
+.check input { width: 24px; height: 24px; margin: 0.1rem 0 0; flex: none; accent-color: var(--danger); }
+
+button {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--danger);
+  color: var(--on-danger);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.6; cursor: progress; }
+
+#key:focus-visible, input:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+#status { margin: 1rem 0 0; min-height: 1.5em; }
+#status.error { color: var(--danger); font-weight: 600; }
+#status.success { color: var(--success); font-weight: 600; }

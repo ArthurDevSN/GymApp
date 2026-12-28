@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    Servidor da sincronização (docs/sincronizacao.md, etapa S2): uma API sem interface, exceção aprovada (D17, D20) à
+    regra "só celular". Guarda só envelopes cifrados pelo app; nunca recebe a chave da conta.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>GymTrack.Server</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Só o contrato e a cifra da sincronização (Application/Sync); o servidor não usa as regras do app. -->
+    <ProjectReference Include="..\GymTrack.Application\GymTrack.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GymTrack.Server.Tests" />
+  </ItemGroup>
+</Project>

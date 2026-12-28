@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <title>Excluir a conta de sincronização · GymTrack</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <main>
+    <h1>Excluir a conta de sincronização do GymTrack</h1>
+    <p>
+      Esta página apaga do servidor a conta de sincronização e tudo o que ela guarda: os dados cifrados enviados pelos
+      aparelhos e a lista de aparelhos conectados. O que está guardado em cada aparelho continua lá.
+    </p>
+    <p>
+      Digite a chave da conta: as 28 letras e números que o app mostrou quando a sincronização foi ligada. A chave não sai
+      deste navegador. Só um identificador e um segredo de acesso, calculados a partir dela, vão para o servidor.
+    </p>
+
+    <form id="form" novalidate>
+      <label for="key">Chave da conta</label>
+      <textarea id="key" name="key" rows="2" autocomplete="off" autocapitalize="characters" autocorrect="off"
+                spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-describedby="key-help"></textarea>
+      <p id="key-help" class="help">Espaços e traços são ignorados, e tanto faz maiúscula ou minúscula.</p>
+
+      <label class="check" for="confirm">
+        <input id="confirm" type="checkbox">
+        <span>Entendo que a exclusão é definitiva e não pode ser desfeita.</span>
+      </label>
+
+      <button id="submit" type="submit">Excluir a conta</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <h2>Perdeu a chave?</h2>
+    <p>
+      Sem a chave, ninguém consegue ler os dados guardados, nem quem mantém o servidor. Contas sem nenhum acesso por um
+      ano são excluídas automaticamente, com tudo o que guardam.
+    </p>
+    <p>Para só parar de sincronizar, sem excluir a conta, desligue a sincronização no app.</p>
+  </main>
+</body>
+</html>

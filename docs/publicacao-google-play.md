@@ -7,6 +7,10 @@ oficiais em 20/12/2026 e mudam com frequência: confira cada link antes de segui
 Este guia vale para o app como ele é hoje (offline, sem conta e sem servidor). Um servidor ou login mudaria a permissão
 `INTERNET`, o formulário de Segurança dos dados e a política de privacidade.
 
+O servidor da sincronização opcional já existe no repositório (etapa S2, [sincronizacao.md](sincronizacao.md)), mas o app
+ainda não o usa e ele não foi publicado. Quando a sincronização entrar no app (S3), este guia muda. A página de exclusão de
+conta que a Google Play exige é a `/excluir-conta/` do próprio servidor.
+
 ## 1. Antes de começar
 
 - **Conta de desenvolvedor**: taxa única de US$ 25, maior de 18 anos, documento oficial e cartão de crédito no nome legal (cartão

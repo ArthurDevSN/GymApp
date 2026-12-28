@@ -30,6 +30,8 @@ para a sincronização entre aparelhos, [docs/sincronizacao.md](docs/sincronizac
 ```bash
 dotnet test tests/GymTrack.UnitTests                     # regras puras (rápido)
 dotnet test tests/GymTrack.IntegrationTests              # SQLite real + DI completa
+GYMTRACK_TEST_PG='Host=localhost;Username=…;Password=…;Database=postgres' dotnet test tests/GymTrack.Server.Tests   # servidor (PostgreSQL 15+)
+node --test tests/GymTrack.Server.Tests/web/keys.test.mjs   # cálculo da chave na página de exclusão de conta
 dotnet build src/GymTrack.Mobile -f net10.0-android      # app (requer workload maui-android, Android SDK 36, JDK 17/21)
 dotnet build src/GymTrack.Mobile -f net10.0-android -p:MauiXamlInflator=XamlC   # também valida os bindings do XAML
 dotnet build src/GymTrack.Mobile -f net10.0-ios          # só no macOS (ou Windows com Mac pareado e -p:GymTrackIncludeIos=true)
@@ -37,7 +39,9 @@ dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android   # instala e abre no
 dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release   # APK em bin/Release/net10.0-android/publish/
 ```
 
-Rode os dois projetos de teste antes de concluir qualquer alteração de regra, serviço ou persistência.
+Rode os dois projetos de teste antes de concluir qualquer alteração de regra, serviço ou persistência. Mudou o servidor
+(`src/GymTrack.Server`) ou o contrato da API (`SyncApi`)? Rode também os testes do servidor e o teste em Node. Sem
+`GYMTRACK_TEST_PG`, os testes que usam o banco são pulados, e isso não vale como execução.
 
 ## Arquitetura (dependências só para dentro)
 
@@ -47,6 +51,8 @@ Rode os dois projetos de teste antes de concluir qualquer alteração de regra, 
 - **Application**: casos de uso (`Services/*Service.cs`), contratos (`Abstractions`), DTOs (`Models`), validação e textos (`Text/Labels.cs`).
 - **Infrastructure**: `GymTrackDbContext`, repositórios, `UnitOfWork`, migrações, seed da biblioteca, mídia, backup.
 - **Mobile**: Shell, páginas XAML, ViewModels (CommunityToolkit.Mvvm), serviços de plataforma (`Platforms/Android` e `Platforms/iOS`).
+- **Server** (fora do app, só a sincronização): depende apenas da Application. Banco PostgreSQL com migrações próprias em
+  `src/GymTrack.Server/Data/Migrations`.
 
 Regras práticas:
 
@@ -122,6 +128,9 @@ Regras práticas:
    registros. Itens com o mesmo nome criados em dois aparelhos continuam dois; só os de chave natural viram um. Na S3, as
    tabelas da sincronização ficam fora do backup (exceção à invariante 7), e uma versão de ficha já sincronizada conta como
    usada. Regras em docs/sincronizacao.md: mudou uma regra, atualize o documento, `SyncText` e os testes.
+   O servidor (S2) guarda só envelopes cifrados e hashes: nada legível, sem IP e sem conteúdo nos registros. O contrato
+   (`Application/Sync/SyncApi.cs`) é o mesmo no app e no servidor. Se ele mudar, atualize também o servidor, a página de
+   exclusão de conta (`wwwroot/excluir-conta/keys.mjs`, que repete a derivação da chave) e os testes.
 
 ## XAML e MAUI
 

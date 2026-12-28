@@ -276,7 +276,7 @@ O GymTrack passa a ser desenvolvido só para celular: o Android vem primeiro e o
   os testes rodam sem as cargas de trabalho do MAUI); a normalização de caminhos com barra invertida, para backups antigos; e o
   `UnavailableHealthDataProvider` (Android 10 a 13 e iOS).
 
-## Sincronização entre aparelhos (opcional) — etapa S1 entregue, sem rede
+## Sincronização entre aparelhos (opcional) — etapas S1 e S2 entregues; o app ainda sem rede
 
 O objetivo é usar o mesmo perfil em mais de um celular. A sincronização fica desligada por padrão, a conta é só uma chave (sem
 e-mail nem senha) e tudo é cifrado de ponta a ponta. As decisões D17 a D22 foram aprovadas, e o protocolo está em
@@ -286,7 +286,7 @@ e-mail nem senha) e tudo é cifrado de ponta a ponta. As decisões D17 a D22 for
 |---|---|---|
 | S0 | Decisões, CLAUDE.md e documentação | Entregue com a S1 (os textos de privacidade mudam na S3) |
 | S1 | Regras, documentos, chave da conta, cifra e aplicação no SQLite, sem rede | **Entregue** |
-| S2 | Servidor `src/GymTrack.Server` (ASP.NET Core e Postgres), testado contra um Postgres local | A fazer |
+| S2 | Servidor `src/GymTrack.Server` (ASP.NET Core e Postgres), testado contra um Postgres local | **Entregue**, sem publicação |
 | S3 | Migração `AddSync`, motor de sincronização, tela, permissão `INTERNET` e textos de privacidade | A fazer |
 | S4 | Neon (São Paulo), Azure F1 (Brazil South), publicação da API, página de exclusão e política de privacidade | Precisa do dono do projeto |
 | S5 | Build Release, Play Console e teste fechado no celular | Precisa do dono do projeto |
@@ -305,9 +305,28 @@ e-mail nem senha) e tudo é cifrado de ponta a ponta. As decisões D17 a D22 for
 - **Testes.** 56 casos de unidade e 16 de integração com dois "aparelhos".
 - **O que ainda não existe.** O app não usa rede, não pede permissão nova e não tem tela de sincronização.
 
+**O que a S2 entregou** (detalhes na seção 11 de docs/sincronizacao.md):
+- **Servidor.** `src/GymTrack.Server` é uma API ASP.NET Core 10 sem interface, com EF Core e Npgsql e três tabelas
+  (contas, aparelhos e documentos). Ele guarda só envelopes cifrados e hashes: nada legível, sem IP e sem conteúdo nos
+  registros.
+- **Contas e aparelhos.** A conta é criada só com a chave. Cada aparelho tem um token que pode ser revogado, e a conta vai
+  até 20 aparelhos. Dá para ver o uso, desconectar um aparelho e excluir a conta.
+- **Documentos.** O envio vai em lotes, com a versão esperada de cada documento: conflito volta para o app decidir. A cota é
+  de 25 MB por conta (D22), e a leitura vem em páginas com cursor.
+- **Proteção.**
+  - Só HTTPS, com limite de tamanho do corpo.
+  - Limites de requisições por IP e por conta, e de contas novas por IP e no total.
+  - Cabeçalhos de segurança e um papel do banco que só lê e grava as três tabelas.
+  - Comando `migrate`, que aplica as migrações e dá esse papel.
+- **Exclusão de conta.** A página `/excluir-conta/`, exigida pelo Google Play, calcula as credenciais no navegador: a chave
+  não sai dele. Contas sem acesso por 365 dias são excluídas sozinhas.
+- **Testes.** 49 casos contra um PostgreSQL local, um deles no Kestrel de verdade, e 4 em Node para o cálculo da página.
+
 **Pendências conhecidas:**
 - O AES-GCM ainda precisa ser executado num Android e num iPhone reais.
 - Fotos e dados de plataformas de saúde ficam para depois (D21).
+- O servidor ainda não foi publicado nem executado no Neon e no Azure (S4). O prazo de 365 dias para contas abandonadas
+  precisa entrar na política de privacidade (D16).
 
 ## Próximas etapas da evolução (plano aprovado)
 
@@ -356,7 +375,7 @@ andar em paralelo.
 |---|---|
 | Gravar treinos no Health Connect | A leitura foi entregue na fase 3; gravar os treinos do GymTrack como "exercise sessions" exigiria permissões de escrita próprias e cuidado para não importá-los de volta |
 | Smartwatch (Wear OS) | Cronômetro baseado em horário de término (UTC) e casos de uso independentes da UI |
-| Sincronização entre aparelhos | Em construção (S1 entregue): documentos, cifra de ponta a ponta e aplicação prontos; faltam o servidor (S2) e o motor com a tela (S3). Veja a seção acima. |
+| Sincronização entre aparelhos | Em construção (S1 e S2 entregues): documentos, cifra de ponta a ponta, aplicação e servidor prontos; faltam o motor com a tela (S3) e a publicação (S4). Veja a seção acima. |
 | Fotos e dados de saúde na sincronização | Depois da primeira versão (D21): fotos cifradas como documentos próprios; dados de saúde só para o recurso que a pessoa vê |
 | ~~Outras medidas corporais e fotos de evolução~~ | Entregues na fase 2 do 2.0 (`BodyCircumferences`, `ProgressPhotos`) |
 | Desbloqueio por biometria, backup e mescla de um único perfil | Perfis com PIN e backup com todos os perfis (formato 2 em diante) já separam os dados por `ProfileId` |

@@ -9,11 +9,15 @@ sobre um núcleo sem dependência de interface:
 GymTrack.Mobile ──► GymTrack.Infrastructure ──► GymTrack.Application ──► GymTrack.Domain
       │                                                ▲
       └────────────────────────────────────────────────┘ (ViewModels usam apenas serviços de aplicação)
+
+GymTrack.Server ──► GymTrack.Application   (servidor da sincronização, fora do app)
 ```
 
 Domain, Application e Infrastructure continuam projetos separados (`net10.0` puro): as regras não podem depender de
-EF Core nem de MAUI, e os dois projetos de teste (`UnitTests` sobre a Application, `IntegrationTests` sobre a
-Infrastructure com SQLite real) rodam sem as cargas de trabalho do MAUI nem um emulador.
+EF Core nem de MAUI. Os projetos de teste rodam sem as cargas de trabalho do MAUI nem um emulador:
+- `UnitTests`, sobre a Application;
+- `IntegrationTests`, sobre a Infrastructure com SQLite real;
+- `Server.Tests`, sobre o servidor, contra um PostgreSQL local.
 
 | Projeto | Responsabilidade | Depende de |
 |---|---|---|
@@ -21,6 +25,7 @@ Infrastructure com SQLite real) rodam sem as cargas de trabalho do MAUI nem um e
 | **Application** (`net10.0`) | Casos de uso (serviços), contratos de persistência (`IUnitOfWork`, repositórios), `IBackupService`, `IMediaStorage`, `IClock`, validação com mensagens em pt-BR, DTOs e textos/formatadores (`Labels`). | Domain |
 | **Infrastructure** (`net10.0`) | EF Core 10 + SQLite (`GymTrackDbContext`, migrações, repositórios, unidade de trabalho), inicializador do banco (WAL + backup antes de migrar), seed da biblioteca de exercícios (JSON embutido), armazenamento de mídia em disco, backup/restauração. | Application |
 | **Mobile** (`net10.0-android`, `net10.0-ios`) | .NET MAUI: Shell com 5 abas, páginas XAML com bindings compilados, ViewModels (CommunityToolkit.Mvvm), design system, serviços de plataforma (cronômetro, exportação de arquivos, compartilhamento, seletor de fotos, permissões, leitura do Health Connect). | Infrastructure (composição) |
+| **Server** (`net10.0`, ASP.NET Core) | Servidor da sincronização (etapa S2), sem interface e fora do app: contas, aparelhos e documentos cifrados no PostgreSQL (EF Core com Npgsql e migrações próprias), limites de uso e página de exclusão da conta. | Application |
 
 ## Decisões principais
 
@@ -364,10 +369,10 @@ Regras, limites e exemplos em [docs/inicio-relatorios-lembretes.md](docs/inicio-
 - **Dados**: migração `AddDashboardAndReminders` (duas colunas anuláveis em `ProfileSettings` e a tabela `Reminders`), backup
   formato 9. Os relatórios, o PDF e os cartões não gravam nada.
 
-### Sincronização entre aparelhos (etapa S1, sem rede)
+### Sincronização entre aparelhos (etapas S1 e S2; o app ainda sem rede)
 A sincronização é opcional e fica desligada por padrão. O protocolo, os formatos e as regras estão em
-[docs/sincronizacao.md](docs/sincronizacao.md). Na S1 o app ainda não usa rede, não tem tela de sincronização nem migração
-nova.
+[docs/sincronizacao.md](docs/sincronizacao.md). O app ainda não usa rede, não tem tela de sincronização nem migração nova.
+O servidor existe, mas não foi publicado.
 
 - **Domain (`Domain/Sync`)**:
   - `SyncDocKind` e `SyncDocName` definem os tipos de documento, a ordem de aplicação e os nomes estáveis. `SyncItemRef`
@@ -393,9 +398,22 @@ nova.
   - Tudo roda no contexto do perfil, com o filtro global e a falha fechada do `GymTrackDbContext` e sem
     `IgnoreQueryFilters()` novo.
   - A recusa do contexto (`GymTrackDbContext.RefusedMessage`) vira `DatabaseRefused` só para o documento que a causou.
+- **Contrato (`Application/Sync/SyncApi.cs`)**: caminhos, modelos em JSON (com geração de código), códigos de erro e
+  limites. O app (S3) e o servidor usam o mesmo arquivo.
+- **Servidor (`src/GymTrack.Server`, S2)**, uma API sem interface e exceção aprovada à regra "só celular":
+  - `Data/SyncDbContext` tem as três tabelas e as migrações do servidor;
+  - `Accounts.cs` traz as contas, os aparelhos e o token (`AccountService`, `DeviceTokenHandler`);
+  - `Documents.cs` traz o envio com versão esperada e cota, e a leitura em páginas (`DocumentService`);
+  - `Endpoints.cs` tem as rotas, e `Http.cs`, os limites por IP e por conta e as respostas de erro;
+  - `SyncServer` monta a ordem dos middlewares, a exigência de HTTPS e os cabeçalhos;
+  - `DatabaseSetup` e `ServerCommands` fazem o comando `migrate` e dão as permissões mínimas ao papel da API;
+  - `InactiveAccountPurge` exclui as contas abandonadas;
+  - `wwwroot/excluir-conta` é a página de exclusão da conta, sem nada externo.
+
+  O servidor não depende da Infrastructure: não abre envelopes nem conhece o banco do app.
 - **Próximas etapas**:
-  - S2: servidor `src/GymTrack.Server`, uma API sem interface, exceção aprovada à regra "só celular".
   - S3: migração `AddSync`, motor de sincronização, tela e permissão `INTERNET`.
+  - S4: publicação no Neon e no Azure, que depende do dono do projeto.
 
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes

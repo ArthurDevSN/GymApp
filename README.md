@@ -143,16 +143,19 @@ GymTrack.sln
 │   ├── GymTrack.Domain            Entidades, enums e regras puras (volume, 1RM, recordes, versionamento, frequência, recuperação, platô)
 │   ├── GymTrack.Application       Casos de uso, contratos (repositórios/UoW), validação, DTOs, textos pt-BR
 │   ├── GymTrack.Infrastructure    EF Core + SQLite, migrações, repositórios, seed da biblioteca, mídia, backup, PDF dos relatórios
-│   └── GymTrack.Mobile            App .NET MAUI (Android e iOS): Shell, páginas XAML, ViewModels, serviços de plataforma
+│   ├── GymTrack.Mobile            App .NET MAUI (Android e iOS): Shell, páginas XAML, ViewModels, serviços de plataforma
+│   └── GymTrack.Server            Servidor da sincronização (ASP.NET Core + PostgreSQL), fora do app; ainda não publicado
 ├── tests/
 │   ├── GymTrack.UnitTests         Regras de domínio, validação, formatação, comparação
-│   └── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup, relatórios, lembretes
+│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup, relatórios, lembretes
+│   └── GymTrack.Server.Tests      Servidor contra um PostgreSQL local, e o cálculo da página de exclusão de conta em Node
 ├── tools/                         Scripts de build do APK (PowerShell e bash) e gerador dos GIFs dos exercícios
 ├── docs/integracoes-saude.md      Health Connect, HealthKit (pendente), Samsung Health, CSV e requisitos da Google Play
 ├── docs/inteligencia-de-treino.md Recuperação muscular estimada, platô, deload e progressão: regras, limites e exemplos
 ├── docs/recursos-avancados.md     Bi-sets e supersets, troca de exercício, aquecimento, anilhas e periodização
 ├── docs/inicio-relatorios-lembretes.md  Início configurável, relatórios (PDF e CSV), lembretes e acessibilidade
 ├── docs/publicacao-google-play.md Passo a passo para publicar na Google Play (não executado)
+├── docs/sincronizacao.md          Sincronização opcional entre aparelhos: documentos, cifra e servidor (em construção)
 └── docs/licenses/                 Licenças das fontes, ícones e bibliotecas
 ```
 
@@ -183,6 +186,8 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e [RO
 # Testes (não exigem Android)
 dotnet test tests/GymTrack.UnitTests
 dotnet test tests/GymTrack.IntegrationTests
+# Servidor da sincronização: precisa de um PostgreSQL 15+ (veja docs/sincronizacao.md, seção 11)
+GYMTRACK_TEST_PG='Host=localhost;Username=…;Password=…;Database=postgres' dotnet test tests/GymTrack.Server.Tests
 
 # Rodar em um aparelho/emulador conectado (Debug)
 dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android
