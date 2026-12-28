@@ -1,4 +1,5 @@
 using GymTrack.Application.Models;
+using GymTrack.Application.Sync;
 using GymTrack.Domain.Analytics;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
@@ -38,6 +39,23 @@ public interface IBackupService
 
     /// <summary>Substitui todos os dados pelos do backup, de forma atômica (falha = nada é alterado).</summary>
     Task RestoreAsync(string filePath, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Documentos da sincronização de um perfil (docs/sincronizacao.md): lê os dados do perfil como documentos e aplica
+/// documentos recebidos de outro aparelho, com as regras de junção. Não usa rede nem guarda estado da sincronização.
+/// </summary>
+public interface ISyncDocumentStore
+{
+    /// <summary>Todos os documentos que o perfil sincroniza, tipo a tipo, na ordem de aplicação.</summary>
+    IAsyncEnumerable<SyncDocument> ExportAsync(Guid profileId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Aplica documentos que venceram a comparação de carimbos (as inclusões e alterações primeiro, na ordem de
+    /// dependência; depois as exclusões, na ordem inversa). Cada documento é aplicado por inteiro ou não é aplicado;
+    /// um documento recusado não impede os outros. Recalcula os recordes dos exercícios afetados.
+    /// </summary>
+    Task<SyncApplyReport> ApplyAsync(Guid profileId, IReadOnlyList<SyncIncoming> documents, CancellationToken ct = default);
 }
 
 /// <summary>

@@ -25,6 +25,16 @@ public sealed class PersonalRecordService(IUnitOfWorkFactory uowFactory)
         return sessionOfInterest is { } id ? timeline.Where(e => e.SessionId == id && e.IsImprovement).ToList() : [];
     }
 
+    /// <summary>
+    /// Recalcula e grava, na unidade de trabalho informada (e na transação dela), os recordes dos exercícios
+    /// informados. Usado pela sincronização depois de receber treinos de outro aparelho.
+    /// </summary>
+    public async Task RebuildForExercisesAsync(IUnitOfWork uow, IReadOnlyCollection<Guid> exerciseIds, CancellationToken ct = default)
+    {
+        await RebuildForExercisesAsync(uow, exerciseIds, null, ct);
+        await uow.SaveChangesAsync(ct);
+    }
+
     public async Task RebuildAllAsync(CancellationToken ct = default)
     {
         await using var uow = await uowFactory.CreateAsync();

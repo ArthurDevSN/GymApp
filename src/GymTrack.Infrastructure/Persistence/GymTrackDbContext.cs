@@ -694,8 +694,10 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
     private static InvalidOperationException NoActiveProfile() =>
         new("Nenhum perfil ativo: não é possível gravar dados pessoais.");
 
-    private static InvalidOperationException Refused() =>
-        new("Gravação recusada: os dados pertencem a outro perfil ou à biblioteca compartilhada.");
+    private static InvalidOperationException Refused() => new(RefusedMessage);
+
+    /// <summary>Mensagem da falha fechada (a sincronização recusa só o documento que a provocou).</summary>
+    internal const string RefusedMessage = "Gravação recusada: os dados pertencem a outro perfil ou à biblioteca compartilhada.";
 
     /// <summary>Nomes das propriedades de sombra que mapeiam as colunas antigas (antes dos perfis).</summary>
     internal static class Legacy

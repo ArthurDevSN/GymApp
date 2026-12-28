@@ -364,6 +364,39 @@ Regras, limites e exemplos em [docs/inicio-relatorios-lembretes.md](docs/inicio-
 - **Dados**: migração `AddDashboardAndReminders` (duas colunas anuláveis em `ProfileSettings` e a tabela `Reminders`), backup
   formato 9. Os relatórios, o PDF e os cartões não gravam nada.
 
+### Sincronização entre aparelhos (etapa S1, sem rede)
+A sincronização é opcional e fica desligada por padrão. O protocolo, os formatos e as regras estão em
+[docs/sincronizacao.md](docs/sincronizacao.md). Na S1 o app ainda não usa rede, não tem tela de sincronização nem migração
+nova.
+
+- **Domain (`Domain/Sync`)**:
+  - `SyncDocKind` e `SyncDocName` definem os tipos de documento, a ordem de aplicação e os nomes estáveis. `SyncItemRef`
+    faz as referências: `lib:` mais a `SeedKey` para a biblioteca, `own:` mais o id para itens próprios.
+  - `SyncScope` define o que sai do aparelho.
+  - `SyncClock` e `HybridLogicalClock` formam o relógio lógico híbrido.
+  - `SyncConflict`, `TemplateVersionNumbering` e `ActiveProgramRule` são as regras de junção.
+- **Application (`Application/Sync`)**:
+  - `AccountKey` é a chave da conta: 128 bits em 28 caracteres de Base32 de Crockford, com verificação.
+  - `SyncKeys` faz a derivação HKDF-SHA256: identificador da conta, segredo de acesso, chave dos dados e chave dos
+    identificadores.
+  - `SyncEnvelope` comprime com Deflate e cifra com AES-256-GCM, com dados autenticados que ligam o envelope à conta e ao
+    documento.
+  - `SyncModels` traz `SyncDocument` com o hash e `SyncApplyReport`.
+  - O contrato é `ISyncDocumentStore`; os textos ficam em `Text/SyncText.cs`.
+  - Tudo usa só a criptografia do próprio .NET, sem biblioteca externa.
+- **Infrastructure (`Infrastructure/Sync`)**:
+  - `SyncDocs.cs` define o formato JSON canônico (geração de código do System.Text.Json, campos desconhecidos detectados pelo
+    contrato).
+  - `SyncDocumentStore` lê os documentos do perfil.
+  - `SyncDocumentStore.Apply` aplica os recebidos com as regras dos serviços, numa transação com um ponto de salvamento por
+    documento, e recalcula os recordes com `PersonalRecordService.RebuildForExercisesAsync`.
+  - Tudo roda no contexto do perfil, com o filtro global e a falha fechada do `GymTrackDbContext` e sem
+    `IgnoreQueryFilters()` novo.
+  - A recusa do contexto (`GymTrackDbContext.RefusedMessage`) vira `DatabaseRefused` só para o documento que a causou.
+- **Próximas etapas**:
+  - S2: servidor `src/GymTrack.Server`, uma API sem interface, exceção aprovada à regra "só celular".
+  - S3: migração `AddSync`, motor de sincronização, tela e permissão `INTERNET`.
+
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
 (maior carga, maior 1RM estimado — Epley até 12 repetições —, maior volume na sessão, mais repetições por carga,
@@ -590,11 +623,38 @@ da última série. A duração desconta o tempo pausado.
   sobram). Nos testes de unidade: `DashboardLayoutTests`, `HomeTextTests`, `ReminderRulesTests`, `ReminderTextTests`,
   `ReportPeriodsTests`, `ReportTextTests` e `AccessibilityTextTests` (descrições dos gráficos e do calendário, nomes falados
   das setas, séries e dias).
+  Sincronização: `SyncDocumentTests` usa dois apps de teste, cada um com o seu banco, como dois aparelhos da mesma conta. Cobre:
+  - todos os tipos de documento chegam e os dois geram os mesmos nomes e hashes;
+  - aplicar de novo não muda nada;
+  - a biblioteca é ligada pela chave;
+  - os recordes são recalculados;
+  - PIN, foto e preferências do aparelho não saem;
+  - treino em andamento, exemplo e plataforma de saúde ficam no aparelho;
+  - excluir o que o outro usa arquiva, e os dois voltam a ficar iguais;
+  - excluir um programa preserva os treinos;
+  - versões e programas ativos criados offline nos dois aparelhos;
+  - chave natural;
+  - referência que ainda não chegou e biblioteca mais antiga ficam para depois;
+  - documentos inválidos são recusados um a um;
+  - grupos não normalizados são recusados;
+  - conflito com outro perfil do aparelho;
+  - texto igual em qualquer idioma.
+
+  Nos testes de unidade, `SyncTests` cobre:
+  - relógio híbrido (relógio do celular voltando, carimbo de outro aparelho, estouro do contador);
+  - nomes e referências;
+  - regras de junção, com uma simulação de dois aparelhos convergindo;
+  - chave da conta (valor conhecido, erros de digitação e verificação);
+  - HKDF com o vetor do RFC 5869 e valores fixos calculados de forma independente;
+  - envelope (ida e volta, conteúdo invisível, adulteração, outra conta ou outro documento, limites).
 
 ## Pontos de extensão (preparados)
 
-- `IUnitOfWorkFactory`/repositórios isolam o EF Core — um backend ASP.NET Core ou sincronização pode ser adicionado como outra implementação.
-- GUIDs v7, `CreatedAt/UpdatedAt` e backup completo em JSON facilitam sincronização com Google Drive.
+- `IUnitOfWorkFactory`/repositórios isolam o EF Core.
+- A sincronização entre aparelhos está em construção (docs/sincronizacao.md). Os documentos, a cifra e a aplicação estão
+  prontos (S1); o transporte (servidor S2 e motor S3) usa só `ISyncDocumentStore` e `SyncEnvelope`. Um tipo de dado novo
+  entra como `SyncDocKind` depois dos tipos que ele referencia (o número do enum não é gravado), com documento, leitura,
+  aplicação e testes.
 - `IRestTimerPlatform`, `IFileExporter`, `IHealthDataProvider` e `IReminderPlatform` têm implementações para Android e iOS; não há versão
   genérica de reserva (o `MauiProgram` dá erro de compilação em outro alvo). O app é só para celular.
 - `ExerciseMedia` preparado para GIF/vídeo; `ProfileSettings`, `DeviceSettings` e o schema aceitam novas colunas via migrações.

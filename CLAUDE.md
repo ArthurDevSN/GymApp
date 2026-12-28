@@ -1,23 +1,29 @@
 # CLAUDE.md — guia para assistentes de código neste repositório
 
-GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, 100% offline.
+GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, offline-first:
+tudo funciona sem internet e sem conta (a sincronização opcional entre aparelhos está em construção e fica desligada por padrão).
 É só para celular: Android é a prioridade e o iOS continua compatível. A antiga versão para computador (Avalonia) foi removida.
 Leia também [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), para recuperação, platô, deload e progressão,
 [docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md), para grupos (bi-set, superset), troca de exercício no treino,
 calculadoras de aquecimento e anilhas e periodização, [docs/recursos-avancados.md](docs/recursos-avancados.md) e, para o Início
-configurável, os relatórios (PDF e CSV), os lembretes e a acessibilidade, [docs/inicio-relatorios-lembretes.md](docs/inicio-relatorios-lembretes.md).
+configurável, os relatórios (PDF e CSV), os lembretes e a acessibilidade, [docs/inicio-relatorios-lembretes.md](docs/inicio-relatorios-lembretes.md) e,
+para a sincronização entre aparelhos, [docs/sincronizacao.md](docs/sincronizacao.md).
 
 ## Regras do projeto
 
 - **Não faça commits, pushes, publicação externa nem crie serviços pagos sem autorização explícita do dono do projeto.**
 - Toda a interface e as mensagens ao usuário em **português brasileiro**. Identificadores de código em inglês; comentários em pt-BR.
-- Offline-first: não adicione dependência de internet, telemetria, login nem a permissão `INTERNET`. Peça só as permissões que a funcionalidade exige.
+- Offline-first com sincronização opcional, desligada por padrão (decisão D17): o app funciona por inteiro sem internet e sem
+  conta, e nada sai do aparelho sem a pessoa ligar a sincronização daquele perfil. A única rede é a sincronização cifrada de
+  docs/sincronizacao.md. Não adicione telemetria, anúncios, login de terceiros nem outra dependência de internet. A permissão
+  `INTERNET` só entra com a etapa S3 da sincronização. Peça só as permissões que a funcionalidade exige.
 - Imagens: apenas próprias, de domínio público ou com licença compatível e **atribuição real** (registrada em `Seed/media-manifest.json`).
   Nunca faça hotlink nem invente licenças; na falta de imagem válida, use os placeholders identificados.
   Toda imagem nova também entra em `docs/licenses/imagens-exercicios.md` (autor, licença, link e alterações).
 - Nada de botões sem função nem dados mockados permanentes. Dados de exemplo só via `SampleDataService` (marcados com `IsSample`, removíveis).
 - **Só celular**: não crie projeto, alvo (Windows, Mac Catalyst) nem layout pensado para computador ou monitor grande.
-  Android primeiro, sem quebrar o iOS: toda mudança de plataforma vale para os dois sistemas.
+  Android primeiro, sem quebrar o iOS: toda mudança de plataforma vale para os dois sistemas. Exceção aprovada (D17, D20): o
+  servidor da sincronização, `src/GymTrack.Server` (etapa S2), uma API sem interface e nunca uma versão do app para computador.
 
 ## Comandos
 
@@ -98,6 +104,24 @@ Regras práticas:
    que altere o que os lembretes mostram (perfis, PIN, restauração) chama `ReminderScheduler.RequestRefresh()`. Aviso de perfil
    com PIN não mostra nome nem assunto. Regras em docs/inicio-relatorios-lembretes.md: mudou uma regra, atualize o documento,
    os textos (`HomeText`, `ReportText`, `ReminderText`) e os testes.
+13. Sincronização (opcional; a S1, sem rede, está entregue). Os dados viram documentos com nome estável (`SyncDocName`,
+   gravado pela chave de texto de `SyncDocKinds`, nunca pelo número do enum). A biblioteca é referenciada pela `SeedKey` e os
+   itens próprios pelo id. O conteúdo é JSON canônico, igual em todos os aparelhos. Só sai o que `SyncScope` inclui: nada de
+   exemplo, treino em andamento, dado de plataforma de saúde, foto, lembrete, recorde, PIN, foto do perfil, preferência do
+   aparelho (tema, som, vibração, notificações, tela ligada) nem imagem escolhida. Aplicar (`SyncDocumentStore`) segue as
+   regras dos serviços:
+   - um documento por vez, num ponto de salvamento;
+   - referência que não chegou fica para depois e nunca vira nula;
+   - exclusão de algo usado aqui arquiva ou mantém;
+   - nada do aparelho é sobrescrito;
+   - programa ativo e número de versão se resolvem igual nos dois aparelhos (`ActiveProgramRule`, `TemplateVersionNumbering`);
+   - os recordes são recalculados.
+   Tudo roda no contexto do perfil, sem `IgnoreQueryFilters()` novo. Campo novo numa entidade que sincroniza entra no documento
+   (`Infrastructure/Sync/SyncDocs.cs`), na leitura, na aplicação e nos testes. Documento de app mais novo (tipo, campo ou valor
+   desconhecido) fica para depois e nunca é aplicado pela metade. A chave da conta nunca vai para o banco, o backup ou
+   registros. Itens com o mesmo nome criados em dois aparelhos continuam dois; só os de chave natural viram um. Na S3, as
+   tabelas da sincronização ficam fora do backup (exceção à invariante 7), e uma versão de ficha já sincronizada conta como
+   usada. Regras em docs/sincronizacao.md: mudou uma regra, atualize o documento, `SyncText` e os testes.
 
 ## XAML e MAUI
 
@@ -147,7 +171,7 @@ Regras práticas:
     também se descreve, ou sai da leitura quando o texto ao lado já traz os dados.
   - Chips falam pelo `ChipItem.SpokenText`; use `SpokenLabel` para abreviações.
   - Área de toque de pelo menos 44.
-- O build Debug do Android recebe `INTERNET` do SDK (depurador); o Release não pode ter: confira o manifesto gerado em
+- O build Debug do Android recebe `INTERNET` do SDK (depurador); o Release não pode ter até a etapa S3 da sincronização: confira o manifesto gerado em
   `obj/Release/net10.0-android/android/AndroidManifest.xml` ao mexer em dependências.
 - Telas que escondem a barra de navegação ou de abas do Shell usam `SafeAreaEdges="Container"`.
   `Platforms/Android/EmulationQuirks.cs` corrige emuladores com CPU emulada por software; não remova.
