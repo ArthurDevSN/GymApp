@@ -23,14 +23,21 @@ public class BasePage : ContentPage
             _ = content.FadeToAsync(1, 220, Easing.CubicOut);
         }
         if (BindingContext is BaseViewModel vm)
+        {
+            vm.IsOnScreen = true;
             await vm.OnAppearingAsync();
+        }
     }
 
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
         DetachWindow();
-        (BindingContext as BaseViewModel)?.OnDisappearing();
+        if (BindingContext is BaseViewModel vm)
+        {
+            vm.IsOnScreen = false;
+            vm.OnDisappearing();
+        }
     }
 
     // App perdendo o foco ou indo para segundo plano: o ViewModel salva pendências (o iOS suspende o app logo depois).

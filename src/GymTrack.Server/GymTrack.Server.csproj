@@ -22,5 +22,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GymTrack.Server.Tests" />
+    <!-- Testes de ponta a ponta do app contra este servidor (tests/GymTrack.IntegrationTests/SyncServerTests.cs). -->
+    <InternalsVisibleTo Include="GymTrack.IntegrationTests" />
   </ItemGroup>
 </Project>

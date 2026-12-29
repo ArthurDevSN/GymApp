@@ -1,3 +1,4 @@
+using GymTrack.Application.Sync;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
@@ -95,6 +96,11 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
     public DbSet<TrainingCycle> TrainingCycles => Set<TrainingCycle>();
     public DbSet<TrainingCyclePhase> TrainingCyclePhases => Set<TrainingCyclePhase>();
     public DbSet<DeviceSettings> Settings => Set<DeviceSettings>();
+
+    // Estado da sincronização deste aparelho (fora do backup; sai com o perfil).
+    public DbSet<SyncLink> SyncLinks => Set<SyncLink>();
+    public DbSet<SyncDocState> SyncDocStates => Set<SyncDocState>();
+    public DbSet<SyncPendingDocument> SyncPendingDocuments => Set<SyncPendingDocument>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -571,6 +577,49 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
             e.HasIndex(x => new { x.ProfileId, x.ExerciseId }).IsUnique();
         });
 
+        // Sincronização (docs/sincronizacao.md, seção 12): estado do aparelho, um vínculo por perfil. Fora do backup
+        // (exceção documentada à invariante 7) e apagado com o perfil. A chave e o token nunca ficam no banco.
+        m.Entity<SyncLink>(e =>
+        {
+            e.ToTable("SyncLinks", t =>
+            {
+                t.HasCheckConstraint("CK_SyncLinks_Status", "\"Status\" BETWEEN 1 AND 2");
+                t.HasCheckConstraint("CK_SyncLinks_Mode", "\"Mode\" BETWEEN 0 AND 2");
+                t.HasCheckConstraint("CK_SyncLinks_Cursor", "\"Cursor\" >= 0");
+            });
+            e.Property(x => x.AccountId).HasMaxLength(32).IsRequired();
+            e.Property(x => x.Node).HasMaxLength(16).IsRequired();
+            e.Property(x => x.LastClock).HasMaxLength(40);
+            OwnedByProfile(e, indexed: false);
+            e.HasIndex(x => x.ProfileId).IsUnique();
+        });
+
+        m.Entity<SyncDocState>(e =>
+        {
+            e.ToTable("SyncDocStates", t => t.HasCheckConstraint("CK_SyncDocStates_Version", "\"Version\" >= 0"));
+            e.Property(x => x.Name).HasMaxLength(1024).IsRequired();
+            e.Property(x => x.Clock).HasMaxLength(40);
+            e.Property(x => x.Hash).HasMaxLength(64);
+            e.Property(x => x.PendingClock).HasMaxLength(40);
+            e.Property(x => x.PendingHash).HasMaxLength(64);
+            OwnedByProfile(e, indexed: false);
+            e.HasIndex(x => new { x.ProfileId, x.Name }).IsUnique();
+        });
+
+        m.Entity<SyncPendingDocument>(e =>
+        {
+            e.ToTable("SyncPendingDocuments", t => t.HasCheckConstraint("CK_SyncPendingDocuments_Version", "\"Version\" > 0"));
+            e.Property(x => x.DocId).HasMaxLength(22).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(1024);
+            e.Property(x => x.Clock).HasMaxLength(40);
+            e.Property(x => x.RemoteHash).HasMaxLength(64);
+            e.Property(x => x.LocalHash).HasMaxLength(64);
+            e.Property(x => x.Issue).HasMaxLength(40).IsRequired();
+            e.Property(x => x.AppVersion).HasMaxLength(40).IsRequired();
+            OwnedByProfile(e, indexed: false);
+            e.HasIndex(x => new { x.ProfileId, x.DocId }).IsUnique();
+        });
+
         m.Entity<DeviceSettings>(e =>
         {
             e.ToTable("UserSettings");
@@ -626,9 +675,11 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
         foreach (var entry in entries)
             if (entry.Entity is Exercise tracked) exercises.TryAdd(tracked.Id, tracked);
 
+        var changed = false;
         foreach (var entry in entries)
         {
             if (entry.State is EntityState.Unchanged or EntityState.Detached) continue;
+            changed |= entry.Entity is not (SyncLink or SyncDocState or SyncPendingDocument);
             switch (entry.Entity)
             {
                 case IProfileOwned owned:
@@ -667,6 +718,8 @@ public sealed class GymTrackDbContext(DbContextOptions<GymTrackDbContext> option
                     throw Refused();
             }
         }
+        // Atalho da sincronização: ao sair do app, só detecta as mudanças de quem gravou algo (docs/sincronizacao.md).
+        if (changed && Scope == DataScope.Profile && ProfileId is { } profileId) SyncChangeMarker.Mark(profileId);
     }
 
     private void RequireCurrentProfile(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, string property, Guid value)

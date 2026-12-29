@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using GymTrack.Application.Common;
 using GymTrack.Domain.Common;
 using GymTrack.Domain.Enums;
@@ -31,6 +32,17 @@ public abstract partial class BaseViewModel(AppServices services) : ObservableOb
 
     public virtual Task RequestBackAsync() => Navigation.GoBackAsync();
 
+    /// <summary>
+    /// Telas de consulta (Início, listas, históricos, gráficos) recarregam quando a sincronização grava dados recebidos com
+    /// elas abertas. Telas de edição e o treino em andamento não: a pessoa perderia o que está digitando.
+    /// </summary>
+    protected virtual bool ReloadsAfterSync => false;
+
+    /// <summary>A página deste ViewModel está na tela (entre o OnAppearing e o OnDisappearing dela).</summary>
+    internal bool IsOnScreen { get; set; }
+
+    private bool _syncListening;
+
     public async Task OnAppearingAsync()
     {
         try
@@ -42,6 +54,14 @@ public abstract partial class BaseViewModel(AppServices services) : ObservableOb
             Debug.WriteLine(ex);
             await OnStartupFailedAsync(ex);
             return;
+        }
+        if (ReloadsAfterSync && !_syncListening)
+        {
+            _syncListening = true;
+            WeakReferenceMessenger.Default.Register<BaseViewModel, SyncDataChangedMessage>(this, static (vm, message) =>
+            {
+                if (vm.IsOnScreen && vm.IsLoaded) _ = vm.RunAsync(vm.LoadAsync, showBusy: false);
+            });
         }
         OnPropertyChanged(nameof(UnitSymbol));
         await RunAsync(LoadAsync, showBusy: !IsLoaded);

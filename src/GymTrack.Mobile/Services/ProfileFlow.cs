@@ -2,6 +2,7 @@ using GymTrack.Application.Common;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
 using GymTrack.Domain.Enums;
+using GymTrack.Domain.Sync;
 using GymTrack.Mobile.Helpers;
 using GymTrack.Mobile.Views;
 
@@ -11,7 +12,7 @@ namespace GymTrack.Mobile.Services;
 /// Abertura e troca de perfil no celular. Decide a primeira tela (criar o primeiro perfil, escolher o perfil ou
 /// digitar o PIN) e, ao entrar num perfil, aplica o tema dele, restaura o cronômetro dele, troca a janela por um
 /// AppShell novo (o Início do perfil, com todas as pilhas vazias), atualiza a atividade da plataforma de saúde e a agenda
-/// dos lembretes.
+/// dos lembretes e sincroniza, se a sincronização entre aparelhos estiver ligada no perfil.
 /// </summary>
 public sealed class ProfileFlow(
     IServiceProvider services,
@@ -22,6 +23,7 @@ public sealed class ProfileFlow(
     RestTimerService timer,
     HealthFlow health,
     ReminderScheduler reminders,
+    SyncFlow sync,
     INavigationService navigation,
     IDialogService dialogs)
 {
@@ -141,6 +143,8 @@ public sealed class ProfileFlow(
         health.RefreshInBackground();
         // Agenda dos lembretes de todos os perfis (o banco já está aberto).
         reminders.Start();
+        // Sincronização entre aparelhos, se estiver ligada neste perfil (no máximo a cada 30 minutos).
+        sync.SyncInBackground(SyncTrigger.AppOpen);
     }
 
     private async Task RouteAsync()

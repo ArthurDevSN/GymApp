@@ -52,6 +52,9 @@ public sealed partial class RecoveryViewModel(
     TrainingIntelligenceService intelligence,
     WorkoutLauncher launcher) : BaseViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     public ObservableCollection<WorkoutSuggestionItem> Workouts { get; } = [];
     public ObservableCollection<RecoveryMuscleItem> Muscles { get; } = [];
     public ObservableCollection<WeeklyStimulusItem> Weekly { get; } = [];

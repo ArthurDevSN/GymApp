@@ -1,4 +1,5 @@
 using GymTrack.Application.Abstractions;
+using GymTrack.Application.Sync;
 using GymTrack.Infrastructure.Backup;
 using GymTrack.Infrastructure.Media;
 using GymTrack.Infrastructure.Persistence;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddSingleton<IBackupService, BackupService>();
         services.AddSingleton<IReportPdfRenderer, ReportPdfRenderer>();
         services.AddSingleton<ISyncDocumentStore, SyncDocumentStore>();
+        services.AddSingleton<ISyncApiClient>(sp => new SyncApiClient(sp.GetRequiredService<SyncOptions>()));
         services.AddSingleton<ExerciseLibrarySeeder>();
         services.AddSingleton<DatabaseInitializer>();
         return services;

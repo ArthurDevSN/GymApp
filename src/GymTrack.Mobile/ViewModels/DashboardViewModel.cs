@@ -24,6 +24,9 @@ public sealed partial class DashboardViewModel(
     ProfileFlow profileFlow,
     HydrationService hydration) : BaseViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     private static bool _recoveryPrompted;
     private Guid? _activeSessionId;
     private Guid? _activeProgramId;

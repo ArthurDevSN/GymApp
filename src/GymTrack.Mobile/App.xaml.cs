@@ -25,15 +25,23 @@ public partial class App : Microsoft.Maui.Controls.Application
     {
         var window = new Window(_services.GetRequiredService<StartPage>()) { Title = "GymTrack" };
         var reminders = _services.GetRequiredService<Services.ReminderScheduler>();
-        // De volta ao app: atualiza a atividade da plataforma de saúde (respeita o intervalo mínimo entre leituras) e
-        // refaz a agenda dos lembretes (o que foi registrado tira o aviso do dia).
+        var sync = _services.GetRequiredService<Services.SyncFlow>();
+        // De volta ao app: atualiza a atividade da plataforma de saúde (respeita o intervalo mínimo entre leituras),
+        // refaz a agenda dos lembretes (o que foi registrado tira o aviso do dia) e sincroniza, se a sincronização estiver
+        // ligada no perfil e a última tiver sido há mais de 30 minutos.
         window.Resumed += (_, _) =>
         {
             _services.GetRequiredService<Services.HealthFlow>().RefreshInBackground();
             reminders.RequestRefresh();
+            sync.SyncInBackground(GymTrack.Domain.Sync.SyncTrigger.AppOpen);
         };
-        // Saindo do app: a agenda leva em conta o que acabou de ser registrado.
-        window.Stopped += (_, _) => reminders.RequestRefresh();
+        // Saindo do app: a agenda leva em conta o que acabou de ser registrado, e as alterações recebem o carimbo de
+        // agora (sem rede), para valerem pela hora em que foram feitas.
+        window.Stopped += (_, _) =>
+        {
+            reminders.RequestRefresh();
+            sync.DetectInBackground();
+        };
         return window;
     }
 }

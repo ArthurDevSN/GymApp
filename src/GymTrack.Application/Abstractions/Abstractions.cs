@@ -59,6 +59,85 @@ public interface ISyncDocumentStore
 }
 
 /// <summary>
+/// Cliente HTTP do servidor da sincronização (contrato em <see cref="SyncApi"/>). Só envia identificadores
+/// derivados da chave e envelopes cifrados. Falhas viram <see cref="SyncApiException"/>, com o motivo para o motor
+/// decidir (tentar de novo mais tarde, entrar de novo com a chave ou desligar a sincronização).
+/// </summary>
+public interface ISyncApiClient
+{
+    /// <summary>Cria a conta com o primeiro aparelho (201). Conta que já existe: <see cref="SyncApiFailure.AccountExists"/>.</summary>
+    Task<SyncSessionResponse> CreateAccountAsync(SyncCredentialsRequest request, CancellationToken ct = default);
+
+    /// <summary>Entra na conta e registra este aparelho. Chave sem conta: <see cref="SyncApiFailure.InvalidCredentials"/>.</summary>
+    Task<SyncSessionResponse> SignInAsync(SyncCredentialsRequest request, CancellationToken ct = default);
+
+    /// <summary>Exclui a conta e tudo o que ela guarda.</summary>
+    Task DeleteAccountAsync(SyncCredentialsRequest request, CancellationToken ct = default);
+
+    Task<SyncAccountInfo> GetAccountAsync(string token, CancellationToken ct = default);
+
+    Task DisconnectDeviceAsync(string token, Guid deviceId, CancellationToken ct = default);
+
+    Task<SyncPullResponse> PullAsync(string token, long since, int limit, CancellationToken ct = default);
+
+    Task<SyncPushResponse> PushAsync(string token, SyncPushRequest request, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Armazenamento seguro do sistema (Android: Keystore; iOS: Keychain), implementado pelo app com o SecureStorage do
+/// MAUI, que existe nos dois sistemas. Guarda só a chave da conta e o token de cada vínculo (<see cref="SyncSecrets"/>).
+/// </summary>
+public interface ISecureStore
+{
+    Task<string?> GetAsync(string key);
+
+    Task SetAsync(string key, string value);
+
+    Task RemoveAsync(string key);
+}
+
+/// <summary>
+/// Estado da sincronização do perfil da unidade de trabalho: vínculo, estado de cada documento e pendências. É estado do
+/// aparelho (fora do backup) e nunca guarda a chave da conta ou o token.
+/// </summary>
+public interface ISyncStateRepository
+{
+    /// <summary>Vínculo do perfil (rastreado), ou nulo se a sincronização nunca foi ligada.</summary>
+    Task<SyncLink?> GetLinkAsync(CancellationToken ct = default);
+
+    void AddLink(SyncLink link);
+
+    /// <summary>Desliga a sincronização do perfil: apaga o vínculo, o estado dos documentos e as pendências.</summary>
+    Task ClearAsync(CancellationToken ct = default);
+
+    /// <summary>Esquece o estado dos documentos e os recebidos pendentes; o vínculo fica.</summary>
+    Task ForgetDocumentsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Outro perfil deste aparelho que já sincroniza com a conta. Exceção documentada na invariante 6 do CLAUDE.md: lê os
+    /// vínculos de todos os perfis só para impedir que dois perfis do mesmo aparelho usem a mesma conta.
+    /// </summary>
+    Task<Guid?> FindProfileUsingAccountAsync(string accountId, CancellationToken ct = default);
+
+    /// <summary>Estado de todos os documentos do perfil (rastreados).</summary>
+    Task<List<SyncDocState>> ListStatesAsync(CancellationToken ct = default);
+
+    void AddState(SyncDocState state);
+
+    void RemoveState(SyncDocState state);
+
+    /// <summary>Documentos recebidos e ainda não aplicados (rastreados).</summary>
+    Task<List<SyncPendingDocument>> ListPendingAsync(CancellationToken ct = default);
+
+    void AddPending(SyncPendingDocument document);
+
+    void RemovePending(SyncPendingDocument document);
+
+    /// <summary>Alterações locais esperando envio, documentos esperando outro e documentos recusados.</summary>
+    Task<(int Outgoing, int Waiting, int Rejected)> CountAsync(CancellationToken ct = default);
+}
+
+/// <summary>
 /// Gera o PDF de um relatório no próprio aparelho, sem serviços externos, a partir do mesmo conteúdo da tela
 /// (<see cref="Text.ReportText.Document"/>).
 /// </summary>
@@ -116,6 +195,7 @@ public interface IUnitOfWork : IAsyncDisposable
     ITrainingCycleRepository TrainingCycles { get; }
     IReminderRepository Reminders { get; }
     ISettingsRepository Settings { get; }
+    ISyncStateRepository Sync { get; }
 
     Task SaveChangesAsync(CancellationToken ct = default);
 
@@ -188,6 +268,12 @@ public interface ITemplateRepository
     Task<WorkoutTemplate?> GetAsync(Guid id, CancellationToken ct = default);
     Task<WorkoutTemplateVersion?> GetVersionAsync(Guid versionId, CancellationToken ct = default);
     Task<bool> IsVersionUsedAsync(Guid versionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// A versão já está na conta de sincronização (enviada ou recebida): conta como usada para o versionamento, porque
+    /// outro aparelho pode ter treinado com ela (docs/sincronizacao.md).
+    /// </summary>
+    Task<bool> IsVersionSyncedAsync(Guid versionId, CancellationToken ct = default);
     Task<bool> IsTemplateUsedAsync(Guid templateId, CancellationToken ct = default);
     void Add(WorkoutTemplate template);
     void AddVersion(WorkoutTemplateVersion version);

@@ -1,7 +1,8 @@
 # CLAUDE.md — guia para assistentes de código neste repositório
 
 GymTrack: app Android e iOS em .NET MAUI (C#/XAML) para registrar treinos de musculação e guardar anos de histórico, offline-first:
-tudo funciona sem internet e sem conta (a sincronização opcional entre aparelhos está em construção e fica desligada por padrão).
+tudo funciona sem internet e sem conta. A sincronização opcional entre aparelhos fica desligada por padrão e só existe num build
+com o endereço do servidor; o servidor ainda não foi publicado.
 É só para celular: Android é a prioridade e o iOS continua compatível. A antiga versão para computador (Avalonia) foi removida.
 Leia também [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), para recuperação, platô, deload e progressão,
 [docs/inteligencia-de-treino.md](docs/inteligencia-de-treino.md), para grupos (bi-set, superset), troca de exercício no treino,
@@ -16,7 +17,8 @@ para a sincronização entre aparelhos, [docs/sincronizacao.md](docs/sincronizac
 - Offline-first com sincronização opcional, desligada por padrão (decisão D17): o app funciona por inteiro sem internet e sem
   conta, e nada sai do aparelho sem a pessoa ligar a sincronização daquele perfil. A única rede é a sincronização cifrada de
   docs/sincronizacao.md. Não adicione telemetria, anúncios, login de terceiros nem outra dependência de internet. A permissão
-  `INTERNET` só entra com a etapa S3 da sincronização. Peça só as permissões que a funcionalidade exige.
+  `INTERNET` só existe no build com o servidor da sincronização (`-p:GymTrackSyncServer=https://…`, que a declara em
+  `Platforms/Android/SyncPermission.cs`); o build padrão não tem rede. Peça só as permissões que a funcionalidade exige.
 - Imagens: apenas próprias, de domínio público ou com licença compatível e **atribuição real** (registrada em `Seed/media-manifest.json`).
   Nunca faça hotlink nem invente licenças; na falta de imagem válida, use os placeholders identificados.
   Toda imagem nova também entra em `docs/licenses/imagens-exercicios.md` (autor, licença, link e alterações).
@@ -37,11 +39,13 @@ dotnet build src/GymTrack.Mobile -f net10.0-android -p:MauiXamlInflator=XamlC   
 dotnet build src/GymTrack.Mobile -f net10.0-ios          # só no macOS (ou Windows com Mac pareado e -p:GymTrackIncludeIos=true)
 dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android   # instala e abre no aparelho/emulador
 dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release   # APK em bin/Release/net10.0-android/publish/
+dotnet build src/GymTrack.Mobile -f net10.0-android -p:GymTrackSyncServer=https://sync.exemplo.com.br/   # com sincronização (só https, na raiz)
 ```
 
 Rode os dois projetos de teste antes de concluir qualquer alteração de regra, serviço ou persistência. Mudou o servidor
 (`src/GymTrack.Server`) ou o contrato da API (`SyncApi`)? Rode também os testes do servidor e o teste em Node. Sem
-`GYMTRACK_TEST_PG`, os testes que usam o banco são pulados, e isso não vale como execução.
+`GYMTRACK_TEST_PG`, os testes que usam o banco são pulados, e isso não vale como execução. Isso inclui os testes de ponta a
+ponta do app contra o servidor real (`tests/GymTrack.IntegrationTests/SyncServerTests.cs`).
 
 ## Arquitetura (dependências só para dentro)
 
@@ -79,10 +83,16 @@ Regras práticas:
    carimbo e falha fechada no `GymTrackDbContext`) e entra no backup e na exclusão de perfil. Bibliotecas são compartilhadas;
    itens personalizados delas têm `OwnerProfileId`. `IgnoreQueryFilters()` só no código de manutenção (backup, exclusão de perfil)
    e em verificações de referência entre perfis antes de apagar algo compartilhado (exercício, arquivo de mídia).
-   Exceção documentada: `HealthConnectionRepository.FindProfileOnDeviceAsync` lê as ligações de todos os perfis só para devolver
-   qual perfil já usa a plataforma de saúde do aparelho (um perfil por aparelho). Não crie outras sem documentar aqui.
+   Exceções documentadas:
+   - `HealthConnectionRepository.FindProfileOnDeviceAsync` lê as ligações de todos os perfis só para devolver qual perfil já
+     usa a plataforma de saúde do aparelho (um perfil por aparelho);
+   - `SyncStateRepository.FindProfileUsingAccountAsync` lê os vínculos da sincronização de todos os perfis só para devolver
+     qual perfil já usa uma conta (uma conta por perfil neste aparelho).
+
+   Não crie outras sem documentar aqui.
 7. Backup: dado novo entra em `BackupData`, `CreateBackupAsync`, `RestoreAsync` (ordem das FKs), `Counts` e `ValidateIntegrity`
    (ids, dono, faixas); a fase que acrescenta dados sobe `BackupService.CurrentFormatVersion`. Backups antigos continuam aceitos.
+   Exceção: o estado da sincronização (invariante 13) não entra no backup.
 8. Dados importados guardam a origem (`DataSource`, identificador externo) e não são contados duas vezes (índice único por origem).
    Fontes diferentes nunca se somam: a atividade diária usa uma fonte por dia e métrica (`ActivitySourcePolicy`). Registros da
    plataforma de saúde são espelho da origem: não são editados nem excluídos um a um (saem por "Apagar dados importados").
@@ -110,7 +120,7 @@ Regras práticas:
    que altere o que os lembretes mostram (perfis, PIN, restauração) chama `ReminderScheduler.RequestRefresh()`. Aviso de perfil
    com PIN não mostra nome nem assunto. Regras em docs/inicio-relatorios-lembretes.md: mudou uma regra, atualize o documento,
    os textos (`HomeText`, `ReportText`, `ReminderText`) e os testes.
-13. Sincronização (opcional; a S1, sem rede, está entregue). Os dados viram documentos com nome estável (`SyncDocName`,
+13. Sincronização (opcional; S1, S2 e S3 entregues, servidor ainda não publicado). Os dados viram documentos com nome estável (`SyncDocName`,
    gravado pela chave de texto de `SyncDocKinds`, nunca pelo número do enum). A biblioteca é referenciada pela `SeedKey` e os
    itens próprios pelo id. O conteúdo é JSON canônico, igual em todos os aparelhos. Só sai o que `SyncScope` inclui: nada de
    exemplo, treino em andamento, dado de plataforma de saúde, foto, lembrete, recorde, PIN, foto do perfil, preferência do
@@ -122,12 +132,22 @@ Regras práticas:
    - nada do aparelho é sobrescrito;
    - programa ativo e número de versão se resolvem igual nos dois aparelhos (`ActiveProgramRule`, `TemplateVersionNumbering`);
    - os recordes são recalculados.
-   Tudo roda no contexto do perfil, sem `IgnoreQueryFilters()` novo. Campo novo numa entidade que sincroniza entra no documento
+   A aplicação roda no contexto do perfil, sem `IgnoreQueryFilters()` novo (a única exceção da sincronização é a da
+   invariante 6, que só lê vínculos). Campo novo numa entidade que sincroniza entra no documento
    (`Infrastructure/Sync/SyncDocs.cs`), na leitura, na aplicação e nos testes. Documento de app mais novo (tipo, campo ou valor
    desconhecido) fica para depois e nunca é aplicado pela metade. A chave da conta nunca vai para o banco, o backup ou
-   registros. Itens com o mesmo nome criados em dois aparelhos continuam dois; só os de chave natural viram um. Na S3, as
-   tabelas da sincronização ficam fora do backup (exceção à invariante 7), e uma versão de ficha já sincronizada conta como
-   usada. Regras em docs/sincronizacao.md: mudou uma regra, atualize o documento, `SyncText` e os testes.
+   registros. Itens com o mesmo nome criados em dois aparelhos continuam dois; só os de chave natural viram um.
+   No app (S3):
+   - o estado (`SyncLinks`, `SyncDocStates`, `SyncPendingDocuments`) é `IProfileOwned`, sai com o perfil e fica fora do
+     backup (exceção à invariante 7); restaurar um backup o apaga em todos os perfis, com as chaves do cofre;
+   - a chave e o token ficam só no `ISecureStore` (`SyncSecrets`); uma falha do cofre registra só o tipo do erro;
+   - uma versão de ficha já sincronizada conta como usada;
+   - a detecção compara hashes de uma leitura completa (fonte da verdade); o motor (`SyncEngine`) decide pelo carimbo, ou
+     pelo lado escolhido até a primeira leitura completa, e nunca sobrescreve documento de app mais novo;
+   - os gatilhos são só abrir o app (no máximo a cada 30 min), terminar um treino e o botão. Nada roda com o app fechado;
+   - depois de aplicar, os lembretes são refeitos, e as telas com `ReloadsAfterSync` se recarregam.
+
+   Regras em docs/sincronizacao.md: mudou uma regra, atualize o documento, `SyncText` e os testes.
    O servidor (S2) guarda só envelopes cifrados e hashes: nada legível, sem IP e sem conteúdo nos registros. O contrato
    (`Application/Sync/SyncApi.cs`) é o mesmo no app e no servidor. Se ele mudar, atualize também o servidor, a página de
    exclusão de conta (`wwwroot/excluir-conta/keys.mjs`, que repete a derivação da chave) e os testes.
@@ -141,6 +161,8 @@ Regras práticas:
   `Command="{Binding XCommand, Source={RelativeSource AncestorType={x:Type vm:MyViewModel}}, x:DataType=vm:MyViewModel}"`.
 - Use `Microsoft.Maui.Controls.Application` por extenso (o namespace `GymTrack.Application` colide com o tipo).
 - Páginas herdam de `BasePage` (repassa `OnAppearing/OnDisappearing` ao ViewModel); ViewModels de `BaseViewModel` (`RunAsync` trata erros).
+  Tela de lista ou de resumo com dados que sincronizam sobrescreve `ReloadsAfterSync` (recarrega quando uma sincronização
+  grava algo e ela está na frente); tela de edição não, para não perder o que a pessoa digita.
 - Novas páginas: incluir o tipo na lista de rotas de `AppShell.xaml.cs` (abas ficam no `AppShell.xaml`) e registrar com
   `AddPage<Página, ViewModel>` em `MauiProgram.cs` (ambos transientes).
 - Estilos e cores só em `Resources/Styles` (`AppThemeBinding` para claro/escuro). Cor nova ou alterada em `Colors.xaml`
@@ -180,8 +202,9 @@ Regras práticas:
     também se descreve, ou sai da leitura quando o texto ao lado já traz os dados.
   - Chips falam pelo `ChipItem.SpokenText`; use `SpokenLabel` para abreviações.
   - Área de toque de pelo menos 44.
-- O build Debug do Android recebe `INTERNET` do SDK (depurador); o Release não pode ter até a etapa S3 da sincronização: confira o manifesto gerado em
-  `obj/Release/net10.0-android/android/AndroidManifest.xml` ao mexer em dependências.
+- O build Debug do Android recebe `INTERNET` do SDK (depurador). O Release só pode ter no build com `GymTrackSyncServer`: confira
+  o manifesto gerado em `obj/Release/net10.0-android/android/AndroidManifest.xml` ao mexer em dependências (sem a propriedade,
+  nenhuma `INTERNET`).
 - Telas que escondem a barra de navegação ou de abas do Shell usam `SafeAreaEdges="Container"`.
   `Platforms/Android/EmulationQuirks.cs` corrige emuladores com CPU emulada por software; não remova.
 

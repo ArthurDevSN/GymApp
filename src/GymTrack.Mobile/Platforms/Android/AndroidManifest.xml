@@ -50,8 +50,9 @@
 
     <!--
       Somente o necessário: notificações (cronômetro e lembretes), serviço em primeiro plano do cronômetro, vibração e,
-      para os lembretes ligados continuarem depois de religar o aparelho, o aviso de inicialização. Sem acesso à internet
-      e sem a permissão de alarme exato (os lembretes usam alarmes inexatos).
+      para os lembretes ligados continuarem depois de religar o aparelho, o aviso de inicialização. Sem a permissão de
+      alarme exato (os lembretes usam alarmes inexatos). Acesso à internet só no build com a sincronização entre aparelhos
+      (-p:GymTrackSyncServer=…), declarado em SyncPermission.cs; sem ela, o app não pede internet.
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

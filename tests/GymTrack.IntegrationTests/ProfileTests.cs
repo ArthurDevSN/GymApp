@@ -197,7 +197,11 @@ public class ProfileIsolationTests
         // + atividade diária, atividades físicas, registro de importações e ligações com plataformas de saúde
         // + camada pessoal dos alimentos, diário alimentar, refeições favoritas (e itens) e hidratação
         // + ciclos de treinamento e as fases deles + lembretes
-        Assert.Equal(25, personal.Count);
+        // + estado da sincronização deste aparelho (vínculo, documentos e pendências)
+        Assert.Equal(28, personal.Count);
+        // Exceção documentada à invariante 7: o estado da sincronização é do aparelho e fica fora do backup
+        // (restaurar desliga a sincronização; a exclusão do perfil apaga as três tabelas).
+        Type[] deviceSyncState = [typeof(SyncLink), typeof(SyncDocState), typeof(SyncPendingDocument)];
 
         foreach (var type in personal)
         {
@@ -207,15 +211,18 @@ public class ProfileIsolationTests
             Assert.True(filters.Any(f => f.Expression!.ToString().Contains(nameof(IProfileOwned.ProfileId))),
                 $"{type.Name} não tem filtro global por perfil.");
             Assert.Contains(entity.GetForeignKeys(), fk => fk.PrincipalEntityType.ClrType == typeof(Profile));
-            Assert.True(typeof(Infrastructure.Backup.BackupData).GetProperties()
-                    .Any(prop => prop.PropertyType == typeof(List<>).MakeGenericType(type)),
-                $"{type.Name} não está no backup.");
+            var inBackup = typeof(Infrastructure.Backup.BackupData).GetProperties()
+                .Any(prop => prop.PropertyType == typeof(List<>).MakeGenericType(type));
+            if (deviceSyncState.Contains(type))
+                Assert.False(inBackup, $"{type.Name} é estado do aparelho e não pode entrar no backup.");
+            else
+                Assert.True(inBackup, $"{type.Name} não está no backup.");
         }
 
         // Toda tabela que aponta para Profiles tem filtro (as do treino e as linhas com dono da biblioteca).
         foreach (var entity in db.Model.GetEntityTypes().Where(t => t.GetForeignKeys().Any(fk => fk.PrincipalEntityType.ClrType == typeof(Profile))))
             Assert.True(entity.GetDeclaredQueryFilters().Any(), $"{entity.ClrType.Name} aponta para Profiles sem filtro global.");
-        Assert.Equal(28, Profiles.ProfileColumns(db.Model).Count); // 25 pessoais + dono de exercícios, de mídias e de alimentos
+        Assert.Equal(31, Profiles.ProfileColumns(db.Model).Count); // 28 pessoais + dono de exercícios, de mídias e de alimentos
     }
 
     [Fact]

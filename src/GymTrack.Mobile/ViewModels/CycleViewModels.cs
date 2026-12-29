@@ -44,6 +44,9 @@ public sealed record CycleCardItem(
 /// <summary>Ciclos de treinamento: o em andamento primeiro e o histórico dos demais.</summary>
 public sealed partial class CyclesViewModel(AppServices services, CycleService cycles) : BaseViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     public ObservableCollection<CycleCardItem> Cycles { get; } = [];
 
     [ObservableProperty] public partial bool IsEmpty { get; set; }

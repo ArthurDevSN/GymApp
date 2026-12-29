@@ -78,6 +78,9 @@ erDiagram
     TrainingCycles ||--o{ TrainingCyclePhases : "CASCADE"
     TrainingPrograms |o--o{ TrainingCyclePhases : "SET NULL"
     Profiles ||--o{ Reminders : "ProfileId"
+    Profiles ||--o| SyncLinks : "ProfileId"
+    Profiles ||--o{ SyncDocStates : "ProfileId"
+    Profiles ||--o{ SyncPendingDocuments : "ProfileId"
 ```
 
 ## Tabelas
@@ -390,6 +393,27 @@ Nada de energia é gravado: metabolismo basal, energia ativa estimada, gasto tot
 (`EnergyBalanceCalculator`, veja "Balanço energético" em ARCHITECTURE.md), a partir do peso (`BodyMeasurements`), do perfil
 (altura, nascimento, sexo), da atividade (`DailyHealthValues`, `ActivitySessions`), dos treinos concluídos e do diário alimentar.
 
+### Sincronização
+
+Estado da sincronização opcional entre aparelhos (docs/sincronizacao.md, seção 12). É estado **do aparelho**: as três tabelas
+são `IProfileOwned` (filtro global e carimbo do `ProfileId`), saem com o perfil e ficam **fora do backup** (exceção documentada
+à invariante 7). A chave da conta e o token nunca ficam aqui: estão no armazenamento seguro do sistema.
+
+**`SyncLinks`** — o vínculo do perfil com uma conta (no máximo um por perfil, índice único em `ProfileId`): `AccountId`
+(identificador público derivado da chave), `Status` (1 ligada, 2 conta excluída), `Mode` (0 maior carimbo, 1 vale a conta,
+2 vale o aparelho, até a primeira leitura completa), `Epoch` (identidade da conta no servidor), `DeviceId`, `Node` (este aparelho
+nos carimbos), `LastClock` (o relógio nunca volta), `Cursor` (até onde as mudanças da conta foram lidas), `CreatedAt`,
+`LastSyncAt`, `LastAttemptAt`, `FailureCount`, `RetryAt`, `LastProblem`, `BytesUsed` e `QuotaFullAt`.
+
+**`SyncDocStates`** — um por documento conhecido (índice único em `ProfileId`, `Name`): `Name` (nome estável do documento,
+`SyncDocName`), `Version` (a versão no servidor que o aparelho conhece), `Clock` e `Hash` (carimbo e SHA-256 do conteúdo
+combinado com a conta; `Hash` nulo = excluído) e `PendingClock`/`PendingHash` (alteração deste aparelho ainda não enviada).
+
+**`SyncPendingDocuments`** — documentos recebidos que ainda não puderam ser aplicados (índice único em `ProfileId`, `DocId`):
+`DocId`, `Version`, `Payload` (o envelope **ainda cifrado**), `Name` e `Clock` (quando o envelope abriu), `RemoteHash`,
+`LocalHash` (o conteúdo daqui quando ele chegou), `Issue` (o motivo, como `MissingReference`), `Rejected`, `AppVersion` (a versão do
+app que o recebeu: os recusados são tentados de novo quando ela muda) e `ReceivedAt`.
+
 ### Aparelho
 
 **`UserSettings`** — linha única do aparelho (`DeviceSettings` no código): `LibraryVersion`, `LastBackupAt`, `ActiveProfileId`
@@ -419,7 +443,8 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   `.falhou`, para análise); a próxima abertura tenta atualizar de novo.
 - Migrações: `20261205124209_InitialCreate`, `20261218191126_AddProfiles`, `20261219130722_AddBodyMeasurements`,
   `20261220084147_AddProfileDetails`, `20261220090627_AddBodyEvolution`, `20261220095213_AddDailyActivity`,
-  `20261221115522_AddNutrition`, `20261222101409_AddAdvancedTraining` e `20261222121816_AddDashboardAndReminders`.
+  `20261221115522_AddNutrition`, `20261222101409_AddAdvancedTraining`, `20261222121816_AddDashboardAndReminders` e
+  `20261229030414_AddSync`.
 - **`AddProfiles`** (perfis locais): cria `Profiles`, `ProfileSettings` e `ProfileExerciseStates`, acrescenta `ProfileId` às 8 tabelas
   do treino e `OwnerProfileId` a exercícios e imagens, e refaz os índices por perfil. Num banco já usado, tudo o que existe vai para
   um **"Perfil principal"**: preferências copiadas de `UserSettings`, camada pessoal do catálogo copiada de `Exercises` (a imagem
@@ -457,6 +482,9 @@ e continuam no banco, sem uso, até uma migração de limpeza aprovada à parte.
   `ProfileSettings` — e cria `Reminders` (FK `RESTRICT` para `Profiles`, com as verificações e os índices acima). Nenhuma tabela é
   recriada e nenhum dado muda: todo perfil continua com o Início de antes e sem lembretes. Relatórios e PDF não têm tabela (são
   montados na hora). O `Down` só apaga a tabela e as duas colunas.
+- **`AddSync`** (sincronização, etapa S3): só cria `SyncLinks`, `SyncDocStates` e `SyncPendingDocuments` (FK `RESTRICT` para
+  `Profiles`, com os índices únicos acima). Nenhuma tabela existente muda e nenhum dado é copiado: todo perfil continua com a
+  sincronização desligada. O `Down` só apaga as três tabelas.
 - Criar uma nova migração (sem perda de dados):
 
   ```bash
@@ -494,7 +522,10 @@ sem registros de peso; os do **formato 3** (antes das metas) restauram com exper
 (antes da alimentação) restauram sem alimentos, diário alimentar, refeições favoritas e água; os do **formato 7** (antes dos
 recursos avançados) restauram sem grupos, sem trocas de exercício, com as calculadoras no padrão e sem ciclos; os do **formato 8**
 (antes da fase 7) restauram com o Início padrão e sem lembretes. Depois de restaurar, a agenda dos lembretes é refeita a partir dos
-perfis restaurados. Os backups do antigo app para
+perfis restaurados.
+O estado da sincronização não vai no backup. Restaurar apaga `SyncLinks`, `SyncDocStates` e `SyncPendingDocuments` de todos os
+perfis, e o app tira as chaves das contas do cofre do aparelho: a sincronização fica desligada até a pessoa entrar de novo com a
+chave. Os backups do antigo app para
 computador (removido) usam os mesmos formatos e restauram no celular do mesmo jeito. Testes: `Version_1_backup_is_converted_into_the_same_data_as_the_migrated_database`
 (formato 1, backup gerado pela própria versão 1.0) e `Backups_in_older_formats_still_restore_with_the_data_they_carry`
 (formatos 2 a 8, simulados tirando de um backup atual o que veio depois de cada formato).

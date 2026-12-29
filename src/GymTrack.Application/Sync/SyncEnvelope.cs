@@ -42,6 +42,12 @@ public static class SyncEnvelope
     /// <summary>AES-GCM disponível neste aparelho (sem ele, a sincronização fica indisponível).</summary>
     public static bool IsSupported => AesGcm.IsSupported;
 
+    /// <summary>
+    /// Envelope de um formato mais novo que este app: fica guardado sem abrir e é tentado de novo depois de atualizar o app
+    /// (um envelope corrompido, ao contrário, nunca é aplicado).
+    /// </summary>
+    public static bool IsNewerFormat(ReadOnlySpan<byte> payload) => payload.Length > 0 && payload[0] > FormatVersion;
+
     public static SyncSealedDocument Seal(SyncKeys keys, SyncEnvelopeContent content)
     {
         var docId = keys.DocIdFor(content.Name);

@@ -1,6 +1,7 @@
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Common;
 using GymTrack.Application.Models;
+using GymTrack.Application.Sync;
 using GymTrack.Application.Text;
 using GymTrack.Domain.Common;
 using GymTrack.Domain.Entities;
@@ -17,7 +18,8 @@ public sealed class ProfileService(
     IClock clock,
     IMediaStorage mediaStorage,
     ProfileSession session,
-    SettingsService settings)
+    SettingsService settings,
+    SyncService sync)
 {
     public async Task<IReadOnlyList<ProfileSummary>> ListAsync(CancellationToken ct = default)
     {
@@ -233,7 +235,10 @@ public sealed class ProfileService(
             if (profiles.Count <= 1)
                 throw new DomainException("O último perfil não pode ser excluído. Crie outro perfil antes de excluir este.");
 
-            var files = await uow.InTransactionAsync(c => uow.Profiles.DeleteWithAllDataAsync(id, c), ct);
+            // Um perfil que sincroniza sai da conta depois de apagado (a cópia na conta continua: ela se exclui à parte).
+            IReadOnlyList<string> files = [];
+            await sync.DeleteProfileAsync(id, async () =>
+                files = await uow.InTransactionAsync(c => uow.Profiles.DeleteWithAllDataAsync(id, c), ct), ct);
             await DeleteUnusedFilesAsync(uow, files, ct);
             next = profiles.Where(p => p.Id != id).OrderByDescending(p => p.LastUsedAt ?? p.CreatedAt).FirstOrDefault();
         }

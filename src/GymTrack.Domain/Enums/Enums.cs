@@ -402,3 +402,55 @@ public enum ReportPeriod
     Month = 2,
     Year = 3
 }
+
+/// <summary>Situação do vínculo de um perfil com a conta de sincronização. Gravado no banco: não renumere.</summary>
+public enum SyncLinkStatus
+{
+    Active = 1,
+
+    /// <summary>A conta não existe mais (excluída em outro aparelho ou pela página): a sincronização foi desligada aqui.</summary>
+    AccountGone = 2
+}
+
+/// <summary>
+/// Quem vale quando o mesmo documento existe neste aparelho e na conta, até a primeira leitura completa da conta.
+/// Nada é apagado em nenhum dos casos: o que só existe de um lado passa para o outro. Gravado no banco: não renumere.
+/// </summary>
+public enum SyncJoinMode
+{
+    /// <summary>Vale o maior carimbo (o normal depois da primeira leitura).</summary>
+    Merge = 0,
+
+    /// <summary>"Baixar os dados da conta": vale o que está na conta (celular novo).</summary>
+    KeepAccount = 1,
+
+    /// <summary>"Enviar os dados deste aparelho": vale o que está aqui (por exemplo, depois de restaurar um backup).</summary>
+    KeepDevice = 2
+}
+
+/// <summary>Por que a última sincronização não terminou. Gravado no banco: não renumere.</summary>
+public enum SyncProblem
+{
+    None = 0,
+
+    /// <summary>Sem conexão, ou a conexão caiu ou demorou demais.</summary>
+    Offline = 1,
+
+    /// <summary>O servidor está fora do ar ou com erro (5xx).</summary>
+    ServerUnavailable = 2,
+
+    /// <summary>Pedidos demais em pouco tempo (429).</summary>
+    RateLimited = 3,
+
+    /// <summary>O servidor recusou o pedido (versão do app ou do servidor incompatível).</summary>
+    ServerRefused = 4,
+
+    /// <summary>A chave da conta não está mais no armazenamento seguro deste aparelho.</summary>
+    KeyMissing = 5,
+
+    /// <summary>A cifra (AES-GCM) não existe neste aparelho.</summary>
+    Unsupported = 6,
+
+    /// <summary>Falha inesperada deste aparelho ao ler ou gravar os dados da sincronização.</summary>
+    LocalError = 7
+}

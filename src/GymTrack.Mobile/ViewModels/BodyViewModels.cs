@@ -157,6 +157,9 @@ public sealed partial class WeightEntryViewModel(AppServices services, BodyMeasu
 /// <summary>Todos os registros de peso do perfil, por mês, com a variação em relação ao registro anterior.</summary>
 public sealed partial class WeightHistoryViewModel(AppServices services, BodyMeasurementService body) : BaseViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     public ObservableCollection<WeightGroup> Groups { get; } = [];
 
     [ObservableProperty] public partial string Summary { get; set; } = "";

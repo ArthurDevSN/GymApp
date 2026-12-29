@@ -2,6 +2,7 @@ using GymTrack.Application;
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
+using GymTrack.Application.Sync;
 using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
 using GymTrack.Infrastructure;
@@ -30,29 +31,43 @@ public sealed class TestApp : IAsyncDisposable
 {
     private bool _ownsRoot;
 
-    private TestApp(string root, FakeClock clock, ServiceProvider services, bool ownsRoot)
+    private TestApp(string root, FakeClock clock, ServiceProvider services, bool ownsRoot, ISyncApiClient? syncServer,
+        FakeSecureStore secureStore)
     {
         Root = root;
         Clock = clock;
         Services = services;
         _ownsRoot = ownsRoot;
+        SyncApi = syncServer;
+        SecureStore = secureStore;
     }
 
     public string Root { get; }
     public FakeClock Clock { get; }
     public ServiceProvider Services { get; }
 
+    /// <summary>
+    /// Servidor da sincronização (só quando o teste liga a sincronização no app): o servidor em memória dos testes ou o
+    /// cliente HTTP do app falando com o servidor real.
+    /// </summary>
+    public ISyncApiClient? SyncApi { get; }
+
+    /// <summary>Cofre do aparelho: sobrevive a <see cref="RestartAsync"/>, como no celular.</summary>
+    public FakeSecureStore SecureStore { get; }
+
     public const string DefaultProfileName = "Perfil de teste";
 
     /// <param name="enterProfile">
     /// Como o app ao abrir: entra no último perfil usado; em banco sem perfil, cria o "Perfil de teste" e entra nele.
     /// </param>
+    /// <param name="syncServer">Liga a sincronização no app, com este servidor (sem ele, o app fica sem servidor).</param>
     public static async Task<TestApp> CreateAsync(string? root = null, FakeClock? clock = null, bool ownsRoot = true,
-        bool enterProfile = true)
+        bool enterProfile = true, ISyncApiClient? syncServer = null, FakeSecureStore? secureStore = null)
     {
         root ??= NewRoot();
         clock ??= new FakeClock();
-        var provider = BuildServices(root, clock);
+        secureStore ??= new FakeSecureStore();
+        var provider = BuildServices(root, clock, syncServer, secureStore);
         try
         {
             await provider.GetRequiredService<DatabaseInitializer>().InitializeAsync();
@@ -63,7 +78,7 @@ public sealed class TestApp : IAsyncDisposable
             SqliteConnection.ClearAllPools();
             throw;
         }
-        var app = new TestApp(root, clock, provider, ownsRoot);
+        var app = new TestApp(root, clock, provider, ownsRoot, syncServer, secureStore);
         if (enterProfile) await app.EnterProfileAsync();
         return app;
     }
@@ -71,7 +86,8 @@ public sealed class TestApp : IAsyncDisposable
     public static string NewRoot() => Path.Combine(Path.GetTempPath(), "gymtrack-tests", Guid.NewGuid().ToString("N"));
 
     /// <summary>Container de DI do app sobre a pasta indicada, sem inicializar o banco.</summary>
-    public static ServiceProvider BuildServices(string root, IClock clock)
+    public static ServiceProvider BuildServices(string root, IClock clock, ISyncApiClient? syncServer = null,
+        FakeSecureStore? secureStore = null)
     {
         var options = new StorageOptions
         {
@@ -89,6 +105,15 @@ public sealed class TestApp : IAsyncDisposable
         services.AddSingleton<IHealthDataProvider>(sp => sp.GetRequiredService<FakeHealthDataProvider>());
         services.AddSingleton<FakeInstallation>();
         services.AddSingleton<IAppInstallation>(sp => sp.GetRequiredService<FakeInstallation>());
+        services.AddSingleton<ISecureStore>(secureStore ?? new FakeSecureStore());
+        if (syncServer is not null)
+        {
+            services.AddSingleton(new SyncOptions
+            {
+                ServerUri = new Uri("https://sync.gymtrack.test/"), AppVersion = options.AppVersion, DeviceLabel = "Celular de teste"
+            });
+            services.AddSingleton<ISyncApiClient>(syncServer);
+        }
         return services.BuildServiceProvider();
     }
 
@@ -118,7 +143,7 @@ public sealed class TestApp : IAsyncDisposable
         _ownsRoot = false;
         await Services.DisposeAsync();
         SqliteConnection.ClearAllPools();
-        return await CreateAsync(Root, Clock, ownsRoot: true, enterProfile);
+        return await CreateAsync(Root, Clock, ownsRoot: true, enterProfile, SyncApi, SecureStore);
     }
 
     public T Get<T>() where T : notnull => Services.GetRequiredService<T>();

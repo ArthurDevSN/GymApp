@@ -30,6 +30,9 @@ public sealed record ProgramCardItem(Guid Id, string Name, string Details, strin
 
 public sealed partial class ProgramsViewModel(AppServices services, ProgramService programs, CycleService cycles) : BaseViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     private IReadOnlyList<ProgramSummary> _all = [];
 
     /// <summary>Atalho para a periodização: o ciclo em andamento (ou o próximo planejado), se houver.</summary>

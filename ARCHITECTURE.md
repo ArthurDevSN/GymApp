@@ -369,10 +369,11 @@ Regras, limites e exemplos em [docs/inicio-relatorios-lembretes.md](docs/inicio-
 - **Dados**: migração `AddDashboardAndReminders` (duas colunas anuláveis em `ProfileSettings` e a tabela `Reminders`), backup
   formato 9. Os relatórios, o PDF e os cartões não gravam nada.
 
-### Sincronização entre aparelhos (etapas S1 e S2; o app ainda sem rede)
+### Sincronização entre aparelhos (etapas S1, S2 e S3; servidor ainda não publicado)
 A sincronização é opcional e fica desligada por padrão. O protocolo, os formatos e as regras estão em
-[docs/sincronizacao.md](docs/sincronizacao.md). O app ainda não usa rede, não tem tela de sincronização nem migração nova.
-O servidor existe, mas não foi publicado.
+[docs/sincronizacao.md](docs/sincronizacao.md). O app só sincroniza num build com o endereço do servidor
+(`-p:GymTrackSyncServer=https://…`); sem ele, não tem a tela nem a permissão `INTERNET` no Release. O servidor existe, mas não
+foi publicado.
 
 - **Domain (`Domain/Sync`)**:
   - `SyncDocKind` e `SyncDocName` definem os tipos de documento, a ordem de aplicação e os nomes estáveis. `SyncItemRef`
@@ -411,9 +412,23 @@ O servidor existe, mas não foi publicado.
   - `wwwroot/excluir-conta` é a página de exclusão da conta, sem nada externo.
 
   O servidor não depende da Infrastructure: não abre envelopes nem conhece o banco do app.
+- **App (S3)**:
+  - Domain: `SyncLink`, `SyncDocState` e `SyncPendingDocument` (`Entities/SyncState.cs`, migração `AddSync`, fora do backup);
+    `SyncSchedule` (gatilhos e espera depois de falhas) e `SyncExchangeRules` (detecção e decisão) em `Sync/SyncEngineRules.cs`.
+  - Application: `SyncService` (ligar, sincronizar, aparelhos, desligar, excluir a conta; uma operação por vez) e `SyncEngine`
+    (detecção por hashes, leitura em páginas, aplicação, novas tentativas e envio com versão esperada). `SyncClient.cs` traz
+    `ISyncApiClient`, `SyncApiException`, `SyncSecrets` (chave e token no `ISecureStore`) e `SyncDeviceLabel` (nome do
+    aparelho cifrado). `SyncChangeMarker` avisa que algo foi gravado, para a detecção ao sair do app não ler tudo à toa.
+  - Infrastructure: `Sync/SyncApiClient.cs` é o cliente HTTP do contrato (JSON com geração de código, tempo limite de 90 s,
+    falhas pelo tipo, nunca pela mensagem), e `SyncStateRepository` guarda o estado.
+  - Mobile: `SyncPage` e `SyncViewModel` (Configurações › Sincronização entre aparelhos), `SyncFlow` (gatilhos, lembretes e
+    recarga das telas), `SecureStore` (Keystore no Android, Keychain no iOS) e `KeyClipboard`. A propriedade de build
+    `GymTrackSyncServer` liga tudo isso e a permissão `INTERNET` (`Platforms/Android/SyncPermission.cs`).
+  - A restauração do backup pausa a sincronização (`SyncService.PauseAsync`), apaga o estado e as chaves; a exclusão de um
+    perfil passa por `SyncService.DeleteProfileAsync`, que tira o aparelho da conta.
 - **Próximas etapas**:
-  - S3: migração `AddSync`, motor de sincronização, tela e permissão `INTERNET`.
   - S4: publicação no Neon e no Azure, que depende do dono do projeto.
+  - S5: build Release com o endereço do servidor, Play Console e teste fechado no celular.
 
 ### Recordes pessoais como dado derivado
 `PersonalRecordCalculator` percorre o histórico em ordem cronológica e produz a linha do tempo de recordes
@@ -666,13 +681,30 @@ da última série. A duração desconta o tempo pausado.
   - HKDF com o vetor do RFC 5869 e valores fixos calculados de forma independente;
   - envelope (ida e volta, conteúdo invisível, adulteração, outra conta ou outro documento, limites).
 
+  Motor da sincronização (S3): `SyncEngineTests` liga dois apps de teste a um servidor em memória com as regras do real. Cobre:
+  - ligar e entrar com a chave, nos dois modos de junção;
+  - a edição mais recente vencendo em qualquer ordem, e o carimbo dado ao sair do app;
+  - exclusões, e o que é usado no outro aparelho voltando arquivado;
+  - referência que chega depois e versão de ficha sincronizada contando como usada;
+  - conta excluída, conta recriada e aparelho tirado da lista entrando de novo;
+  - uma conta por perfil, chave errada e sem rede;
+  - chave, token e conteúdo nunca em claro no banco ou no servidor;
+  - backup restaurado, perfil excluído, falhas de rede com espera crescente e conta cheia;
+  - documento de app mais novo e envelope corrompido.
+
+  `SyncServerTests` repete o essencial com o cliente HTTP do app e o servidor real sobre um PostgreSQL de teste (precisa de
+  `GYMTRACK_TEST_PG`): troca completa entre dois aparelhos, chave errada, aparelho tirado da lista, conta excluída e conta
+  cheia. `SyncApiClientTests` confere a leitura de cada resposta do servidor. Nos testes de unidade,
+  `SyncEngineRulesTests` cobre a agenda, a espera, a detecção, a decisão por modo, o endereço do servidor, o nome cifrado do
+  aparelho, o cofre e os textos da tela.
+
 ## Pontos de extensão (preparados)
 
 - `IUnitOfWorkFactory`/repositórios isolam o EF Core.
-- A sincronização entre aparelhos está em construção (docs/sincronizacao.md). Os documentos, a cifra e a aplicação estão
-  prontos (S1); o transporte (servidor S2 e motor S3) usa só `ISyncDocumentStore` e `SyncEnvelope`. Um tipo de dado novo
-  entra como `SyncDocKind` depois dos tipos que ele referencia (o número do enum não é gravado), com documento, leitura,
-  aplicação e testes.
+- A sincronização entre aparelhos (docs/sincronizacao.md) tem os documentos, a cifra e a aplicação (S1), o servidor (S2) e o
+  motor e a tela do app (S3); falta publicar o servidor (S4). O motor usa só `ISyncDocumentStore`, `SyncEnvelope` e
+  `ISyncApiClient`. Um tipo de dado novo entra como `SyncDocKind` depois dos tipos que ele referencia (o número do enum não é
+  gravado), com documento, leitura, aplicação e testes.
 - `IRestTimerPlatform`, `IFileExporter`, `IHealthDataProvider` e `IReminderPlatform` têm implementações para Android e iOS; não há versão
   genérica de reserva (o `MauiProgram` dá erro de compilação em outro alvo). O app é só para celular.
 - `ExerciseMedia` preparado para GIF/vídeo; `ProfileSettings`, `DeviceSettings` e o schema aceitam novas colunas via migrações.

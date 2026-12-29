@@ -4,6 +4,7 @@ using GymTrack.Application.Abstractions;
 using GymTrack.Application.Models;
 using GymTrack.Domain.Analytics;
 using GymTrack.Domain.Entities;
+using GymTrack.Domain.Sync;
 using GymTrack.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -168,6 +169,12 @@ internal sealed class TemplateRepository(GymTrackDbContext db) : ITemplateReposi
 
     public Task<bool> IsVersionUsedAsync(Guid versionId, CancellationToken ct = default) =>
         db.Sessions.AnyAsync(s => s.TemplateVersionId == versionId, ct);
+
+    public Task<bool> IsVersionSyncedAsync(Guid versionId, CancellationToken ct = default)
+    {
+        var name = SyncDocName.Of(SyncDocKind.TemplateVersion, versionId).ToString();
+        return db.SyncDocStates.AnyAsync(s => s.Name == name && s.Version > 0, ct);
+    }
 
     public Task<bool> IsTemplateUsedAsync(Guid templateId, CancellationToken ct = default) =>
         db.Sessions.AnyAsync(s => s.TemplateId == templateId, ct);
@@ -874,6 +881,10 @@ internal sealed class ProfileRepository(GymTrackDbContext db) : IProfileReposito
         var progressPhotoPaths = await db.ProgressPhotos.IgnoreQueryFilters()
             .Where(p => p.ProfileId == profileId).Select(p => p.FilePath).ToListAsync(ct);
 
+        // Estado da sincronização deste aparelho (a cópia na conta não é apagada: outros aparelhos podem usá-la).
+        await db.SyncPendingDocuments.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.SyncDocStates.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
+        await db.SyncLinks.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.PersonalRecords.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.BodyMeasurements.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);
         await db.BodyCircumferences.IgnoreQueryFilters().Where(x => x.ProfileId == profileId).ExecuteDeleteAsync(ct);

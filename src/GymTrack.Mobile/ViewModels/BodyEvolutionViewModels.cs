@@ -46,6 +46,9 @@ public sealed partial class SiteField(CircumferenceSite site) : ObservableObject
 /// <summary>Medidas corporais: situação de cada local, histórico do local escolhido, comparação entre datas e dias registrados.</summary>
 public sealed partial class MeasurementsViewModel(AppServices services, BodyCircumferenceService measurements) : BaseViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     private CircumferenceSite _selected = CircumferenceSite.Waist;
     private List<DateOnly> _days = [];
     private bool _comparing;

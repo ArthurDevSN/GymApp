@@ -103,6 +103,9 @@ public abstract partial class ExerciseListViewModelBase(AppServices services, Ex
 
 public sealed partial class ExercisesViewModel(AppServices services, ExerciseService exercises) : ExerciseListViewModelBase(services, exercises)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     [RelayCommand]
     private Task Open(ExerciseListItem item) => Navigation.GoToAsync(nameof(ExerciseDetailPage), Params(("id", item.Id)));
 

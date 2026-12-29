@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Services;
+using GymTrack.Application.Sync;
 using GymTrack.Application.Text;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
@@ -24,7 +25,9 @@ public sealed partial class SettingsViewModel(
     BackupFlow backups,
     ProfileSession profileSession,
     ProfileFlow profileFlow,
-    NotificationPermissionService notifications) : BaseViewModel(services)
+    NotificationPermissionService notifications,
+    SyncFlow syncFlow,
+    SyncOptions syncOptions) : BaseViewModel(services)
 {
     private static readonly ThemePreference[] Themes = [ThemePreference.Dark, ThemePreference.Light, ThemePreference.System];
     private static readonly int[] RestOptions = [30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
@@ -56,6 +59,12 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty] public partial string LastBackupText { get; set; } = "";
     [ObservableProperty] public partial bool HasSampleData { get; set; }
     [ObservableProperty] public partial bool ShowLoadSample { get; set; }
+
+    /// <summary>A sincronização entre aparelhos existe nesta versão do app e neste aparelho.</summary>
+    public bool IsSyncAvailable => syncFlow.IsAvailable;
+
+    /// <summary>"100% offline" só no build sem sincronização (sem a permissão de internet).</summary>
+    public string PrivacyRowText => syncOptions.IsConfigured ? "Privacidade" : "Privacidade · 100% offline";
 
     public string VersionText => $"GymTrack {AppInfo.Current.VersionString} (build {AppInfo.Current.BuildString})";
 
@@ -240,11 +249,19 @@ public sealed partial class SettingsViewModel(
         "Exercícios sem imagem livre verificada usam placeholders próprios do GymTrack. Imagens importadas por você pertencem a você.");
 
     [RelayCommand]
-    private Task ShowPrivacy() => Dialogs.AlertAsync("Privacidade",
-        "O GymTrack funciona 100% offline: não exige cadastro, login, assinatura ou internet, e não possui telemetria nem publicidade. " +
-        "O aplicativo nem solicita permissão de acesso à internet. Seus dados ficam apenas neste aparelho e só saem dele quando você exporta um backup ou CSV. " +
-        "Dados de saúde só são lidos se você ligar a integração em Evolução › Atividade › Integrações, e só as categorias que você escolher. " +
-        "Os lembretes são opcionais e agendados no próprio aparelho, sem nenhum servidor.");
+    private Task OpenSync() => Navigation.GoToAsync(nameof(SyncPage));
+
+    [RelayCommand]
+    private Task ShowPrivacy() => Dialogs.AlertAsync("Privacidade", syncOptions.IsConfigured
+        ? "O GymTrack funciona por inteiro sem internet: não exige cadastro, login nem assinatura, e não possui telemetria nem publicidade. " +
+          "Seus dados ficam neste aparelho e só saem dele quando você exporta um backup ou CSV, ou quando liga a sincronização entre aparelhos num perfil.\n\n" +
+          SyncText.Privacy + "\n\n" +
+          "Dados de saúde só são lidos se você ligar a integração em Evolução › Atividade › Integrações, e só as categorias que você escolher. " +
+          "Os lembretes são opcionais e agendados no próprio aparelho, sem nenhum servidor."
+        : "O GymTrack funciona 100% offline: não exige cadastro, login, assinatura ou internet, e não possui telemetria nem publicidade. " +
+          "O aplicativo nem solicita permissão de acesso à internet. Seus dados ficam apenas neste aparelho e só saem dele quando você exporta um backup ou CSV. " +
+          "Dados de saúde só são lidos se você ligar a integração em Evolução › Atividade › Integrações, e só as categorias que você escolher. " +
+          "Os lembretes são opcionais e agendados no próprio aparelho, sem nenhum servidor.");
 }
 
 public sealed partial class ImageViewerViewModel(AppServices services) : BaseViewModel(services), IQueryAttributable

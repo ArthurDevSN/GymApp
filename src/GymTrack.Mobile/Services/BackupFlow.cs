@@ -1,5 +1,7 @@
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Services;
+using GymTrack.Application.Sync;
+using GymTrack.Application.Text;
 
 namespace GymTrack.Mobile.Services;
 
@@ -13,7 +15,8 @@ public sealed class BackupFlow(
     ShareService share,
     IDialogService dialogs,
     ProfileService profiles,
-    RestTimerService timer)
+    RestTimerService timer,
+    SyncService sync)
 {
     /// <summary>Gera o backup e oferece salvar no aparelho ou compartilhar. Falso se a pessoa desistiu.</summary>
     public async Task<bool> ExportAsync()
@@ -93,11 +96,14 @@ public sealed class BackupFlow(
                 $"• {info.BodyMeasurements} registro(s) de peso, {info.MeasurementDays} dia(s) de medidas e {info.ProgressPhotos} foto(s) de evolução\n" +
                 $"• {info.ActivityDays} dia(s) de atividade e {info.ActivitySessions} atividade(s) física(s)\n" +
                 $"• {info.FoodDays} dia(s) de alimentação, {info.CustomFoods} alimento(s) personalizado(s) e {info.WaterDays} dia(s) de hidratação\n\n" +
-                replaced;
+                replaced +
+                (sync.IsAvailable ? "\n\n" + SyncText.RestoreNote : "");
             if (!await dialogs.ConfirmAsync("Restaurar backup?", message, "Restaurar", "Cancelar")) return false;
 
             timer.Cancel();
-            await backup.RestoreAsync(local);
+            // Nenhuma sincronização roda durante a restauração; ela desliga a sincronização de todos os perfis.
+            await using (await sync.PauseAsync())
+                await backup.RestoreAsync(local);
             return true;
         }
         finally

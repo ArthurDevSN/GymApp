@@ -1,7 +1,8 @@
 # GymTrack — Gerenciador Pessoal de Treinos
 
 Aplicativo Android e iOS (.NET MAUI) para gerenciar programas de musculação, executar treinos registrando cada série,
-acompanhar a evolução e guardar **anos de histórico** com segurança — 100% offline.
+acompanhar a evolução e guardar **anos de histórico** com segurança — 100% offline. A sincronização opcional entre aparelhos,
+cifrada de ponta a ponta, só existe num build com o endereço do servidor, que ainda não foi publicado.
 Feito só para celular: o Android vem primeiro e o iOS continua compatível. A antiga versão para computador foi
 descontinuada — veja [Quem usava o app para computador](#quem-usava-o-app-para-computador).
 
@@ -128,7 +129,12 @@ descontinuada — veja [Quem usava o app para computador](#quem-usava-o-app-para
   exportação CSV dos treinos, do peso, da atividade diária, do diário alimentar e da água do perfil em uso.
 - **Configurações** (de cada perfil): tema dourado em modo escuro (padrão), claro ou seguindo o sistema, kg ou lb, descanso padrão, incremento de carga, início da semana,
   RPE/RIR, tela ligada, cronômetro, som, vibração, notificações, feedback tátil, tela inicial e lembretes; dados de exemplo num perfil de exemplo próprio, removível por inteiro.
-- **Privacidade**: sem cadastro, login, internet, telemetria ou publicidade — o APK nem solicita permissão de internet;
+- **Sincronização entre aparelhos** (opcional, desligada por padrão, só no build com servidor): o mesmo perfil em mais de um
+  celular, com uma conta que é só uma chave (sem e-mail, senha ou login) e os dados cifrados no aparelho antes de sair. O
+  servidor guarda só o que não consegue ler. A sincronização roda ao abrir o app, ao terminar um treino e no botão
+  "Sincronizar agora"; dá para ver os aparelhos, desligar e excluir a conta. Veja [docs/sincronizacao.md](docs/sincronizacao.md).
+- **Privacidade**: sem cadastro, login, telemetria ou publicidade. O build padrão não usa internet: o APK nem solicita a
+  permissão. No build com sincronização, a rede serve só para ela, e só depois que você a liga num perfil;
   no iOS a única permissão com aviso é a galeria de fotos (exercícios personalizados), além das notificações do cronômetro
   e dos lembretes. No Android, os lembretes usam alarmes comuns (sem a permissão de alarme exato) e a permissão de reagendar
   depois de religar o aparelho.
@@ -147,7 +153,7 @@ GymTrack.sln
 │   └── GymTrack.Server            Servidor da sincronização (ASP.NET Core + PostgreSQL), fora do app; ainda não publicado
 ├── tests/
 │   ├── GymTrack.UnitTests         Regras de domínio, validação, formatação, comparação
-│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup, relatórios, lembretes
+│   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup, relatórios, lembretes, sincronização
 │   └── GymTrack.Server.Tests      Servidor contra um PostgreSQL local, e o cálculo da página de exclusão de conta em Node
 ├── tools/                         Scripts de build do APK (PowerShell e bash) e gerador dos GIFs dos exercícios
 ├── docs/integracoes-saude.md      Health Connect, HealthKit (pendente), Samsung Health, CSV e requisitos da Google Play
@@ -155,7 +161,7 @@ GymTrack.sln
 ├── docs/recursos-avancados.md     Bi-sets e supersets, troca de exercício, aquecimento, anilhas e periodização
 ├── docs/inicio-relatorios-lembretes.md  Início configurável, relatórios (PDF e CSV), lembretes e acessibilidade
 ├── docs/publicacao-google-play.md Passo a passo para publicar na Google Play (não executado)
-├── docs/sincronizacao.md          Sincronização opcional entre aparelhos: documentos, cifra e servidor (em construção)
+├── docs/sincronizacao.md          Sincronização opcional entre aparelhos: documentos, cifra, servidor e motor do app
 └── docs/licenses/                 Licenças das fontes, ícones e bibliotecas
 ```
 
@@ -186,7 +192,8 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e [RO
 # Testes (não exigem Android)
 dotnet test tests/GymTrack.UnitTests
 dotnet test tests/GymTrack.IntegrationTests
-# Servidor da sincronização: precisa de um PostgreSQL 15+ (veja docs/sincronizacao.md, seção 11)
+# Servidor da sincronização: precisa de um PostgreSQL 15+ (veja docs/sincronizacao.md, seção 11). Com a variável, os testes
+# de integração também ligam dois aparelhos de teste ao servidor real.
 GYMTRACK_TEST_PG='Host=localhost;Username=…;Password=…;Database=postgres' dotnet test tests/GymTrack.Server.Tests
 
 # Rodar em um aparelho/emulador conectado (Debug)
@@ -248,6 +255,16 @@ dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:AndroidKeySt
 
 Para a **Google Play** (pacote AAB, chave de upload, declaração de apps de saúde, Segurança dos dados e teste fechado), veja
 [docs/publicacao-google-play.md](docs/publicacao-google-play.md). O app ainda não foi publicado.
+
+**Build com sincronização.** Sem nada a mais, o APK é 100% offline. Para incluir a sincronização entre aparelhos, passe o
+endereço do servidor (só `https://`, na raiz) a qualquer um dos comandos acima:
+
+```bash
+dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:GymTrackSyncServer=https://sync.exemplo.com.br/
+```
+
+Esse build pede a permissão de internet e mostra a tela de sincronização. Ele só serve depois que um servidor for publicado
+(etapa S4, [docs/sincronizacao.md](docs/sincronizacao.md)).
 
 ### Instalar no aparelho
 

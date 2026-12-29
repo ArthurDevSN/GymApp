@@ -92,6 +92,9 @@ public sealed partial class SessionGroup(string title, IEnumerable<SessionCardIt
 public sealed partial class HistoryViewModel(AppServices services, HistoryService history)
     : BaseViewModel(services), IQueryAttributable
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     private static readonly (string Label, int Days)[] Periods =
         [("Todo o período", 0), ("Últimos 7 dias", 7), ("Últimos 30 dias", 30), ("Últimos 90 dias", 90), ("Últimos 6 meses", 182), ("Último ano", 365)];
 

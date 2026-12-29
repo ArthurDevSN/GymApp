@@ -199,6 +199,9 @@ public abstract partial class NutritionDayViewModel(AppServices services) : Base
 public sealed partial class FoodDiaryViewModel(AppServices services, NutritionService nutrition, HydrationService hydration, FoodService foods)
     : NutritionDayViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     [ObservableProperty] public partial string CaloriesText { get; set; } = "";
     [ObservableProperty] public partial string CaloriesGoalText { get; set; } = "";
     [ObservableProperty] public partial bool HasCalorieGoal { get; set; }
@@ -949,6 +952,9 @@ public sealed partial class NutritionDetailsViewModel(AppServices services, Nutr
 /// <summary>Água do dia: total e meta, registro rápido, correção dos registros e os 30 dias até o dia escolhido.</summary>
 public sealed partial class HydrationViewModel(AppServices services, HydrationService hydration) : NutritionDayViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     private WaterEntryRow? _editing;
 
     public IReadOnlyList<QuickWaterItem> QuickAmounts { get; } =

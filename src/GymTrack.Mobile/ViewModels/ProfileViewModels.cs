@@ -179,7 +179,8 @@ public sealed partial class ProfileEditViewModel(
     ProfileFlow flow,
     BackupFlow backups,
     ImagePickerService picker,
-    BodyMeasurementService body) : BaseViewModel(services), IQueryAttributable
+    BodyMeasurementService body,
+    SyncFlow sync) : BaseViewModel(services), IQueryAttributable
 {
     private static readonly BiologicalSex[] Sexes = [BiologicalSex.NotInformed, BiologicalSex.Female, BiologicalSex.Male];
 
@@ -513,7 +514,7 @@ public sealed partial class ProfileEditViewModel(
         if (choice is null || (choice == backupFirst && !await backups.ExportAsync())) return;
 
         var counts = await profiles.CountDataAsync(id);
-        DeleteSummary = OverviewText.DeleteSummary(counts);
+        DeleteSummary = OverviewText.DeleteSummary(counts) + (sync.IsAvailable ? "\n\n" + SyncText.DeleteProfileNote : "");
         DeleteNameHint = $"Digite “{_savedName}” para confirmar";
         DeleteName = DeletePin = "";
         IsPinFormVisible = false;

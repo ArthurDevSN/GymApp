@@ -276,7 +276,7 @@ O GymTrack passa a ser desenvolvido só para celular: o Android vem primeiro e o
   os testes rodam sem as cargas de trabalho do MAUI); a normalização de caminhos com barra invertida, para backups antigos; e o
   `UnavailableHealthDataProvider` (Android 10 a 13 e iOS).
 
-## Sincronização entre aparelhos (opcional) — etapas S1 e S2 entregues; o app ainda sem rede
+## Sincronização entre aparelhos (opcional) — etapas S1, S2 e S3 entregues; servidor ainda não publicado
 
 O objetivo é usar o mesmo perfil em mais de um celular. A sincronização fica desligada por padrão, a conta é só uma chave (sem
 e-mail nem senha) e tudo é cifrado de ponta a ponta. As decisões D17 a D22 foram aprovadas, e o protocolo está em
@@ -284,10 +284,10 @@ e-mail nem senha) e tudo é cifrado de ponta a ponta. As decisões D17 a D22 for
 
 | Etapa | Entrega | Situação |
 |---|---|---|
-| S0 | Decisões, CLAUDE.md e documentação | Entregue com a S1 (os textos de privacidade mudam na S3) |
+| S0 | Decisões, CLAUDE.md e documentação | Entregue com a S1 (os textos de privacidade mudaram na S3) |
 | S1 | Regras, documentos, chave da conta, cifra e aplicação no SQLite, sem rede | **Entregue** |
 | S2 | Servidor `src/GymTrack.Server` (ASP.NET Core e Postgres), testado contra um Postgres local | **Entregue**, sem publicação |
-| S3 | Migração `AddSync`, motor de sincronização, tela, permissão `INTERNET` e textos de privacidade | A fazer |
+| S3 | Migração `AddSync`, motor de sincronização, tela, permissão `INTERNET` e textos de privacidade | **Entregue**; só liga num build com o endereço do servidor |
 | S4 | Neon (São Paulo), Azure F1 (Brazil South), publicação da API, página de exclusão e política de privacidade | Precisa do dono do projeto |
 | S5 | Build Release, Play Console e teste fechado no celular | Precisa do dono do projeto |
 
@@ -322,11 +322,36 @@ e-mail nem senha) e tudo é cifrado de ponta a ponta. As decisões D17 a D22 for
   não sai dele. Contas sem acesso por 365 dias são excluídas sozinhas.
 - **Testes.** 49 casos contra um PostgreSQL local, um deles no Kestrel de verdade, e 4 em Node para o cálculo da página.
 
+**O que a S3 entregou** (detalhes na seção 12 de docs/sincronizacao.md):
+- **Estado.** A migração `AddSync` cria o vínculo do perfil com a conta, o estado de cada documento e os recebidos que esperam.
+  As três tabelas são do perfil e ficam fora do backup. A chave e o token ficam no armazenamento seguro do sistema.
+- **Motor.** Detecta as mudanças por hashes, lê a conta em páginas, decide pelo carimbo (ou pelo lado escolhido até a
+  primeira leitura completa) e envia com a versão esperada. Também:
+  - tenta de novo o que espera outro dado;
+  - publica de novo o que ficou em uso;
+  - recomeça se a conta foi recriada;
+  - avisa quando a conta enche;
+  - espera mais a cada falha seguida e respeita o `Retry-After`.
+- **Tela.** Em Configurações › Sincronização entre aparelhos:
+  - criar uma conta ou entrar com a chave, escolhendo qual lado vale;
+  - ver e copiar a chave;
+  - "Sincronizar agora", com o estado;
+  - aparelhos e espaço;
+  - desligar e excluir a conta.
+- **Gatilhos.** Abrir o app (no máximo a cada 30 minutos), terminar um treino e o botão. Nada roda com o app fechado.
+- **Build.** `-p:GymTrackSyncServer=https://…` liga a sincronização e a permissão `INTERNET`. Sem a propriedade, o app continua
+  100% offline, e os textos de privacidade dizem isso.
+- **Testes.** 43 casos de unidade, 22 de integração com dois aparelhos e um servidor em memória, e 8 com o cliente HTTP do app,
+  3 deles contra o servidor real num PostgreSQL local.
+
 **Pendências conhecidas:**
-- O AES-GCM ainda precisa ser executado num Android e num iPhone reais.
+- O AES-GCM, o armazenamento seguro e a tela ainda precisam ser executados num Android e num iPhone reais. O iOS não foi
+  compilado neste ambiente.
 - Fotos e dados de plataformas de saúde ficam para depois (D21).
 - O servidor ainda não foi publicado nem executado no Neon e no Azure (S4). O prazo de 365 dias para contas abandonadas
   precisa entrar na política de privacidade (D16).
+- Antes de publicar no iOS, o dono do projeto precisa rever a declaração de criptografia para exportação
+  (`ITSAppUsesNonExemptEncryption`), porque o app passou a cifrar dados de ponta a ponta.
 
 ## Próximas etapas da evolução (plano aprovado)
 

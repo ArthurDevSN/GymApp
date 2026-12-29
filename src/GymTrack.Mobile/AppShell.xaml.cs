@@ -36,7 +36,7 @@ public partial class AppShell : Shell
                      typeof(FoodDiaryPage), typeof(FoodsPage), typeof(FoodEditPage), typeof(FoodEntryPage), typeof(MealsPage),
                      typeof(NutritionDetailsPage), typeof(HydrationPage), typeof(EnergyBalancePage), typeof(RecoveryPage),
                      typeof(ExerciseSubstitutePage), typeof(CalculatorsPage), typeof(CyclesPage), typeof(CycleDetailPage), typeof(CycleEditPage),
-                     typeof(HomeCustomizePage), typeof(ReportsPage), typeof(RemindersPage)
+                     typeof(HomeCustomizePage), typeof(ReportsPage), typeof(RemindersPage), typeof(SyncPage)
                  })
             Routing.RegisterRoute(page.Name, page);
     }

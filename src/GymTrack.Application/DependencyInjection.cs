@@ -1,6 +1,8 @@
 using GymTrack.Application.Abstractions;
 using GymTrack.Application.Services;
+using GymTrack.Application.Sync;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace GymTrack.Application;
 
@@ -40,6 +42,11 @@ public static class DependencyInjection
         services.AddSingleton<EnergyService>();
         // Depende da plataforma de saúde (IHealthDataProvider) e da instalação (IAppInstallation), registradas por cada app.
         services.AddSingleton<HealthSyncService>();
+        // Sincronização: sem servidor configurado pelo app (SyncOptions), fica indisponível. O cofre da chave (ISecureStore)
+        // é de cada sistema.
+        services.TryAddSingleton(new SyncOptions());
+        services.AddSingleton<SyncSecrets>();
+        services.AddSingleton<SyncService>();
         return services;
     }
 }

@@ -29,6 +29,26 @@
     <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
+  <!--
+    Sincronização entre aparelhos (opcional, docs/sincronizacao.md): só existe no build que informa o servidor, por exemplo
+    dotnet publish ... -p:GymTrackSyncServer=https://servidor.exemplo/ . O endereço vai para os metadados do app (lido em
+    MauiProgram) e liga GYMTRACK_SYNC, que acrescenta a permissão INTERNET no Android (Platforms/Android/SyncPermission.cs).
+    Sem a propriedade, a tela da sincronização não aparece e o app não pede acesso à internet.
+  -->
+  <PropertyGroup Condition="'$(GymTrackSyncServer)' != ''">
+    <DefineConstants>$(DefineConstants);GYMTRACK_SYNC</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GymTrackSyncServer)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>GymTrackSyncServer</_Parameter1>
+      <_Parameter2>$(GymTrackSyncServer)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <Target Name="GymTrackCheckSyncServer" BeforeTargets="BeforeBuild" Condition="'$(GymTrackSyncServer)' != ''">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(GymTrackSyncServer)', '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$'))"
+           Text="GymTrackSyncServer precisa ser um endereço https:// na raiz, sem caminho (ex.: https://sync.exemplo.com.br/)." />
+  </Target>
+
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <!--

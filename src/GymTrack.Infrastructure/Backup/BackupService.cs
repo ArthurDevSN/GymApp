@@ -8,6 +8,7 @@ using GymTrack.Application.Abstractions;
 using GymTrack.Application.Common;
 using GymTrack.Application.Models;
 using GymTrack.Application.Services;
+using GymTrack.Application.Sync;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
@@ -170,7 +171,8 @@ public sealed class BackupService(
     IClock clock,
     ExerciseLibrarySeeder seeder,
     PersonalRecordService personalRecords,
-    SettingsService settings) : IBackupService
+    SettingsService settings,
+    SyncSecrets syncSecrets) : IBackupService
 {
     public const string FormatName = "GymTrack.Backup";
     /// <summary>
@@ -323,6 +325,11 @@ public sealed class BackupService(
             await using (var db = (await factory.CreateDbContextAsync(ct)).ForAllProfiles())
             {
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                // A sincronização fica fora do backup (exceção à invariante 7): restaurar a desliga em todos os perfis.
+                // Ao religar, a pessoa escolhe se valem os dados do aparelho ou os da conta (docs/sincronizacao.md).
+                await db.SyncPendingDocuments.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.SyncDocStates.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+                await db.SyncLinks.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.PersonalRecords.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.BodyMeasurements.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
                 await db.BodyCircumferences.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
@@ -389,6 +396,7 @@ public sealed class BackupService(
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
             }
+            await ForgetSyncKeysAsync();
 
             // 5) Troca a pasta de mídias do usuário pela do backup.
             SwapUserMedia(staging);
@@ -403,6 +411,22 @@ public sealed class BackupService(
             await seeder.SeedAsync(db, ct);
         await personalRecords.RebuildAllProfilesAsync(ct);
         settings.Invalidate();
+    }
+
+    /// <summary>
+    /// A sincronização desligada pela restauração não deixa a chave das contas no cofre do aparelho. Falhar aqui não
+    /// desfaz a restauração: a chave que sobrar não é usada (nenhum vínculo aponta para ela).
+    /// </summary>
+    private async Task ForgetSyncKeysAsync()
+    {
+        try
+        {
+            await syncSecrets.RemoveAllAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Sincronização: chaves não removidas do cofre ({ex.GetType().Name}).");
+        }
     }
 
     private async Task<(BackupManifest Manifest, BackupData Data, IReadOnlyList<string> MediaEntries)> ReadAndValidateAsync(string filePath, CancellationToken ct)

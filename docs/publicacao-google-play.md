@@ -4,12 +4,12 @@ Guia de referência para quando o dono do projeto decidir publicar. **Nenhum des
 desenvolvedor (paga), publicar a política de privacidade e enviar o app são decisões dele. As regras foram conferidas nas páginas
 oficiais em 20/12/2026 e mudam com frequência: confira cada link antes de seguir.
 
-Este guia vale para o app como ele é hoje (offline, sem conta e sem servidor). Um servidor ou login mudaria a permissão
-`INTERNET`, o formulário de Segurança dos dados e a política de privacidade.
+As seções 1 a 6 valem para o **build padrão**: offline, sem conta e sem servidor.
 
-O servidor da sincronização opcional já existe no repositório (etapa S2, [sincronizacao.md](sincronizacao.md)), mas o app
-ainda não o usa e ele não foi publicado. Quando a sincronização entrar no app (S3), este guia muda. A página de exclusão de
-conta que a Google Play exige é a `/excluir-conta/` do próprio servidor.
+A sincronização opcional entre aparelhos já existe no repositório. O servidor é a etapa S2 e a parte do app é a S3
+([sincronizacao.md](sincronizacao.md)). Ela só entra num build feito com o endereço de um servidor publicado. Nenhum servidor
+foi publicado ainda (S4). Esse build muda a permissão `INTERNET`, a Segurança dos dados, a exclusão de conta e a política de
+privacidade: veja a seção 7.
 
 ## 1. Antes de começar
 
@@ -64,8 +64,9 @@ dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release \
 Saída: `src/GymTrack.Mobile/bin/Release/net10.0-android/publish/com.gymtrack.app-Signed.aab`. O comando foi conferido em
 21/12/2026 com uma chave descartável (depois apagada): gerou o AAB assinado, com cerca de 64 MB, bibliotecas arm64 e x86_64,
 código de versão 2 e sem a permissão `INTERNET`.
-Antes de enviar, confira em `src/GymTrack.Mobile/obj/Release/net10.0-android/android/AndroidManifest.xml` que não há
-`android.permission.INTERNET` (o build Debug tem, por causa do depurador; o Release não pode ter).
+Antes de enviar o build padrão, confira em `src/GymTrack.Mobile/obj/Release/net10.0-android/android/AndroidManifest.xml` que
+não há `android.permission.INTERNET`. O build Debug sempre tem, por causa do depurador. O Release só pode ter no build com
+sincronização (seção 7).
 <https://learn.microsoft.com/dotnet/maui/android/deployment/publish-cli>
 
 ## 4. Ficha da loja e conteúdo do app
@@ -79,7 +80,7 @@ Na Play Console, em **Ficha da loja principal** e **Conteúdo do app**:
 - **Classificação do conteúdo** (questionário), **público-alvo** (o app não é voltado a crianças), **anúncios** (não tem) e
   **acesso ao app** (tudo funciona sem login; o PIN é opcional e criado pela própria pessoa).
 - **Segurança dos dados**: o formulário é obrigatório mesmo para apps que não coletam nada. Dados processados só no aparelho não
-  contam como coletados; o GymTrack não envia nada a servidores (não tem internet). Exportações que a própria pessoa faz para um
+  contam como coletados; o build padrão do GymTrack não envia nada a servidores (não tem internet). Exportações que a própria pessoa faz para um
   app que ela escolhe (backup, CSV) são ação dela; confira as definições de "coleta" e "compartilhamento" na página oficial antes
   de responder. <https://support.google.com/googleplay/android-developer/answer/10787469>
 - **Apps de saúde** (declaração exigida de quem lê o Health Connect): categorias de atividade e condicionamento físico e, desde a
@@ -131,3 +132,65 @@ Na Play Console, em **Ficha da loja principal** e **Conteúdo do app**:
   política. Mudou o que sai do aparelho? Atualize a Segurança dos dados.
 - Migrações do banco continuam preservando os dados de quem atualiza (veja DATABASE.md); faça um backup antes de testar uma
   versão nova no seu próprio aparelho.
+
+## 7. Build com sincronização (depois da S4)
+
+Só depois de publicar o servidor (etapa S4, que depende do dono do projeto). As regras abaixo foram conferidas em 29/12/2026.
+
+**Build.** Acrescente o endereço do servidor ao comando da seção 3. Só a raiz de um endereço `https://` é aceita:
+
+```bash
+dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release \
+  -p:GymTrackSyncServer=https://sync.exemplo.com.br/ \
+  -p:AndroidPackageFormats=aab …   # o resto como na seção 3
+```
+
+No manifesto do Release (`obj/Release/net10.0-android/android/AndroidManifest.xml`), `android.permission.INTERNET` tem de
+aparecer. É a única permissão nova.
+
+**Segurança dos dados.** Segundo a página oficial, dados enviados para fora do aparelho que só quem envia e quem recebe
+consegue ler, por causa da criptografia de ponta a ponta, não precisam ser declarados como coletados. A condição é que
+ninguém no caminho, nem o desenvolvedor, tenha as chaves.
+<https://support.google.com/googleplay/android-developer/answer/10787469>
+
+No GymTrack:
+- o conteúdo sincronizado (perfil, treinos, corpo, alimentação, água) sai cifrado com a chave da conta, que fica só com a
+  pessoa: o servidor não consegue ler;
+- o nome do aparelho também vai cifrado.
+
+O servidor vê, sem cifra:
+- o identificador da conta, derivado da chave;
+- os aparelhos da conta, com as datas de entrada e do último acesso;
+- o tamanho e a versão de cada documento.
+
+A hospedagem (Azure e Neon) pode registrar endereços IP, mesmo que o servidor não os grave. O dono do projeto precisa decidir
+se algo disso entra no formulário, como identificador do aparelho ou atividade no app, confirmando as definições na página
+oficial.
+
+Responda **sim** para "os dados são criptografados em trânsito": o servidor só aceita HTTPS.
+
+**Exclusão de conta.** A Google Play exige que um app que permite criar conta ofereça a exclusão dentro do app e por um link
+na web. O GymTrack tem os dois:
+- "Excluir a conta" na tela de sincronização;
+- a página `/excluir-conta/` do servidor, que funciona só com a chave.
+
+A página cita o nome do app e precisa abrir sem erro, como a regra pede. Informe o link no campo próprio do Play Console e
+na seção de Segurança dos dados. A exclusão é de verdade: o servidor apaga a conta e tudo o que ela guarda. Se algo ficar
+guardado depois, como registros da hospedagem, a política de privacidade precisa dizer o quê e por quanto tempo.
+<https://support.google.com/googleplay/android-developer/answer/13327111>
+
+**Política de privacidade.** Acrescente:
+- o que sincroniza e o que fica no aparelho (tabela da seção 3 de sincronizacao.md);
+- a cifra de ponta a ponta e o fato de que a chave fica só com a pessoa;
+- onde ficam o servidor e o banco (D20);
+- a exclusão automática de contas sem acesso por 365 dias;
+- como excluir a conta no app e pela página.
+
+**Acesso ao app.** Continua sem login: a sincronização é opcional e a conta é só uma chave. Diga isso na resposta de "acesso
+ao app".
+
+**Teste fechado.** Sincronize dois aparelhos de verdade e confira:
+- a primeira junção, nos dois modos;
+- a edição feita sem rede;
+- tirar um aparelho da lista;
+- excluir a conta pelo app e pela página.

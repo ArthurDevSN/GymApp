@@ -4,7 +4,10 @@ A sincronização vai permitir usar o mesmo perfil em mais de um celular. Ela é
 GymTrack continua funcionando por inteiro sem internet e sem conta. Os dados saem do celular **cifrados de ponta a ponta**.
 O servidor guarda apenas bytes que não consegue ler; o próprio aparelho é a cópia principal.
 
-**Situação atual: as etapas S1 e S2 foram entregues, e o app ainda não usa rede.**
+**Situação atual: as etapas S1, S2 e S3 foram entregues, mas nenhum servidor foi publicado (S4).** Por isso, o app de
+hoje ainda não sincroniza com ninguém: a sincronização só aparece num build feito com o endereço de um servidor
+(`-p:GymTrackSyncServer=https://…`, seção 12). Sem esse endereço, o app não tem a tela de sincronização nem a permissão
+`INTERNET` no Release, e continua 100% offline.
 
 A S1 contém:
 - as regras de sincronização;
@@ -15,8 +18,11 @@ A S1 contém:
 A S2 contém o servidor (seção 11). Ele é uma API sem interface, com a página de exclusão de conta, e foi testado só contra
 um PostgreSQL local. **Ainda não foi publicado**: isso é a S4 e depende do dono do projeto.
 
-O app ainda não envia nada, não tem a permissão `INTERNET` nem uma tela de sincronização. Os textos de privacidade continuam
-valendo como estão e só mudam na S3, quando a rede entrar.
+A S3 contém a parte do app (seção 12):
+- a migração `AddSync`, com o estado da sincronização de cada perfil;
+- o motor, que detecta, recebe, aplica e envia;
+- o cliente HTTP do contrato da S2 e a guarda da chave no armazenamento seguro do sistema;
+- a tela de sincronização, os gatilhos, a permissão `INTERNET` (só no build com servidor) e os textos de privacidade.
 
 **Onde fica o código:**
 - regras puras: `Domain/Sync/SyncDocuments.cs` (tipos e nomes), `Domain/Sync/SyncClock.cs` (relógio) e
@@ -27,12 +33,19 @@ valendo como estão e só mudam na S3, quando a rede entrar.
 - leitura e aplicação: `Infrastructure/Sync/SyncDocs.cs` (formato), `Infrastructure/Sync/SyncDocumentStore.cs` (leitura) e
   `Infrastructure/Sync/SyncDocumentStore.Apply.cs` (aplicação);
 - contrato da API, usado pelo app e pelo servidor: `Application/Sync/SyncApi.cs`;
-- servidor: `src/GymTrack.Server`, com a página de exclusão em `wwwroot/excluir-conta`.
+- servidor: `src/GymTrack.Server`, com a página de exclusão em `wwwroot/excluir-conta`;
+- motor e serviço do app: `Domain/Sync/SyncEngineRules.cs`, `Application/Sync/SyncEngine.cs`, `Application/Sync/SyncService.cs`
+  e `Application/Sync/SyncClient.cs`; o cliente HTTP em `Infrastructure/Sync/SyncApiClient.cs`; a tela e os gatilhos em
+  `Mobile/Views/SyncPage.xaml`, `Mobile/ViewModels/SyncViewModels.cs` e `Mobile/Services/SyncServices.cs`.
 
 **Testes:**
 - `tests/GymTrack.UnitTests/SyncTests.cs` e `tests/GymTrack.IntegrationTests/SyncDocumentTests.cs`. Os testes de
   integração usam dois apps de teste, cada um com o seu banco, como se fossem dois aparelhos da mesma conta.
 - `tests/GymTrack.Server.Tests`, para o servidor (seção 11).
+- `tests/GymTrack.UnitTests/SyncEngineRulesTests.cs` e `tests/GymTrack.IntegrationTests/SyncEngineTests.cs`, para o motor
+  com um servidor em memória que segue as regras do real. `tests/GymTrack.IntegrationTests/SyncServerTests.cs` liga dois
+  aparelhos de teste ao servidor real, sobre um PostgreSQL de teste (precisa de `GYMTRACK_TEST_PG`, como os testes do
+  servidor), e confere o cliente HTTP com respostas fabricadas.
 
 ## 1. Decisões aprovadas
 
@@ -49,10 +62,10 @@ valendo como estão e só mudam na S3, quando a rede entrar.
 
 | Etapa | Entrega | Situação |
 |---|---|---|
-| S0 | Decisões aprovadas; CLAUDE.md e documentação atualizados | Entregue com a S1. Os textos de privacidade mudam na S3. |
+| S0 | Decisões aprovadas; CLAUDE.md e documentação atualizados | Entregue com a S1. Os textos de privacidade mudaram na S3. |
 | S1 | Regras, conversão dos dados, chave e cifra, ainda sem rede, com testes | **Entregue** |
 | S2 | Servidor `src/GymTrack.Server` (ASP.NET Core, EF Core com Npgsql), testado contra um Postgres local | **Entregue**, sem publicação |
-| S3 | Parte do app: migração `AddSync`, motor de sincronização, tela, permissão `INTERNET` e textos de privacidade | A fazer |
+| S3 | Parte do app: migração `AddSync`, motor de sincronização, tela, permissão `INTERNET` e textos de privacidade | **Entregue**. Só liga num build com o endereço do servidor. |
 | S4 | Neon e Azure, publicação da API, página de exclusão de conta e política de privacidade | Depende do dono do projeto |
 | S5 | Build Release, Play Console e teste fechado no celular | Depende do dono do projeto |
 
@@ -200,8 +213,8 @@ celular real (S5).
 
 ## 7. Aplicação dos documentos recebidos
 
-`ISyncDocumentStore.ApplyAsync` grava os documentos que já venceram a comparação de carimbos. Na S1, todo documento recebido
-vence. Na S3, quem decide é o relógio da seção 8.
+`ISyncDocumentStore.ApplyAsync` grava os documentos que já venceram a comparação de carimbos. Quem decide é o motor
+(seção 12), pelo relógio da seção 8.
 
 **Como os documentos são aplicados:**
 - A gravação usa sempre o contexto do perfil. O filtro global e a falha fechada do `GymTrackDbContext` valem como em
@@ -220,7 +233,7 @@ vence. Na S3, quem decide é o relógio da seção 8.
 | Lista | Significado |
 |---|---|
 | `Applied` | Aplicados, inclusive os que já estavam iguais |
-| `KeptInUse` | Exclusões que viraram arquivamento ou manutenção, porque o item é usado aqui. O item volta a subir (S3). |
+| `KeptInUse` | Exclusões que viraram arquivamento ou manutenção, porque o item é usado aqui. O item volta a subir (seção 12). |
 | `Deferred` | Ficam para depois: `MissingReference` (referência que ainda não chegou), `UnknownLibraryItem` (biblioteca mais antiga) e `UnsupportedDocument` (tipo, campo ou valor de uma versão mais nova do app) |
 | `Rejected` | Recusados: `InvalidData` (ilegível, fora das faixas ou nome repetido no lote), `IdConflict` (o id já pertence a outro perfil deste aparelho, à biblioteca, a um dado de exemplo ou a um treino em andamento) e `DatabaseRefused` |
 
@@ -275,7 +288,7 @@ linha local pela chave, não pelo id. Uma linha local criada antes da sincroniza
 Itens criados separadamente nos dois aparelhos, como dois exercícios "Supino articulado" ou dois registros de água,
 continuam separados. Não há junção por nome.
 
-## 8. Relógio e conflitos (S3)
+## 8. Relógio e conflitos
 
 Cada alteração recebe um carimbo de **relógio lógico híbrido** (`HybridLogicalClock`, Kulkarni et al., 2014). O carimbo
 junta os milissegundos do relógio, um contador e o identificador aleatório do aparelho. Em texto, fica assim:
@@ -287,6 +300,17 @@ O relógio:
 
 Num conflito, vence o maior carimbo (`SyncConflict.RemoteWins`), e isso vale também para as exclusões. Dois aparelhos
 nunca geram o mesmo carimbo.
+
+**O que o carimbo marca.** O carimbo é dado quando o aparelho *percebe* a alteração, não no instante exato da edição. A
+detecção roda ao sair do app (sem rede) e no começo de cada sincronização. Por isso, ele fica perto da hora em que a pessoa
+saiu do app depois de editar.
+
+**Quando há conflito.** Só há conflito quando um documento recebido encontra uma alteração deste aparelho ainda não enviada
+(`SyncExchangeRules.RemoteWins`). Sem alteração pendente, o recebido sempre vale.
+
+Até a primeira leitura completa da conta, quem vale é o lado que a pessoa escolheu ao entrar nela (seção 12). Depois dela,
+vale o maior carimbo. Um carimbo igual ao da alteração local só aparece quando o próprio envio volta na leitura (por
+exemplo, quando a resposta do envio se perdeu). Nesse caso, a alteração local fica.
 
 ## 9. Limites
 
@@ -302,7 +326,7 @@ Medido no perfil de exemplo: um treino completo tem cerca de 9 KB de JSON, ou 1,
 
 Os limites do servidor (lotes, páginas, aparelhos e requisições) estão na seção 11.
 
-## 10. Já decidido para a S3
+## 10. Decisões da S3 (implementadas)
 
 - **Detecção de mudanças.** O app compara os hashes de uma leitura completa com os da última sincronização, e isso é a
   fonte da verdade. Uma marcação no `SaveChanges` pode servir de atalho, mas não basta sozinha: há exclusões em massa
@@ -314,11 +338,12 @@ Os limites do servidor (lotes, páginas, aparelhos e requisições) estão na se
 - **Exclusões mantidas.** Um item em `KeptInUse` é publicado de novo. Assim, o aparelho que o excluiu recebe o item
   arquivado, e os dois ficam iguais (coberto nos testes de integração).
 - **Depois de aplicar.** Se houve mudança, o app chama `ReminderScheduler.RequestRefresh()`. Restaurar um backup desliga a
-  sincronização do perfil; ao religar, o app pergunta se envia os dados do aparelho ou baixa os da conta.
+  sincronização de todos os perfis do aparelho. Ao religar, o app pergunta qual lado vale: "A da conta" ou "A deste
+  aparelho" (seção 12).
 - **Tabelas novas.** A migração `AddSync` cria o vínculo do perfil com a conta, o estado de cada documento e as pendências.
   Essas tabelas são estado do aparelho e ficam **fora do backup**, numa exceção documentada à invariante 7.
-- **Rede e permissões.** A permissão `INTERNET` entra só com a sincronização. A chave da conta e os tokens ficam no
-  `SecureStorage`.
+- **Rede e permissões.** A permissão `INTERNET` entra só no build com o endereço do servidor (`GymTrackSyncServer`). A
+  chave da conta e os tokens ficam no `SecureStorage` do sistema.
 - **Quando sincroniza.** Ao abrir o app (no máximo a cada 30 minutos), ao terminar um treino e pelo botão "Sincronizar
   agora". Nada roda com o app fechado.
 - **Respostas do servidor (contrato da S2, seção 11).**
@@ -509,10 +534,172 @@ node --test tests/GymTrack.Server.Tests/web/keys.test.mjs
 - Um dos testes sobe o servidor no Kestrel de verdade, para conferir o limite de corpo sem `Content-Length`.
 - O teste em Node confere o cálculo da página com os mesmos valores fixos dos testes em C#.
 
-## 12. Limitações conhecidas
+## 12. Sincronização no app (S3)
 
-- O app ainda não usa rede nem tem tela de sincronização (S3). Nenhum dado sai do aparelho.
-- O servidor não foi publicado nem executado no Neon ou no Azure (S4). Ele foi testado contra um PostgreSQL 16 local.
+### Build com servidor
+
+O endereço do servidor entra no build, nunca numa tela:
+
+```bash
+dotnet build src/GymTrack.Mobile -f net10.0-android -p:GymTrackSyncServer=https://sync.exemplo.com.br/
+```
+
+- A propriedade `GymTrackSyncServer` define `GYMTRACK_SYNC` e grava o endereço nos metadados do assembly. O
+  `MauiProgram` lê esse endereço para montar o `SyncOptions`.
+- O build só aceita a raiz de um endereço `https://`. Outro valor, como `http://`, um caminho ou uma consulta, é recusado
+  com erro.
+- Com a propriedade, o Android ganha a permissão `INTERNET` (`Platforms/Android/SyncPermission.cs`). O iOS não pede
+  permissão para usar a rede.
+- Sem a propriedade, `SyncService.IsAvailable` é falso. Não aparece a linha "Sincronização entre aparelhos" nas
+  Configurações, não há `INTERNET` no Release e a privacidade continua dizendo "100% offline".
+- No Debug, o Android sempre tem `INTERNET`, que vem do SDK para o depurador. Só o manifesto do Release vale para conferir.
+
+### Estado guardado (migração `AddSync`)
+
+| Tabela | Uma linha por | Guarda |
+|---|---|---|
+| `SyncLinks` | perfil ligado | Conta (`AccountId`, público), época, aparelho, nó do relógio, último carimbo, cursor da leitura, modo de junção, último problema, espera e uso da conta |
+| `SyncDocStates` | documento conhecido | Versão no servidor, carimbo e hash do conteúdo combinado com a conta; carimbo e hash da alteração deste aparelho ainda não enviada |
+| `SyncPendingDocuments` | documento recebido e ainda não aplicado | O envelope, **ainda cifrado**, com a versão, o motivo (`Issue`), se foi recusado e a versão do app que o recebeu |
+
+As três tabelas:
+- são `IProfileOwned` e saem com o perfil;
+- ficam **fora do backup** (exceção à invariante 7). Restaurar um backup apaga as três em todos os perfis e as chaves do
+  cofre do aparelho.
+
+Para cada documento, o `Hash` de `SyncDocStates` é o conteúdo que está no servidor na `Version` guardada, e
+`PendingClock`/`PendingHash` descrevem a alteração local que ainda não subiu. Um documento pendente de aplicação guarda
+também o hash local do momento em que chegou. Assim, uma edição feita aqui depois disso vale mais que ele.
+
+Um perfil liga a uma conta só por vez. Uma chave já usada por outro perfil deste aparelho é recusada (`KeyInUse`):
+`SyncStateRepository.FindProfileUsingAccountAsync` lê os vínculos de todos os perfis (`IgnoreQueryFilters()`, exceção
+documentada na invariante 6 do CLAUDE.md) só para responder qual perfil usa a conta.
+
+### Chave e token
+
+- A chave da conta e o token de cada vínculo ficam no armazenamento seguro do sistema (`SyncSecrets` sobre `ISecureStore`).
+  No Android, é o `SecureStorage` do MAUI, com a chave de cifra no Android Keystore. No iOS, é o Keychain, com
+  `AfterFirstUnlockThisDeviceOnly`: a entrada não passa para outro aparelho, nem por backup.
+- Nada disso vai para o banco, o backup ou os registros. Uma falha ao ler o cofre registra só o tipo do erro.
+- O cofre guarda um índice com o identificador da instalação (`IAppInstallation`, gerado no primeiro uso). Se a instalação
+  mudou, as entradas antigas são apagadas. Isso cobre o iOS, onde o Keychain sobrevive à desinstalação do app.
+- Sem a chave no cofre, o estado mostra `KeyMissing` ("A chave da conta não está mais neste aparelho…"). A pessoa desliga e
+  entra de novo com a chave.
+- Copiar a chave marca o conteúdo como sensível na área de transferência do Android, para ele não aparecer na prévia do
+  sistema (Android 13 ou mais novo).
+
+### Ligar
+
+- **Primeiro aparelho:** "Criar uma conta". O app gera a chave, cria a conta, mostra a chave com o aviso para guardá-la e
+  faz a primeira sincronização. A chave pode ser vista e copiada de novo na tela.
+- **Outro aparelho:** "Já tenho uma chave". A chave é normalizada (maiúsculas, traços e espaços; O vira 0, I e L viram 1) e
+  conferida pelo dígito de controle antes de qualquer pedido.
+- A pessoa escolhe quem vale até a primeira leitura completa da conta:
+  - **"A da conta"** (`KeepAccount`, o padrão): vale o que está na conta. Um item excluído na conta também sai daqui, exceto
+    se for usado aqui, e então fica arquivado.
+  - **"A deste aparelho"** (`KeepDevice`): o que está aqui prevalece.
+
+  Nos dois casos, o que só existe de um lado passa para o outro. Depois da primeira leitura completa, vale o maior carimbo
+  (`Merge`).
+- O perfil de exemplo não liga a sincronização.
+- O nome do aparelho na lista da conta é o fabricante e o modelo (`DeviceInfo`), nunca o nome pessoal do celular. Ele vai
+  cifrado com a chave (`SyncDeviceLabel`, até 60 caracteres).
+
+### Uma sincronização
+
+1. **Detecção:** compara os hashes de uma leitura completa com o estado guardado e carimba cada alteração nova
+   (`SyncExchangeRules.Detect`). Uma alteração que voltou ao combinado deixa de existir.
+2. **Leitura:** lê as mudanças da conta em páginas, abre os envelopes e decide cada documento pelo carimbo. Os que valem são
+   aplicados por `ISyncDocumentStore`. O estado é gravado no fim de cada página.
+3. **Novas tentativas:** os que esperam outro dado são tentados de novo a cada sincronização. Os que vieram de um app mais
+   novo e os recusados são tentados quando a versão do app muda.
+4. **Envio:** se algo foi aplicado, detecta de novo, porque o que foi mantido em uso volta a subir. Depois envia as
+   alterações com a versão esperada (`baseVersion`). Inclusões e alterações vão na ordem de aplicação; exclusões vão no fim,
+   na ordem inversa. Num conflito, lê de novo e decide outra vez, em até três rodadas.
+
+Mais regras:
+- Uma operação por vez em cada aparelho. A automática não espera: se outra estiver rodando, ela não acontece. O botão
+  espera a vez.
+- Cada operação guarda o perfil em que começou. Se a pessoa trocar de perfil no meio, a sincronização termina no perfil em
+  que começou, e as telas e preferências do perfil novo não são recarregadas por ela.
+- Na conta pode haver um documento de um app mais novo, que este ainda não abre. Ele não é sobrescrito.
+- Um envelope que não abre com a chave nunca é aplicado e aparece no resumo.
+- Um documento grande demais para sair fica só aqui e também aparece no resumo.
+
+### Quando sincroniza
+
+| Gatilho | Quando |
+|---|---|
+| Abrir o app, voltar a ele ou entrar num perfil | No máximo a cada 30 minutos, fora da espera depois de falhas |
+| Terminar um treino | Na hora, fora da espera depois de falhas |
+| "Sincronizar agora" e a primeira sincronização depois de ligar | Sempre |
+| Sair do app | Só a detecção, sem rede: carimba as alterações perto da hora da edição |
+
+- Nada roda com o app fechado.
+- Depois de falhas seguidas, a espera cresce: 1, 2, 4, 8… minutos, até 6 horas. O `Retry-After` do servidor é respeitado,
+  até 24 horas. O botão ignora a espera.
+- Se o relógio do celular voltou para antes da última tentativa, a abertura do app também sincroniza.
+
+### Respostas e avisos
+
+| Resposta | O que o app faz |
+|---|---|
+| Sem rede, conexão caída ou tempo esgotado (90 s) | `Offline`; tenta de novo mais tarde |
+| 5xx | `ServerUnavailable`; tenta de novo mais tarde |
+| 429 | `RateLimited`; espera o `Retry-After` |
+| Outro 4xx ou resposta ilegível | `ServerRefused` (versão do app ou do servidor incompatível) |
+| 401 `unauthorized` | Entra de novo com a chave, uma vez. O aparelho pode voltar com outro id. |
+| 401 `invalid_credentials` | A conta não existe mais: o vínculo vira `AccountGone`, a sincronização para, os dados ficam e a tela oferece desligar |
+| Época nova | A conta foi recriada com a mesma chave: o app esquece o cursor e as versões e envia tudo de novo |
+| `quota` | Avisa que o espaço acabou; as exclusões continuam saindo, e as alterações novas ficam aqui até haver espaço |
+
+O cliente decide pelo tipo de falha (`SyncApiFailure`), nunca pela mensagem. Um 401 sem o JSON do contrato, como de um proxy
+no caminho, conta como token vencido, nunca como conta excluída.
+
+### Aparelhos, desligar e excluir
+
+- **Aparelhos da conta:** a lista mostra o nome de cada aparelho, aberto pela chave, quando entrou, quando apareceu pela
+  última vez e o espaço usado.
+- **Tirar da lista** não é um bloqueio. Um aparelho que ainda tem a chave volta na próxima sincronização, como um aparelho
+  novo. Para tirar um aparelho de vez, exclua a conta e crie outra nos aparelhos que continuam. A tela diz isso.
+- **Desligar neste perfil:** o app avisa o servidor, com uma espera curta, e tira este aparelho da lista. Depois apaga a
+  chave e o token do cofre e o estado do perfil. Sem rede, o aparelho fica na lista até ser tirado em outro aparelho. A
+  conta, os outros aparelhos e os dados daqui continuam.
+- **Excluir a conta:** o servidor apaga tudo o que a conta guarda, de todos os aparelhos, e a sincronização desliga aqui.
+  Os dados dos celulares ficam. Os outros aparelhos recebem `invalid_credentials` e param. A conta também pode ser
+  excluída pela página do servidor, só com a chave (seção 11).
+
+### Perfis e backup
+
+- **Excluir um perfil que sincroniza:** a sincronização dele para, os dados e o estado saem, e o app tira este aparelho da
+  conta (se der) e apaga a chave do cofre. A cópia na conta continua: a confirmação avisa que, para apagá-la, é preciso
+  excluir a conta antes (`SyncText.DeleteProfileNote`).
+- **Restaurar um backup:** o app para a sincronização em andamento e não deixa outra começar até o fim da restauração
+  (`SyncService.PauseAsync`). A restauração apaga o estado da sincronização de todos os perfis e as chaves do cofre, e a
+  confirmação avisa disso (`SyncText.RestoreNote`). Para voltar, a pessoa entra de novo com a chave e escolhe qual lado
+  vale.
+- **Só o perfil ativo sincroniza.** Os outros perfis do aparelho ficam parados até a pessoa entrar neles.
+
+### Depois de aplicar
+
+- Os lembretes são refeitos (`ReminderScheduler.RequestRefresh()`).
+- As preferências e o perfil em memória são recarregados quando mudam.
+- As telas de lista e de resumo que estão abertas se atualizam (`SyncDataChangedMessage`, só nas que optam por isso com
+  `ReloadsAfterSync`). Telas de edição não são recarregadas, para não perder o que a pessoa está digitando.
+
+## 13. Limitações conhecidas
+
+- Nenhum servidor foi publicado (S4). O servidor não foi executado no Neon nem no Azure: ele foi testado contra um
+  PostgreSQL 16 local. O app só sincroniza num build com `GymTrackSyncServer`, e o build padrão continua sem rede.
+- A parte do app não foi executada num celular nem num emulador. Ela foi validada pelos testes (o motor com o servidor em
+  memória e com o servidor real sobre PostgreSQL), pelo build do Android com XamlC e pelo manifesto gerado no Release.
+- O iOS não foi compilado aqui (falta um Mac). Segundo a documentação do .NET MAUI, o `SecureStorage` no simulador do iOS
+  precisa do direito de acesso ao Keychain (`Entitlements.plist`). Isso não foi configurado nem testado.
+- O `Info.plist` continua com `ITSAppUsesNonExemptEncryption` igual a `false`. Com a cifra de ponta a ponta (AES-GCM do
+  sistema), o dono do projeto precisa rever a declaração de criptografia para exportação da Apple antes de publicar no iOS.
+- Só o perfil ativo sincroniza. Um perfil em que ninguém entra fica parado.
+- A lista de aparelhos não bloqueia ninguém: quem tem a chave entra. Para tirar um aparelho de vez, é preciso excluir a conta
+  e criar outra.
 - Os limites de requisições ficam na memória e zeram quando o servidor reinicia.
 - O AES-GCM no Android e no iOS ainda não foi executado num aparelho real. Os testes rodam no Linux.
 - Se a pessoa perder a chave da conta e todos os aparelhos, a cópia na nuvem fica ilegível. O que está no celular e no

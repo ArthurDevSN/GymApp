@@ -7,6 +7,7 @@ using GymTrack.Application.Text;
 using GymTrack.Domain.Entities;
 using GymTrack.Domain.Enums;
 using GymTrack.Domain.Services;
+using GymTrack.Domain.Sync;
 using GymTrack.Mobile.Helpers;
 using GymTrack.Mobile.Services;
 using GymTrack.Mobile.Views;
@@ -25,10 +26,13 @@ public sealed partial class SessionViewModel : BaseViewModel, IQueryAttributable
     private DateTime? _pausedAt;
     private int _pausedSeconds;
 
-    public SessionViewModel(AppServices services, SessionService sessions, RestTimerService timer) : base(services)
+    private readonly SyncFlow _sync;
+
+    public SessionViewModel(AppServices services, SessionService sessions, RestTimerService timer, SyncFlow sync) : base(services)
     {
         _sessions = sessions;
         Timer = timer;
+        _sync = sync;
     }
 
     public RestTimerService Timer { get; }
@@ -235,6 +239,8 @@ public sealed partial class SessionViewModel : BaseViewModel, IQueryAttributable
         var summary = await _sessions.FinishAsync(_id);
         Timer.Cancel();
         Services.Haptics.Success();
+        // Treino concluído sobe na hora, se a sincronização estiver ligada (fora da espera depois de falhas).
+        _sync.SyncInBackground(SyncTrigger.WorkoutFinished);
         await Navigation.GoToAsync($"../{nameof(SessionSummaryPage)}", Params(("summary", summary)));
     });
 

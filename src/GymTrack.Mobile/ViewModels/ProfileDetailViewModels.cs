@@ -52,6 +52,9 @@ public sealed partial class DailyGoalsViewModel(AppServices services) : BaseView
 /// <summary>Resumo individual do perfil em uso: dados pessoais, metas, corpo e treinos.</summary>
 public sealed partial class ProfileSummaryViewModel(AppServices services, ProfileService profiles) : BaseViewModel(services)
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     private Guid _profileId;
 
     [ObservableProperty] public partial string Name { get; set; } = "";

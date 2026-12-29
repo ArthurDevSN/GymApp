@@ -42,6 +42,9 @@ public sealed partial class ProgressViewModel(
     AppServices services, ProgressService progress, BodyMeasurementService body, ActivityService activity, NutritionService nutrition)
     : BaseViewModel(services), IQueryAttributable
 {
+    // Dados recebidos pela sincronização com a tela aberta: recarrega.
+    protected override bool ReloadsAfterSync => true;
+
     private const int TrainingSegment = 0;
     private const int BodySegment = 1;
     private const int ActivitySegment = 2;

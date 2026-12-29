@@ -62,8 +62,8 @@ public sealed class TemplateService(IUnitOfWorkFactory uowFactory, IClock clock)
     }
 
     /// <summary>
-    /// Salva a lista de exercícios planejados. Se a versão atual já foi usada por alguma sessão e houve alteração
-    /// estrutural (inclusive nos grupos), cria uma nova versão e preserva a anterior; caso contrário, atualiza a versão
+    /// Salva a lista de exercícios planejados. Se a versão atual já foi usada por alguma sessão (ou já está na conta de
+    /// sincronização) e houve alteração estrutural (inclusive nos grupos), cria uma nova versão e preserva a anterior; caso contrário, atualiza a versão
     /// atual. Os grupos são normalizados e todos os exercícios de um grupo ficam com o descanso da rodada (o do último).
     /// </summary>
     public async Task<SaveTemplateResult> SaveExercisesAsync(Guid templateId, IReadOnlyList<PlannedExerciseSpec> items, CancellationToken ct = default)
@@ -82,7 +82,9 @@ public sealed class TemplateService(IUnitOfWorkFactory uowFactory, IClock clock)
 
         var current = template.CurrentVersion ?? throw new DomainException("Ficha sem versão.");
         var hasChanges = TemplateVersioningPolicy.HasStructuralChanges(current.Exercises, items);
-        var used = hasChanges && await uow.Templates.IsVersionUsedAsync(current.Id, ct);
+        // Usada por um treino daqui ou já sincronizada (outro aparelho pode ter treinado com ela): cria versão nova.
+        var used = hasChanges && (await uow.Templates.IsVersionUsedAsync(current.Id, ct)
+                                  || await uow.Templates.IsVersionSyncedAsync(current.Id, ct));
         var decision = TemplateVersioningPolicy.Decide(hasChanges, used);
         var now = clock.UtcNow;
 

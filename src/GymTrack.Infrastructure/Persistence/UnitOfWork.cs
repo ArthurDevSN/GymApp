@@ -31,6 +31,7 @@ internal sealed class UnitOfWork : IUnitOfWork
         TrainingCycles = new TrainingCycleRepository(db);
         Reminders = new ReminderRepository(db);
         Settings = new SettingsRepository(db);
+        Sync = new SyncStateRepository(db);
     }
 
     public Guid? ProfileId => _db.ProfileId;
@@ -54,6 +55,7 @@ internal sealed class UnitOfWork : IUnitOfWork
     public ITrainingCycleRepository TrainingCycles { get; }
     public IReminderRepository Reminders { get; }
     public ISettingsRepository Settings { get; }
+    public ISyncStateRepository Sync { get; }
 
     public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
 

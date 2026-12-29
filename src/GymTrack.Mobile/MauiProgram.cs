@@ -1,6 +1,8 @@
+using System.Reflection;
 using CommunityToolkit.Maui;
 using GymTrack.Application;
 using GymTrack.Application.Abstractions;
+using GymTrack.Application.Sync;
 using GymTrack.Domain.Enums;
 using GymTrack.Infrastructure;
 using GymTrack.Infrastructure.Media;
@@ -54,6 +56,15 @@ public static class MauiProgram
             AppVersion = AppInfo.Current.VersionString
         };
 
+        // Sincronização entre aparelhos: só existe no build que informa o servidor (-p:GymTrackSyncServer=https://…).
+        // O nome do aparelho na lista da conta é o fabricante e o modelo, nunca o nome que a pessoa deu ao celular.
+        builder.Services.AddSingleton(new SyncOptions
+        {
+            ServerUri = SyncServer(),
+            AppVersion = AppInfo.Current.VersionString,
+            DeviceLabel = $"{DeviceInfo.Current.Manufacturer} {DeviceInfo.Current.Model}".Trim()
+        });
+
         builder.Services
             .AddGymTrackInfrastructure(storage)
             .AddGymTrackApplication();
@@ -75,6 +86,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<ReminderScheduler>();
         builder.Services.AddSingleton<ReminderNavigator>();
         builder.Services.AddSingleton<IAppInstallation, AppInstallation>();
+        builder.Services.AddSingleton<ISecureStore, SecureStore>();
+        builder.Services.AddSingleton<SyncFlow>();
 #if ANDROID
         builder.Services.AddSingleton<IRestTimerPlatform, Platforms.Android.AndroidRestTimerPlatform>();
         builder.Services.AddSingleton<IFileExporter, Platforms.Android.AndroidFileExporter>();
@@ -143,6 +156,7 @@ public static class MauiProgram
         AddPage<CycleDetailPage, CycleDetailViewModel>(builder.Services);
         AddPage<CycleEditPage, CycleEditViewModel>(builder.Services);
         AddPage<ProfileSummaryPage, ProfileSummaryViewModel>(builder.Services);
+        AddPage<SyncPage, SyncViewModel>(builder.Services);
         AddPage<SettingsPage, SettingsViewModel>(builder.Services);
         AddPage<ImageViewerPage, ImageViewerViewModel>(builder.Services);
 
@@ -150,6 +164,17 @@ public static class MauiProgram
         builder.Logging.AddDebug();
 #endif
         return builder.Build();
+    }
+
+    /// <summary>Endereço do servidor gravado pelo build (GymTrackSyncServer no csproj), ou nulo sem sincronização.</summary>
+    private static Uri? SyncServer()
+    {
+#if GYMTRACK_SYNC
+        return SyncOptions.ParseServer(typeof(MauiProgram).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "GymTrackSyncServer")?.Value);
+#else
+        return null;
+#endif
     }
 
     private static void AddPage<TPage, TViewModel>(IServiceCollection services)
