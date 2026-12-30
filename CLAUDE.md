@@ -12,7 +12,10 @@ para a sincronização entre aparelhos, [docs/sincronizacao.md](docs/sincronizac
 
 ## Regras do projeto
 
-- **Não faça commits, pushes, publicação externa nem crie serviços pagos sem autorização explícita do dono do projeto.**
+- **Commits e envios para o `main` estão liberados** pelo dono do projeto (30/12/2026). Faça o commit quando um trabalho
+  estiver pronto e com os testes e builds abaixo rodados, e envie direto para o `main`, sem reescrever o histórico (nada de
+  `--force`). **Publicação externa** (Render, Neon, Google Play, App Store) **e serviços pagos continuam exigindo
+  autorização explícita do dono do projeto.**
 - Toda a interface e as mensagens ao usuário em **português brasileiro**. Identificadores de código em inglês; comentários em pt-BR.
 - Offline-first com sincronização opcional, desligada por padrão (decisão D17): o app funciona por inteiro sem internet e sem
   conta, e nada sai do aparelho sem a pessoa ligar a sincronização daquele perfil. A única rede é a sincronização cifrada de
