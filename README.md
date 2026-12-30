@@ -173,8 +173,9 @@ Detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md) e [RO
 - **.NET SDK 10** (LTS) — `global.json` aceita 10.0.100 ou superior (inclusive .NET 11).
 - **Workload .NET MAUI para Android**: `dotnet workload install maui-android`
   (ou Visual Studio 2022 17.14+/2026 com a carga de trabalho ".NET Multi-platform App UI").
-- **Android SDK** (plataforma 36) e **JDK 17 ou 21** — instalados pelo Visual Studio, ou via
-  `dotnet build src/GymTrack.Mobile -t:InstallAndroidDependencies -f net10.0-android -p:AcceptAndroidSDKLicenses=true`.
+- **Android SDK** (plataforma 36) e **JDK 17 ou 21** — instalados pelo Visual Studio, ou por este comando, que baixa os dois
+  nas pastas indicadas (o JDK só vem com `JavaSdkDirectory`; os avisos XA5300 da primeira vez são esperados):
+  `dotnet build src/GymTrack.Mobile -t:InstallAndroidDependencies -f net10.0-android -p:AndroidSdkDirectory=<pasta do SDK> -p:JavaSdkDirectory=<pasta do JDK> -p:AcceptAndroidSDKLicenses=true`.
 - Aparelho com **Android 10 (API 29) ou superior**; a integração com o Health Connect exige **Android 14 (API 34) ou superior**
   (no Android 10 a 13, a atividade é digitada ou importada por CSV).
 
@@ -225,12 +226,49 @@ No primeiro treino, permita as **notificações**: é por elas que o iPhone avis
 
 ## Gerar o APK
 
+O APK é o arquivo de instalação do Android: com ele, o app vai para o celular sem passar pela Google Play. O build padrão
+é 100% offline, e o APK nem pede a permissão de internet.
+
+**No Windows, do zero.** Uma vez só:
+
+1. Num PowerShell aberto como administrador:
+
+   ```powershell
+   winget install Microsoft.DotNet.SDK.10
+   winget install Git.Git
+   winget install Microsoft.PowerShell
+   ```
+
+2. Feche esse terminal e abra outro como administrador, para o `dotnet` passar a valer. Nele, rode
+   `dotnet workload install maui-android`.
+3. Num terminal comum, sem administrador, para a pasta do repositório ficar com o seu usuário:
+
+   ```powershell
+   git clone https://github.com/ArthurDevSN/GymApp.git C:\GymApp
+   cd C:\GymApp
+   dotnet build src/GymTrack.Mobile -t:InstallAndroidDependencies -f net10.0-android -p:AndroidSdkDirectory=C:\Android\sdk -p:JavaSdkDirectory=C:\Android\jdk -p:AcceptAndroidSDKLicenses=true
+   ```
+
+   O último comando baixa o Android SDK e o JDK, que ocupam cerca de 800 MB, nas pastas indicadas. Uma pasta curta, como
+   `C:\GymApp`, evita o limite de tamanho de caminho do Windows nos builds do Android.
+
+Com o Visual Studio 2026 e a carga de trabalho ".NET Multi-platform App UI", o workload, o SDK e o JDK já vêm instalados,
+e os parâmetros `-AndroidSdk` e `-JavaSdk` abaixo não são necessários.
+
+A cada APK, na pasta do repositório:
+
 ```powershell
-# Windows
-pwsh tools/build-apk.ps1
+git pull
+pwsh tools/build-apk.ps1 -AndroidSdk C:\Android\sdk -JavaSdk C:\Android\jdk
 ```
+
+O script roda os testes, gera o APK e o copia para `artifacts\GymTrack-1.0.0.apk`; o primeiro build leva alguns minutos.
+Se um teste ou o build falhar, ele para ali e não copia nada. Sem o PowerShell 7, use o do Windows:
+`powershell -ExecutionPolicy Bypass -File tools\build-apk.ps1 -AndroidSdk …`.
+
+**Linux e macOS.** Com o .NET 10 SDK, o workload, o Android SDK e o JDK (veja [Requisitos](#requisitos)):
+
 ```bash
-# Linux/macOS
 tools/build-apk.sh "$ANDROID_HOME" "$JAVA_HOME"
 ```
 
@@ -241,24 +279,52 @@ dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release
 # Saída: src/GymTrack.Mobile/bin/Release/net10.0-android/publish/com.gymtrack.app-Signed.apk
 ```
 
-O APK de Release é assinado com a **chave de depuração** do SDK (adequado para instalação manual).
-Para uma chave própria (recomendado se for manter o app instalado por anos — atualizações exigem a mesma assinatura):
+### Assinatura
 
+O Android só atualiza um app com um APK assinado pela **mesma chave**. Com outra chave, ele recusa a atualização, e a
+saída é desinstalar, o que apaga os dados.
+
+- Sem nada a mais, o APK sai assinado com a **chave de depuração** do computador que o gerou. Ela serve enquanto você gerar
+  sempre no mesmo computador.
+- Para manter o app por anos, crie uma **chave própria** uma vez. Os scripts pedem a senha logo no início (ou a leem de
+  `GYMTRACK_KEY_PASS`) e a passam ao build por uma variável de ambiente, fora da linha de comando.
+
+```powershell
+# Windows (o keytool vem com o JDK)
+mkdir C:\chaves
+C:\Android\jdk\bin\keytool.exe -genkeypair -v -keystore C:\chaves\gymtrack.keystore -alias gymtrack -keyalg RSA -keysize 2048 -validity 10000
+pwsh tools/build-apk.ps1 -AndroidSdk C:\Android\sdk -JavaSdk C:\Android\jdk -KeystorePath C:\chaves\gymtrack.keystore
+```
 ```bash
-keytool -genkeypair -v -keystore gymtrack.keystore -alias gymtrack -keyalg RSA -keysize 2048 -validity 10000
-dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:AndroidKeyStore=true \
-  -p:AndroidSigningKeyStore=gymtrack.keystore -p:AndroidSigningKeyAlias=gymtrack \
-  -p:AndroidSigningKeyPass=SUA_SENHA -p:AndroidSigningStorePass=SUA_SENHA
+# Linux/macOS
+mkdir -p ~/chaves
+"$JAVA_HOME/bin/keytool" -genkeypair -v -keystore ~/chaves/gymtrack.keystore -alias gymtrack -keyalg RSA -keysize 2048 -validity 10000
+GYMTRACK_KEYSTORE=~/chaves/gymtrack.keystore tools/build-apk.sh "$ANDROID_HOME" "$JAVA_HOME"
 ```
 
-> Guarde o `.keystore` com segurança e fora do controle de versão. Trocar a chave obriga a desinstalar o app —
-> **faça um backup completo antes**, pela tela de Configurações.
+O `keytool` pede a senha e os dados do certificado (nome e organização podem ser os seus). Direto pelo `dotnet publish`,
+passe a senha do mesmo jeito (`env:` lê a senha de uma variável de ambiente):
+
+```bash
+read -rsp "Senha da chave: " GYMTRACK_KEY_PASS && export GYMTRACK_KEY_PASS
+dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:AndroidKeyStore=true \
+  -p:AndroidSigningKeyStore=$HOME/chaves/gymtrack.keystore -p:AndroidSigningKeyAlias=gymtrack \
+  -p:AndroidSigningKeyPass=env:GYMTRACK_KEY_PASS -p:AndroidSigningStorePass=env:GYMTRACK_KEY_PASS
+```
+
+Se a assinatura falhar (com a senha errada, por exemplo), apague
+`src/GymTrack.Mobile/bin/Release/net10.0-android/*-Signed.apk` antes de tentar de novo. O build deixa ali um APK sem
+assinatura, que a tentativa seguinte daria por pronto, e o celular não o instala. Os scripts já apagam esse arquivo.
+
+> Guarde o `.keystore` e a senha com segurança, fora do repositório e com uma cópia fora do computador. Sem eles, a próxima
+> versão não instala por cima. Trocar a chave obriga a desinstalar o app: **faça um backup completo antes**, pela tela de
+> Configurações.
 
 Para a **Google Play** (pacote AAB, chave de upload, declaração de apps de saúde, Segurança dos dados e teste fechado), veja
 [docs/publicacao-google-play.md](docs/publicacao-google-play.md). O app ainda não foi publicado.
 
 **Build com sincronização.** Sem nada a mais, o APK é 100% offline. Para incluir a sincronização entre aparelhos, passe o
-endereço do servidor (só `https://`, na raiz) a qualquer um dos comandos acima:
+endereço do servidor (só `https://`, na raiz) ao `dotnet publish` (os scripts não aceitam esse parâmetro):
 
 ```bash
 dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:GymTrackSyncServer=https://sync.exemplo.com.br/
@@ -268,11 +334,58 @@ Esse build pede a permissão de internet e mostra a tela de sincronização. Ele
 (etapa S4). O passo a passo para o plano grátis do Render, com o banco no Neon, está na seção 14 de
 [docs/sincronizacao.md](docs/sincronizacao.md).
 
-### Instalar no aparelho
+### Instalar no celular (sem a Google Play)
 
-1. Copie o APK para o celular (ou `adb install -r GymTrack-1.0.0.apk`).
-2. Permita "Instalar apps desconhecidos" para o app usado para abrir o arquivo.
-3. Na primeira vez que iniciar um treino, permita as **notificações** (contagem regressiva na tela de bloqueio).
+**Pelo cabo, com o ADB.** A verificação de desenvolvedor do Android (abaixo) não muda esse caminho, que também serve para
+atualizar.
+
+1. No celular, ligue as **Opções do desenvolvedor**: toque 7 vezes em **Número da versão**, em Configurações › Sobre o
+   telefone (nos Samsung, em **Número de compilação**, dentro de Sobre o telefone › Informações do software). Depois, em
+   Opções do desenvolvedor, ligue a **Depuração USB**.
+2. Ligue o celular ao computador com um cabo de dados e aceite o pedido "Permitir depuração USB?".
+3. No computador, na pasta do repositório:
+
+   ```powershell
+   C:\Android\sdk\platform-tools\adb.exe install -r artifacts\GymTrack-1.0.0.apk
+   ```
+
+   O `adb` fica na pasta `platform-tools` do Android SDK (no Linux e no macOS,
+   `"$ANDROID_HOME/platform-tools/adb" install -r artifacts/GymTrack-1.0.0.apk`). O `-r` atualiza o app sem apagar os
+   dados.
+
+Se o `adb` não encontrar o celular no Windows (o comando `adb.exe devices` lista os aparelhos ligados), instale o driver USB
+do fabricante (na Samsung, o "Samsung Android USB Driver").
+
+**Pelo arquivo.** Copie o APK para o celular (pelo cabo, no modo de transferência de arquivos), abra-o no gerenciador de
+arquivos e permita "Instalar apps desconhecidos" para esse app. Se o Play Protect avisar que não conhece o app, escolha
+instalar mesmo assim.
+
+**Samsung.** O **Bloqueador automático** (Configurações › Segurança e privacidade › Bloqueador automático) barra apps de
+fora das lojas e comandos pelo cabo USB, inclusive os do ADB. Desligue-o para instalar e ligue de novo depois.
+
+**Verificação de desenvolvedor do Android.** Conferido em 30/12/2026, nas páginas do Google:
+
+- desde 30/09/2026, no Brasil, os aparelhos certificados conferem se o desenvolvedor é verificado nas instalações feitas
+  pelas lojas participantes (Google Play, Galaxy Store e outras). Um APK instalado por fora ainda não é afetado;
+- o ADB continua igual;
+- em 2027, a verificação se expande pelo mundo a partir de janeiro, começando pelas lojas, e chega aos poucos, ao longo de
+  vários meses, a todas as formas de instalação.
+
+Quando ela chegar ao seu aparelho para os APKs de fora, as saídas são três: o ADB; o "fluxo avançado" do Android, que se liga
+uma vez (pede o modo de desenvolvedor e um dia de espera) e depois mostra um aviso a cada instalação; ou registrar o app numa
+conta gratuita de distribuição limitada, para até 50 aparelhos e sem documento de identidade. Detalhes em
+<https://developer.android.com/developer-verification>.
+
+**Atualizar.** Instale o APK novo por cima do antigo (`adb install -r` ou abrindo o arquivo). Com a mesma chave, os dados
+continuam. Com outra chave, o Android recusa. Nesse caso:
+
+1. no app, use **Configurações › Exportar backup completo** e guarde o `.zip` fora do celular;
+2. desinstale o app e instale o APK novo;
+3. na primeira tela, toque em **Restaurar um backup** e escolha o `.zip`.
+
+O app não usa o backup automático do Android: desinstalar sem um backup apaga tudo.
+
+Na primeira vez que iniciar um treino, permita as **notificações** (contagem regressiva na tela de bloqueio).
 
 ## Primeiros passos no app
 
