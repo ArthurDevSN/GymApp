@@ -1,0 +1,21 @@
+# Contexto da imagem do servidor (src/GymTrack.Server/Dockerfile): entra só o que o servidor usa para ser construído.
+# O app, os testes, a documentação, as chaves de assinatura e qualquer arquivo de senha ficam de fora.
+*
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!src/GymTrack.Domain/
+!src/GymTrack.Application/
+!src/GymTrack.Server/
+
+# Saídas de build do computador (o obj/ traz caminhos de lá e quebraria a restauração na imagem).
+**/bin/
+**/obj/
+# Desliga o HTTPS: não pode ir para a imagem, nem se alguém puser ASPNETCORE_ENVIRONMENT=Development na hospedagem.
+**/appsettings.Development.json
+**/Properties/launchSettings.json
+**/*.user
+**/*.keystore
+**/*.jks
+**/.env
+**/.env.*

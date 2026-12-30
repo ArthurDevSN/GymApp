@@ -14,6 +14,18 @@ internal static partial class DatabaseSetup
 {
     public static readonly string[] Tables = ["accounts", "devices", "documents"];
 
+    /// <summary>
+    /// A conexão como o servidor a usa (na API e no migrate): sem a cifra GSS do Kerberos, que o Neon não oferece. No
+    /// padrão do Npgsql (Prefer), ele tentaria carregar a libgssapi_krb5, que a imagem mínima não tem, e escreveria um erro
+    /// no registro a cada partida. Quem pedir Require na conexão continua com Require.
+    /// </summary>
+    public static string ForServer(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        if (builder.GssEncryptionMode == GssEncryptionMode.Prefer) builder.GssEncryptionMode = GssEncryptionMode.Disable;
+        return builder.ConnectionString;
+    }
+
     /// <summary>Aplica as migrações pendentes e devolve os nomes delas.</summary>
     public static async Task<IReadOnlyList<string>> MigrateAsync(string connectionString, CancellationToken ct = default)
     {

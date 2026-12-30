@@ -156,6 +156,7 @@ GymTrack.sln
 │   ├── GymTrack.IntegrationTests  SQLite real: migrações, perfis, peso, atividade e saúde, versionamento, histórico, recordes, backup, relatórios, lembretes, sincronização
 │   └── GymTrack.Server.Tests      Servidor contra um PostgreSQL local, e o cálculo da página de exclusão de conta em Node
 ├── tools/                         Scripts de build do APK (PowerShell e bash) e gerador dos GIFs dos exercícios
+├── render.yaml                    Blueprint do Render para publicar o servidor (imagem em src/GymTrack.Server/Dockerfile)
 ├── docs/integracoes-saude.md      Health Connect, HealthKit (pendente), Samsung Health, CSV e requisitos da Google Play
 ├── docs/inteligencia-de-treino.md Recuperação muscular estimada, platô, deload e progressão: regras, limites e exemplos
 ├── docs/recursos-avancados.md     Bi-sets e supersets, troca de exercício, aquecimento, anilhas e periodização
@@ -264,7 +265,8 @@ dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:GymTrackSync
 ```
 
 Esse build pede a permissão de internet e mostra a tela de sincronização. Ele só serve depois que um servidor for publicado
-(etapa S4, [docs/sincronizacao.md](docs/sincronizacao.md)).
+(etapa S4). O passo a passo para o plano grátis do Render, com o banco no Neon, está na seção 14 de
+[docs/sincronizacao.md](docs/sincronizacao.md).
 
 ### Instalar no aparelho
 

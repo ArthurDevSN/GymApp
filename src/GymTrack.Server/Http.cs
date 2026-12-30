@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -50,6 +51,52 @@ internal static class ClientAddress
         var bytes = ip.GetAddressBytes();
         Array.Clear(bytes, 8, 8);
         return new IPAddress(bytes) + "/64";
+    }
+
+    /// <summary>
+    /// Lê o valor de um cabeçalho de um IP só (o de <see cref="SyncServerOptions.ClientIpHeader"/>). Aceita um IPv4 com os
+    /// quatro números ou um IPv6; recusa listas, nomes e as formas curtas que o .NET também entenderia ("10.1", "167772161").
+    /// </summary>
+    public static bool TryParseSingle(string? value, [NotNullWhen(true)] out IPAddress? ip)
+    {
+        ip = null;
+        var text = value?.Trim();
+        if (string.IsNullOrEmpty(text) || text.Contains(',')) return false;
+        var complete = text.Contains(':') || text.Count(c => c == '.') == 3;
+        return complete && IPAddress.TryParse(text, out ip);
+    }
+}
+
+/// <summary>
+/// Põe como IP de origem o do cabeçalho da borda (<see cref="SyncServerOptions.ClientIpHeader"/>). No Render, o
+/// X-Forwarded-For junta o que o cliente escreveu, o IP dele e os saltos da Cloudflare e do próprio Render, e o último é
+/// sempre o do proxy interno: os limites por IP valeriam para todos juntos. Sem um IP válido no cabeçalho, fica o endereço
+/// da conexão, e esses pedidos contam juntos nos limites (nunca escapam deles). O aviso no registro sai no máximo uma vez
+/// por hora e não leva o valor do cabeçalho nem IP nenhum.
+/// </summary>
+internal sealed class ClientIpHeader(string header, TimeProvider time, ILogger<ClientIpHeader> log)
+{
+    private static readonly long WarningInterval = TimeSpan.FromHours(1).Ticks;
+    private long _lastWarning = long.MinValue;
+
+    public Task InvokeAsync(HttpContext http, RequestDelegate next)
+    {
+        var values = http.Request.Headers[header];
+        if (values.Count == 1 && ClientAddress.TryParseSingle(values[0], out var ip))
+            http.Connection.RemoteIpAddress = ip;
+        else if (!http.Request.Path.StartsWithSegments("/health")) // a verificação da hospedagem não passa pela borda
+            Warn();
+        return next(http);
+    }
+
+    private void Warn()
+    {
+        var now = time.GetUtcNow().UtcTicks;
+        var last = Interlocked.Read(ref _lastWarning);
+        if (last != long.MinValue && now - last < WarningInterval) return;
+        if (Interlocked.CompareExchange(ref _lastWarning, now, last) != last) return;
+        log.LogWarning("Pedido sem um IP válido no cabeçalho {Header}: os limites por IP usam o endereço da conexão. Confira " +
+                       "Sync:ClientIpHeader (este aviso se repete no máximo uma vez por hora).", header);
     }
 }
 

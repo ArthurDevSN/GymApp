@@ -1,0 +1,28 @@
+# Blueprint do Render para o servidor da sincronização (docs/sincronizacao.md, seção 14). Só o servidor: o app não é
+# publicado aqui. Nenhum segredo fica neste arquivo: a conexão do banco (ConnectionStrings__Sync) é digitada no painel
+# do Render quando o Blueprint é criado. A conexão das migrações não vai para o Render: o "migrate" roda do seu computador.
+services:
+  - type: web
+    name: gymtrack-sync
+    runtime: docker
+    # Plano grátis: 0,1 de CPU e 512 MB, dorme depois de 15 minutos sem pedidos e leva cerca de 1 minuto para acordar.
+    plan: free
+    # Não dá para mudar depois de criado. Virgínia é a região do Render mais perto do Brasil.
+    region: virginia
+    dockerfilePath: ./src/GymTrack.Server/Dockerfile
+    dockerContext: .
+    # Não consulta o banco: a verificação do Render não mantém o Neon acordado.
+    healthCheckPath: /health
+    # Uma instância só: os limites de requisições ficam na memória do servidor.
+    numInstances: 1
+    # Publica só quando você mandar, depois de rodar o "migrate" se a versão nova trouxer migração.
+    autoDeployTrigger: "off"
+    envVars:
+      # A conexão com o pooler do Neon (endereço com -pooler), com o papel da API e SSL Mode=VerifyFull.
+      - key: ConnectionStrings__Sync
+        sync: false
+      - key: Sync__BehindProxy
+        value: "true"
+      # No Render, o último salto de X-Forwarded-For é o do proxy interno; o IP de quem chama vem da Cloudflare.
+      - key: Sync__ClientIpHeader
+        value: CF-Connecting-IP

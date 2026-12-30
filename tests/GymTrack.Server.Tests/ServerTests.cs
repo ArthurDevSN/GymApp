@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using GymTrack.Application.Sync;
 using GymTrack.Domain.Sync;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
 
 namespace GymTrack.Server.Tests;
 
@@ -270,8 +272,110 @@ public sealed class ServerTests : IDisposable
         await SyncTestClient.AssertErrorAsync(await SendAsync(api, "203.0.113.2"), HttpStatusCode.TooManyRequests, SyncApiErrors.RateLimited);
     }
 
-    /// <summary>Pedido de conta nova (corpo inválido: conta no limite e não toca no banco) com os cabeçalhos de um proxy.</summary>
-    private static Task<HttpResponseMessage> SendAsync(SyncTestClient api, string forwardedFor, string? forwardedProto = "https")
+    /// <summary>X-Forwarded-For como chega no Render: o que o cliente escreveu, o IP dele, a Cloudflare e o proxy interno.</summary>
+    private const string RenderForwardedFor = "203.0.113.9, 198.51.100.77, 172.71.0.1, 10.0.0.5";
+
+    private static ServerFactory RenderLikeFactory() => new(ServerFactory.NoDatabase, new Dictionary<string, string?>
+    {
+        ["Sync:BehindProxy"] = "true", ["Sync:ClientIpHeader"] = "CF-Connecting-IP", ["Sync:NewAccountsPerIpPerDay"] = "1"
+    }) { ClientIp = "127.0.0.1" };
+
+    [Fact]
+    public async Task Behind_the_render_edge_the_client_ip_header_counts_and_forwarded_for_is_ignored()
+    {
+        using var factory = RenderLikeFactory();
+        var api = factory.Client("http://localhost");
+
+        // O esquema continua vindo de X-Forwarded-Proto.
+        await SyncTestClient.AssertErrorAsync(await SendAsync(api, RenderForwardedFor, null, "198.51.100.77"),
+            HttpStatusCode.Forbidden, SyncApiErrors.HttpsRequired);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(api, RenderForwardedFor, "https", "198.51.100.77")).StatusCode);
+        // O mesmo IP no cabeçalho com outro X-Forwarded-For conta junto; outro IP no cabeçalho conta separado.
+        await SyncTestClient.AssertErrorAsync(await SendAsync(api, "198.51.100.200, 10.0.0.6", "https", "198.51.100.77"),
+            HttpStatusCode.TooManyRequests, SyncApiErrors.RateLimited);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(api, RenderForwardedFor, "https", "198.51.100.78")).StatusCode);
+        // No IPv6, a mesma rede /64 conta junto, como sem proxy.
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(api, RenderForwardedFor, "https", "2001:db8:1:2::1")).StatusCode);
+        await SyncTestClient.AssertErrorAsync(await SendAsync(api, RenderForwardedFor, "https", " 2001:db8:1:2::abcd "),
+            HttpStatusCode.TooManyRequests, SyncApiErrors.RateLimited);
+
+        Assert.DoesNotContain(factory.Logs.Lines, line => line.StartsWith("Warning") && line.Contains("CF-Connecting-IP"));
+    }
+
+    [Fact]
+    public async Task Without_a_valid_client_ip_header_requests_share_the_connection_address_and_warn_once_an_hour()
+    {
+        using var factory = RenderLikeFactory();
+        var api = factory.Client("http://localhost");
+        int Warnings() => factory.Logs.Lines.Count(line => line.StartsWith("Warning") && line.Contains("CF-Connecting-IP"));
+
+        // Sem um IP só no cabeçalho, todos contam como o endereço da conexão (o proxy): nunca escapam do limite.
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(api, "198.51.100.77, 10.0.0.5")).StatusCode);
+        foreach (var value in new[] { "198.51.100.78, 198.51.100.79", "10.1", "167772161", "nome.exemplo", "" })
+            await SyncTestClient.AssertErrorAsync(await SendAsync(api, "198.51.100.80, 10.0.0.5", "https", value),
+                HttpStatusCode.TooManyRequests, SyncApiErrors.RateLimited);
+
+        // A verificação da hospedagem (/health) chega sem o cabeçalho e não avisa.
+        Assert.Equal(HttpStatusCode.OK, (await api.Http.GetAsync("/health")).StatusCode);
+
+        Assert.Equal(1, Warnings());
+        Assert.DoesNotContain(factory.Logs.Lines, line =>
+            line.Contains("198.51.100") || line.Contains("10.0.0") || line.Contains("127.0.0.1") || line.Contains("nome.exemplo"));
+
+        factory.Time.Advance(TimeSpan.FromMinutes(59));
+        await SendAsync(api, RenderForwardedFor);
+        Assert.Equal(1, Warnings());
+        factory.Time.Advance(TimeSpan.FromMinutes(2));
+        await SendAsync(api, RenderForwardedFor);
+        Assert.Equal(2, Warnings());
+    }
+
+    [Theory]
+    [InlineData("false", "CF-Connecting-IP")]
+    [InlineData("true", "CF Connecting IP")]
+    [InlineData("true", "CF-Connecting-IP:")]
+    public void Client_ip_header_needs_a_proxy_and_a_header_name(string behindProxy, string header)
+    {
+        using var factory = new ServerFactory(ServerFactory.NoDatabase, new Dictionary<string, string?>
+        {
+            ["Sync:BehindProxy"] = behindProxy, ["Sync:ClientIpHeader"] = header
+        });
+        var error = Assert.ThrowsAny<Exception>(() => factory.Client());
+        Assert.Contains("Sync:ClientIpHeader", error.ToString());
+    }
+
+    [Fact]
+    public void Client_ip_header_accepts_one_complete_address_only()
+    {
+        foreach (var value in new[] { "198.51.100.7", " 198.51.100.7 ", "2001:db8::1", "::ffff:198.51.100.7" })
+            Assert.True(ClientAddress.TryParseSingle(value, out _), value);
+        foreach (var value in new[] { null, "", " ", "10.1", "167772161", "198.51.100.7, 10.0.0.5", "nome.exemplo", "unknown" })
+            Assert.False(ClientAddress.TryParseSingle(value, out _), value ?? "(nulo)");
+        Assert.True(ClientAddress.TryParseSingle("::ffff:198.51.100.7", out var mapped));
+        Assert.Equal("198.51.100.7", ClientAddress.Key(mapped));
+    }
+
+    [Fact]
+    public void Connections_skip_gss_encryption_unless_the_connection_requires_it()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(
+            DatabaseSetup.ForServer("Host=db.example;Username=api;Password=x;SSL Mode=VerifyFull"));
+        Assert.Equal(GssEncryptionMode.Disable, connection.GssEncryptionMode);
+        Assert.Equal(SslMode.VerifyFull, connection.SslMode);
+        Assert.Equal(("db.example", "api", "x"), (connection.Host, connection.Username, connection.Password));
+        Assert.Equal(GssEncryptionMode.Require,
+            new NpgsqlConnectionStringBuilder(DatabaseSetup.ForServer("Host=x;GSS Encryption Mode=Require")).GssEncryptionMode);
+        Assert.Contains("GSS Encryption Mode=Disable", SyncServer.ConnectionString(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Sync"] = "Host=x" }).Build()));
+    }
+
+    /// <summary>
+    /// Pedido de conta nova (corpo inválido: conta no limite e não toca no banco) com os cabeçalhos de um proxy e, se dado,
+    /// o CF-Connecting-IP que a Cloudflare põe na frente do Render.
+    /// </summary>
+    private static Task<HttpResponseMessage> SendAsync(SyncTestClient api, string forwardedFor, string? forwardedProto = "https",
+        string? connectingIp = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, SyncApi.AccountPath)
         {
@@ -279,6 +383,7 @@ public sealed class ServerTests : IDisposable
         };
         request.Headers.Add("X-Forwarded-For", forwardedFor);
         if (forwardedProto is not null) request.Headers.Add("X-Forwarded-Proto", forwardedProto);
+        if (connectingIp is not null) request.Headers.TryAddWithoutValidation("CF-Connecting-IP", connectingIp);
         return api.Http.SendAsync(request);
     }
 

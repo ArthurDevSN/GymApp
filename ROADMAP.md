@@ -288,7 +288,7 @@ e-mail nem senha) e tudo é cifrado de ponta a ponta. As decisões D17 a D22 for
 | S1 | Regras, documentos, chave da conta, cifra e aplicação no SQLite, sem rede | **Entregue** |
 | S2 | Servidor `src/GymTrack.Server` (ASP.NET Core e Postgres), testado contra um Postgres local | **Entregue**, sem publicação |
 | S3 | Migração `AddSync`, motor de sincronização, tela, permissão `INTERNET` e textos de privacidade | **Entregue**; só liga num build com o endereço do servidor |
-| S4 | Neon (São Paulo), Azure F1 (Brazil South), publicação da API, página de exclusão e política de privacidade | Precisa do dono do projeto |
+| S4 | Neon e Render grátis (D20 revista em 29/12/2026), publicação da API, página de exclusão e política de privacidade | **Preparada** (imagem, `render.yaml` e guia na seção 14 de docs/sincronizacao.md); publicar precisa do dono do projeto |
 | S5 | Build Release, Play Console e teste fechado no celular | Precisa do dono do projeto |
 
 **O que a S1 entregou:**
@@ -348,8 +348,9 @@ e-mail nem senha) e tudo é cifrado de ponta a ponta. As decisões D17 a D22 for
 - O AES-GCM, o armazenamento seguro e a tela ainda precisam ser executados num Android e num iPhone reais. O iOS não foi
   compilado neste ambiente.
 - Fotos e dados de plataformas de saúde ficam para depois (D21).
-- O servidor ainda não foi publicado nem executado no Neon e no Azure (S4). O prazo de 365 dias para contas abandonadas
-  precisa entrar na política de privacidade (D16).
+- O servidor ainda não foi publicado nem executado no Neon e no Render (S4). A imagem foi testada num contêiner, com a CPU
+  limitada como no plano grátis do Render. O prazo de 365 dias para contas abandonadas precisa entrar na política de
+  privacidade (D16).
 - Antes de publicar no iOS, o dono do projeto precisa rever a declaração de criptografia para exportação
   (`ITSAppUsesNonExemptEncryption`), porque o app passou a cifrar dados de ponta a ponta.
 
@@ -400,7 +401,7 @@ andar em paralelo.
 |---|---|
 | Gravar treinos no Health Connect | A leitura foi entregue na fase 3; gravar os treinos do GymTrack como "exercise sessions" exigiria permissões de escrita próprias e cuidado para não importá-los de volta |
 | Smartwatch (Wear OS) | Cronômetro baseado em horário de término (UTC) e casos de uso independentes da UI |
-| Sincronização entre aparelhos | Em construção (S1 e S2 entregues): documentos, cifra de ponta a ponta, aplicação e servidor prontos; faltam o motor com a tela (S3) e a publicação (S4). Veja a seção acima. |
+| Sincronização entre aparelhos | Em construção (S1, S2 e S3 entregues): documentos, cifra de ponta a ponta, aplicação, servidor, motor e tela prontos; falta a publicação (S4), preparada para o Render. Veja a seção acima. |
 | Fotos e dados de saúde na sincronização | Depois da primeira versão (D21): fotos cifradas como documentos próprios; dados de saúde só para o recurso que a pessoa vê |
 | ~~Outras medidas corporais e fotos de evolução~~ | Entregues na fase 2 do 2.0 (`BodyCircumferences`, `ProgressPhotos`) |
 | Desbloqueio por biometria, backup e mescla de um único perfil | Perfis com PIN e backup com todos os perfis (formato 2 em diante) já separam os dados por `ProfileId` |

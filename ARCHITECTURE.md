@@ -420,14 +420,17 @@ foi publicado.
     `ISyncApiClient`, `SyncApiException`, `SyncSecrets` (chave e token no `ISecureStore`) e `SyncDeviceLabel` (nome do
     aparelho cifrado). `SyncChangeMarker` avisa que algo foi gravado, para a detecção ao sair do app não ler tudo à toa.
   - Infrastructure: `Sync/SyncApiClient.cs` é o cliente HTTP do contrato (JSON com geração de código, tempo limite de 90 s,
-    falhas pelo tipo, nunca pela mensagem), e `SyncStateRepository` guarda o estado.
+    falhas pelo tipo, nunca pela mensagem; um sucesso fora do contrato, como uma página da hospedagem, conta como servidor
+    indisponível), e `SyncStateRepository` guarda o estado.
   - Mobile: `SyncPage` e `SyncViewModel` (Configurações › Sincronização entre aparelhos), `SyncFlow` (gatilhos, lembretes e
     recarga das telas), `SecureStore` (Keystore no Android, Keychain no iOS) e `KeyClipboard`. A propriedade de build
     `GymTrackSyncServer` liga tudo isso e a permissão `INTERNET` (`Platforms/Android/SyncPermission.cs`).
   - A restauração do backup pausa a sincronização (`SyncService.PauseAsync`), apaga o estado e as chaves; a exclusão de um
     perfil passa por `SyncService.DeleteProfileAsync`, que tira o aparelho da conta.
 - **Próximas etapas**:
-  - S4: publicação no Neon e no Azure, que depende do dono do projeto.
+  - S4: publicação no Neon e no Render, que depende do dono do projeto. A imagem (`src/GymTrack.Server/Dockerfile`, com o
+    `.dockerignore` da raiz) e o Blueprint (`render.yaml`) estão prontos; o passo a passo está na seção 14 de
+    docs/sincronizacao.md.
   - S5: build Release com o endereço do servidor, Play Console e teste fechado no celular.
 
 ### Recordes pessoais como dado derivado

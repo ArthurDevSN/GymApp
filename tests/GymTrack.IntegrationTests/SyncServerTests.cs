@@ -317,6 +317,30 @@ public sealed class SyncApiClientTests
     }
 
     [Fact]
+    public async Task A_success_page_from_the_hosting_is_never_taken_as_an_answer()
+    {
+        // Página da hospedagem com 200 (como a de espera enquanto o servidor acorda): indisponível, tenta de novo.
+        static HttpResponseMessage Page() =>
+            new(HttpStatusCode.OK) { Content = new StringContent("<html>acordando…</html>", Encoding.UTF8, "text/html") };
+        var page = await FailAsync(Page());
+        Assert.Equal(SyncApiFailure.ServerError, page.Failure);
+        Assert.Equal(SyncProblem.ServerUnavailable, SyncEngine.ProblemOf(page.Failure));
+
+        // Nas rotas que respondem 204, outro sucesso não conta como feito: a exclusão pode não ter chegado ao servidor.
+        var (client, _) = Client(_ => Page());
+        var credentials = new SyncCredentialsRequest(new string('a', SyncApi.AccountIdLength), new string('A', SyncApi.SecretLength));
+        Assert.Equal(SyncApiFailure.ServerError,
+            (await Assert.ThrowsAsync<SyncApiException>(() => client.DeleteAccountAsync(credentials))).Failure);
+        Assert.Equal(SyncApiFailure.ServerError,
+            (await Assert.ThrowsAsync<SyncApiException>(() => client.DisconnectDeviceAsync("t", Guid.NewGuid()))).Failure);
+
+        // JSON no lugar do 204 veio de um servidor com outro contrato: recusado.
+        var (other, _) = Client(_ => Json(HttpStatusCode.OK, "{}"));
+        Assert.Equal(SyncApiFailure.Refused,
+            (await Assert.ThrowsAsync<SyncApiException>(() => other.DisconnectDeviceAsync("t", Guid.NewGuid()))).Failure);
+    }
+
+    [Fact]
     public async Task Network_failures_and_cancellation()
     {
         var (offline, _) = Client(_ => throw new HttpRequestException("sem rede"));
@@ -355,6 +379,7 @@ public sealed class SyncApiClientTests
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             Assert.Equal("abc", request.Headers.Authorization?.Parameter);
             Assert.Equal("https", request.RequestUri!.Scheme);
+            Assert.Equal("application/json", Assert.Single(request.Headers.Accept).MediaType);
             Assert.False(request.Headers.Contains("Cookie"));
         }
     }

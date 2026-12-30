@@ -27,6 +27,7 @@ internal static class ServerCommands
 
         try
         {
+            connection = DatabaseSetup.ForServer(connection);
             var applied = await DatabaseSetup.MigrateAsync(connection);
             Console.WriteLine(applied.Count == 0
                 ? "O banco já está na versão mais recente."
@@ -44,7 +45,7 @@ internal static class ServerCommands
             }
             return 0;
         }
-        catch (Exception e) when (e is NpgsqlException or InvalidOperationException)
+        catch (Exception e) when (e is NpgsqlException or InvalidOperationException or ArgumentException)
         {
             // O EF embrulha as falhas de conexão numa mensagem genérica: mostra também a do Npgsql, que diz o motivo.
             Console.Error.WriteLine("Falha: " + e.Message);

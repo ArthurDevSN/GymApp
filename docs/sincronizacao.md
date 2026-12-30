@@ -9,6 +9,9 @@ hoje ainda não sincroniza com ninguém: a sincronização só aparece num build
 (`-p:GymTrackSyncServer=https://…`, seção 12). Sem esse endereço, o app não tem a tela de sincronização nem a permissão
 `INTERNET` no Release, e continua 100% offline.
 
+A S4 está preparada para o plano grátis do Render, com o banco no Neon (seção 14). A imagem do servidor foi construída e
+testada num contêiner, mas criar as contas e publicar dependem do dono do projeto.
+
 A S1 contém:
 - as regras de sincronização;
 - a conversão dos dados em documentos e de volta;
@@ -16,7 +19,8 @@ A S1 contém:
 - a aplicação, no SQLite, dos documentos recebidos.
 
 A S2 contém o servidor (seção 11). Ele é uma API sem interface, com a página de exclusão de conta, e foi testado só contra
-um PostgreSQL local. **Ainda não foi publicado**: isso é a S4 e depende do dono do projeto.
+um PostgreSQL local, também dentro da imagem do Render. **Ainda não foi publicado**: isso é a S4 e depende do dono do
+projeto.
 
 A S3 contém a parte do app (seção 12):
 - a migração `AddSync`, com o estado da sincronização de cada perfil;
@@ -34,6 +38,8 @@ A S3 contém a parte do app (seção 12):
   `Infrastructure/Sync/SyncDocumentStore.Apply.cs` (aplicação);
 - contrato da API, usado pelo app e pelo servidor: `Application/Sync/SyncApi.cs`;
 - servidor: `src/GymTrack.Server`, com a página de exclusão em `wwwroot/excluir-conta`;
+- publicação do servidor (seção 14): a imagem em `src/GymTrack.Server/Dockerfile`, com o `.dockerignore` da raiz, e o
+  Blueprint do Render em `render.yaml`, também na raiz;
 - motor e serviço do app: `Domain/Sync/SyncEngineRules.cs`, `Application/Sync/SyncEngine.cs`, `Application/Sync/SyncService.cs`
   e `Application/Sync/SyncClient.cs`; o cliente HTTP em `Infrastructure/Sync/SyncApiClient.cs`; a tela e os gatilhos em
   `Mobile/Views/SyncPage.xaml`, `Mobile/ViewModels/SyncViewModels.cs` e `Mobile/Services/SyncServices.cs`.
@@ -54,7 +60,7 @@ A S3 contém a parte do app (seção 12):
 | D17 | A regra "offline-first" passa a ser "offline-first com sincronização opcional, desligada por padrão". O servidor é permitido. |
 | D18 | Conta só com uma chave, sem e-mail, senha ou login de terceiros, e criptografia de ponta a ponta. |
 | D19 | O que sincroniza na primeira versão: a tabela da seção 3. |
-| D20 | Hospedagem inicial da API no Azure App Service F1, região Brazil South. O banco do servidor fica no Neon, em São Paulo. |
+| D20 | Hospedagem inicial da API no Azure App Service F1, região Brazil South. O banco do servidor fica no Neon, em São Paulo. **Revista em 29/12/2026:** o dono do projeto não tem conta na Azure e pediu para preparar o plano grátis do Render, que não pede cartão. A API fica na região Virginia, nos EUA, com uma instância só. O banco continua no Neon, e a região dele é escolhida ao criar o projeto (seção 14). O Azure F1 fica como alternativa. |
 | D21 | Fotos e dados do Health Connect ficam para depois. |
 | D22 | Cota de 25 MB por conta e limite de contas novas por IP. |
 
@@ -66,7 +72,7 @@ A S3 contém a parte do app (seção 12):
 | S1 | Regras, conversão dos dados, chave e cifra, ainda sem rede, com testes | **Entregue** |
 | S2 | Servidor `src/GymTrack.Server` (ASP.NET Core, EF Core com Npgsql), testado contra um Postgres local | **Entregue**, sem publicação |
 | S3 | Parte do app: migração `AddSync`, motor de sincronização, tela, permissão `INTERNET` e textos de privacidade | **Entregue**. Só liga num build com o endereço do servidor. |
-| S4 | Neon e Azure, publicação da API, página de exclusão de conta e política de privacidade | Depende do dono do projeto |
+| S4 | Neon e Render, publicação da API, página de exclusão de conta e política de privacidade | **Preparada** (imagem, `render.yaml` e guia da seção 14). Publicar depende do dono do projeto. |
 | S5 | Build Release, Play Console e teste fechado no celular | Depende do dono do projeto |
 
 ## 3. O que sincroniza
@@ -450,15 +456,28 @@ em Base64.
 - Os limites por IP valem antes da autenticação: um token inventado não chega a consultar o banco sem passar por eles.
 - No IPv6, os endereços da mesma rede /64 contam juntos.
 - A contagem fica na memória do servidor e zera quando ele reinicia. Com mais de uma instância, cada uma contaria sozinha; o
-  plano é uma instância só (D20).
+  plano é uma instância só (D20, `numInstances: 1` no `render.yaml`). No plano grátis do Render, o servidor dorme depois de
+  15 minutos sem pedidos, e a contagem também zera quando ele acorda (seção 14). A cota e o limite de documentos ficam no
+  banco e não zeram.
 
 ### Segurança
 
 - **Só HTTPS.** Um pedido sem HTTPS recebe 403 `https_required`, sem redirecionamento, porque o token já teria passado
   aberto. Só o `/health` responde sem HTTPS. As respostas levam HSTS de 365 dias.
-- **Atrás do proxy da hospedagem.** Com `Sync:BehindProxy=true`, o IP e o esquema vêm de `X-Forwarded-For` e
-  `X-Forwarded-Proto`, e só o último salto, o do proxy, conta. Se a hospedagem já liga isso sozinha
-  (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`), o servidor não repete.
+- **Atrás do proxy da hospedagem.** Com `Sync:BehindProxy=true`, o esquema vem de `X-Forwarded-Proto`. O IP tem duas
+  formas:
+  - sem `Sync:ClientIpHeader`, como no Azure: vem do `X-Forwarded-For`, e só o último salto, o do proxy, conta;
+  - com `Sync:ClientIpHeader`, como no Render: vem só desse cabeçalho, e o `X-Forwarded-For` é ignorado. No Render, o
+    cabeçalho é o `CF-Connecting-IP`, posto pela Cloudflare que fica na frente. Lá, o último salto do `X-Forwarded-For` é
+    o do proxy interno, e o primeiro pode ser inventado por quem chama.
+
+  O cabeçalho precisa ter um endereço completo só, IPv4 ou IPv6. Sem um valor válido, o pedido segue com o endereço da
+  conexão, que é o mesmo para todos: esses pedidos dividem os limites por IP, em vez de escapar deles. O servidor registra
+  um aviso no máximo uma vez por hora, sem IP nem o valor recebido. O `/health` não avisa, porque a verificação da
+  hospedagem não passa pela Cloudflare.
+
+  Se a hospedagem já liga os cabeçalhos encaminhados sozinha (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`), o servidor não
+  repete.
 - **Cabeçalhos.** Todas as respostas levam:
   - a política de conteúdo `SyncServer.ContentSecurityPolicy`, que só permite arquivos do próprio servidor;
   - `X-Content-Type-Options: nosniff` e `X-Frame-Options: DENY`;
@@ -494,10 +513,15 @@ em Base64.
 |---|---|
 | `ConnectionStrings__Sync` | Conexão da API, com o papel mínimo. No Neon, o endereço com `-pooler`. |
 | `ConnectionStrings__SyncMigrations` | Conexão direta, com o dono das tabelas, só para o comando `migrate`. No Neon, o endereço sem `-pooler`, porque o pooler não segura a trava das migrações. |
-| `Sync__BehindProxy` | `true` atrás do proxy da hospedagem (Azure App Service). |
+| `Sync__BehindProxy` | `true` atrás do proxy da hospedagem (Azure App Service, Render). |
+| `Sync__ClientIpHeader` | Só com `BehindProxy`: o cabeçalho com o IP de quem chama. No Render, `CF-Connecting-IP`. Vazio: o último salto de `X-Forwarded-For`, como no Azure. |
 | Outras `Sync__…` | Os limites da tabela acima, além de `RequireHttps`, `InactiveAccountDays` e `PurgeEnabled`. |
 
-- O servidor não sobe sem `ConnectionStrings__Sync`.
+- O servidor não sobe sem `ConnectionStrings__Sync`. Também não sobe com `Sync:ClientIpHeader` sem `Sync:BehindProxy`,
+  nem com um valor que não seja nome de cabeçalho.
+- As conexões do servidor (a da API e a do `migrate`) desligam a cifra GSS do Kerberos (`DatabaseSetup.ForServer`). O Neon
+  não a oferece, e a imagem mínima não tem a biblioteca: no padrão do Npgsql, cada partida registraria um erro ao
+  procurá-la. Uma conexão que peça `GSS Encryption Mode=Require` continua assim.
 - O banco precisa ser PostgreSQL 15 ou mais novo. Antes do 15, qualquer papel podia criar tabelas no esquema `public`.
 - Nas conexões com o Neon, use `SSL Mode=VerifyFull`.
 
@@ -533,6 +557,8 @@ node --test tests/GymTrack.Server.Tests/web/keys.test.mjs
 - Sem essa variável, os testes que usam o banco são pulados, com o motivo, e os outros rodam.
 - Um dos testes sobe o servidor no Kestrel de verdade, para conferir o limite de corpo sem `Content-Length`.
 - O teste em Node confere o cálculo da página com os mesmos valores fixos dos testes em C#.
+- Para construir e rodar a imagem do Render (`docker build -f src/GymTrack.Server/Dockerfile -t gymtrack-server .`), veja
+  a seção 14.
 
 ## 12. Sincronização no app (S3)
 
@@ -647,7 +673,8 @@ Mais regras:
 | Sem rede, conexão caída ou tempo esgotado (90 s) | `Offline`; tenta de novo mais tarde |
 | 5xx | `ServerUnavailable`; tenta de novo mais tarde |
 | 429 | `RateLimited`; espera o `Retry-After` |
-| Outro 4xx ou resposta ilegível | `ServerRefused` (versão do app ou do servidor incompatível) |
+| Sucesso fora do contrato: sem JSON, ou outro código no lugar do 204 (uma página da hospedagem no caminho) | `ServerUnavailable`; tenta de novo mais tarde. Nunca conta como feito: uma exclusão só vale com o 204 do servidor. |
+| Outro 4xx, JSON fora do contrato ou JSON no lugar do 204 | `ServerRefused` (versão do app ou do servidor incompatível) |
 | 401 `unauthorized` | Entra de novo com a chave, uma vez. O aparelho pode voltar com outro id. |
 | 401 `invalid_credentials` | A conta não existe mais: o vínculo vira `AccountGone`, a sincronização para, os dados ficam e a tela oferece desligar |
 | Época nova | A conta foi recriada com a mesma chave: o app esquece o cursor e as versões e envia tudo de novo |
@@ -689,8 +716,13 @@ no caminho, conta como token vencido, nunca como conta excluída.
 
 ## 13. Limitações conhecidas
 
-- Nenhum servidor foi publicado (S4). O servidor não foi executado no Neon nem no Azure: ele foi testado contra um
-  PostgreSQL 16 local. O app só sincroniza num build com `GymTrackSyncServer`, e o build padrão continua sem rede.
+- Nenhum servidor foi publicado (S4). O servidor não foi executado no Render nem no Neon. Ele foi testado contra um
+  PostgreSQL 16 local, também dentro da imagem do Render e com a CPU limitada como no plano grátis (seção 14). O app só
+  sincroniza num build com `GymTrackSyncServer`, e o build padrão continua sem rede.
+- O `CF-Connecting-IP` do Render vem de testes públicos de terceiros, não da documentação do Render. Na primeira
+  publicação, confira os registros (seção 14).
+- No plano grátis do Render, o primeiro pedido depois de 15 minutos parados leva cerca de um minuto. O Render não recomenda
+  esse plano para produção.
 - A parte do app não foi executada num celular nem num emulador. Ela foi validada pelos testes (o motor com o servidor em
   memória e com o servidor real sobre PostgreSQL), pelo build do Android com XamlC e pelo manifesto gerado no Release.
 - O iOS não foi compilado aqui (falta um Mac). Segundo a documentação do .NET MAUI, o `SecureStorage` no simulador do iOS
@@ -700,8 +732,174 @@ no caminho, conta como token vencido, nunca como conta excluída.
 - Só o perfil ativo sincroniza. Um perfil em que ninguém entra fica parado.
 - A lista de aparelhos não bloqueia ninguém: quem tem a chave entra. Para tirar um aparelho de vez, é preciso excluir a conta
   e criar outra.
-- Os limites de requisições ficam na memória e zeram quando o servidor reinicia.
+- Os limites de requisições ficam na memória e zeram quando o servidor reinicia. No plano grátis do Render, isso acontece a
+  cada vez que ele acorda.
 - O AES-GCM no Android e no iOS ainda não foi executado num aparelho real. Os testes rodam no Linux.
 - Se a pessoa perder a chave da conta e todos os aparelhos, a cópia na nuvem fica ilegível. O que está no celular e no
   backup em arquivo continua intacto.
 - Fotos, imagens importadas e dados de plataformas de saúde não sincronizam na primeira versão (D21).
+
+## 14. Publicar no Render (S4)
+
+O repositório tem o que é preciso para publicar o servidor no plano grátis do Render, com o banco no Neon. **Nada foi
+criado no Render nem no Neon**: as contas, a publicação e o endereço final dependem do dono do projeto. As regras do Render
+e do Neon foram conferidas nas páginas oficiais em 29/12/2026 e podem mudar: confira antes de seguir.
+
+### Arquivos
+
+| Arquivo | O que faz |
+|---|---|
+| `src/GymTrack.Server/Dockerfile` | Imagem do servidor, construída a partir da raiz. Compila com o SDK do .NET 10 e roda na imagem mínima `aspnet:10.0-noble-chiseled`, sem shell, com o usuário `app` (sem root) e na porta 10000, a padrão do Render. |
+| `.dockerignore` (raiz) | Lista do que entra na imagem: só o `global.json`, os dois `Directory.*.props` e os projetos Domain, Application e Server. Ficam de fora `bin`, `obj`, `appsettings.Development.json` (que desliga o HTTPS), `launchSettings.json`, arquivos de chave e `.env`. |
+| `render.yaml` (raiz) | Blueprint do Render: o serviço web `gymtrack-sync`, com Docker, plano grátis, região Virginia, verificação em `/health`, uma instância e publicação só manual. A conexão do banco é pedida na criação e nunca fica no arquivo. |
+
+- **ReadyToRun.** O servidor é compilado antes para a CPU da imagem. Com 0,1 de CPU, isso tira uns 6 s do primeiro
+  pedido depois de acordar (medidas abaixo).
+- **Sem segredos na imagem.** As conexões chegam por variáveis de ambiente. O Render também passa as variáveis do serviço
+  como argumentos do build: um `ARG` com o nome de uma delas gravaria o valor nas camadas da imagem. Por isso, o Dockerfile
+  não declara nenhum `ARG` desse tipo.
+- **Registros.** O ASP.NET registra a DataProtection, que o servidor não usa (não há cookies). Os avisos dela ficam de fora
+  dos registros: sem isso, cada partida avisaria que a chave dela some com o contêiner.
+- **`migrate`.** A mesma imagem roda o comando: `docker run … gymtrack-server migrate --Sync:ApiRole=…`.
+
+### O que foi conferido aqui
+
+Num contêiner Docker, contra um PostgreSQL 16 local, em 29/12/2026:
+- a imagem tem 215 MB e roda com o usuário 1654 (`app`). Ela não leva `appsettings.Development.json`,
+  `launchSettings.json` nem arquivos de chave;
+- o `migrate` pela imagem aplica as migrações e as permissões do papel da API;
+- com as variáveis do `render.yaml`:
+  - `/health` responde "ok" sem HTTPS;
+  - `/v1/account` responde 403 `https_required` sem `X-Forwarded-Proto` e, com ele, 401 em JSON, com HSTS e os
+    cabeçalhos de segurança;
+  - a página `/excluir-conta/` abre;
+- dois aparelhos de teste, com o motor e o cliente HTTP do app, sincronizaram pela imagem. Os pedidos levaram os cabeçalhos
+  esperados da borda do Render, simulados: um `X-Forwarded-For` com vários saltos e o `CF-Connecting-IP`. O limite de
+  contas novas seguiu o `CF-Connecting-IP`;
+- os registros não tiveram IP nem token. O único aviso foi o esperado, num pedido de teste sem `CF-Connecting-IP`;
+- com a CPU limitada a 0,1 e 512 MB de memória, como no plano grátis:
+
+| Imagem | `/health` responde | Primeiro pedido com o banco | CPU até lá | Memória |
+|---|---|---|---|---|
+| Com ReadyToRun (a do Dockerfile) | 4,8 a 5,1 s | 10,7 a 10,9 s | 1,2 s | 42 MiB; 55 MiB depois da sincronização |
+| Sem ReadyToRun (só para comparar) | 4,8 s | 17,0 s | 1,8 s | 50 MiB |
+
+Nesse limite, a sincronização dos dois aparelhos de teste levou 6 s.
+
+Não foi conferido aqui, porque depende do Render e do Neon de verdade:
+- quanto o Render leva para acordar. A documentação dele fala em cerca de um minuto, e o Neon também precisa acordar;
+- a Cloudflare e o `CF-Connecting-IP`. O Render não documenta esse cabeçalho. Ele aparece em testes públicos de terceiros,
+  que também mostram o último salto do `X-Forwarded-For` como um endereço interno do Render;
+- o que o Render responde a um app enquanto o servidor acorda. A documentação só fala de uma página de espera para
+  navegadores;
+- a conexão com `SSL Mode=VerifyFull` no Neon. A imagem tem os certificados raiz do Let's Encrypt e da Amazon.
+
+### Passo a passo
+
+Os passos usam as contas do dono do projeto (Neon, Render e GitHub) e são feitos por ele, ou com a autorização dele.
+
+1. **Neon.** Crie uma conta e um projeto. O plano grátis não pede cartão.
+   - **Região.** A recomendada é AWS us-east-1 (N. Virginia), ao lado da API. AWS sa-east-1 (São Paulo) também funciona,
+     mas cada consulta fica mais lenta. Ela não evita a transferência internacional, porque a API já fica nos EUA.
+   - **Papel da API.** No SQL Editor, crie o papel com uma senha longa e aleatória (por exemplo, `openssl rand -hex 32`):
+
+     ```sql
+     CREATE ROLE gymtrack_api LOGIN PASSWORD 'senha-longa-e-aleatória';
+     ```
+
+     Crie por SQL, nunca pelo console: os papéis do console entram no `neon_superuser`, e o `migrate` os recusa.
+   - **Conexões.** Guarde as duas fora do repositório, no formato do Npgsql e com `SSL Mode=VerifyFull`:
+     - a direta (endereço sem `-pooler`), com o dono do banco, só para o `migrate`;
+     - a do pooler (endereço com `-pooler`), com o `gymtrack_api`, para a API. Por exemplo:
+       `Host=ep-…-pooler.us-east-1.aws.neon.tech;Database=neondb;Username=gymtrack_api;Password=…;SSL Mode=VerifyFull`.
+
+2. **Migrações.** Rode o `migrate` no seu computador, com a conexão direta. Ponha a variável num arquivo fora do
+   repositório, para a senha não ficar no histórico do terminal:
+
+   ```bash
+   docker build -f src/GymTrack.Server/Dockerfile -t gymtrack-server .
+   docker run --rm --env-file ~/gymtrack-neon-migrations.env gymtrack-server migrate --Sync:ApiRole=gymtrack_api
+   ```
+
+   O arquivo tem uma linha: `ConnectionStrings__SyncMigrations=Host=ep-….aws.neon.tech;…`. Sem Docker,
+   `dotnet run --project src/GymTrack.Server -- migrate --Sync:ApiRole=gymtrack_api` faz o mesmo, com a variável no
+   ambiente.
+
+3. **Código no GitHub.** O Render lê o `render.yaml` e o servidor do repositório. Os dois precisam estar no ramo que o
+   serviço vai usar.
+
+4. **Render.** Crie uma conta e, no painel, escolha **New › Blueprint**:
+   - ligue a conta do GitHub e escolha o repositório e o ramo;
+   - o Render mostra o serviço `gymtrack-sync` e pede `ConnectionStrings__Sync`: cole a conexão do pooler com o
+     `gymtrack_api`;
+   - confirme. A primeira publicação começa sozinha.
+
+   O endereço fica `https://gymtrack-sync.onrender.com` se o nome estiver livre. Se não estiver, use o que o painel
+   mostrar, nos passos seguintes também.
+
+5. **Conferir:**
+
+   ```bash
+   curl https://gymtrack-sync.onrender.com/health
+   ```
+
+   ```bash
+   curl -i https://gymtrack-sync.onrender.com/v1/account
+   ```
+
+   - O primeiro responde "ok". Se o servidor estava dormindo, pode levar um minuto.
+   - O segundo responde 401 com `{"error":"unauthorized",…}`. Um 403 `https_required` quer dizer que o
+     `X-Forwarded-Proto` não chegou: confira `Sync__BehindProxy`.
+   - Abra `https://gymtrack-sync.onrender.com/excluir-conta/` no navegador.
+   - Nos registros do serviço, depois desses pedidos, não pode aparecer "Pedido sem um IP válido no cabeçalho
+     CF-Connecting-IP". Se aparecer, o cabeçalho não está chegando, e todos os pedidos dividem os limites por IP.
+
+6. **App.** Faça o build com o endereço na raiz, com a barra no fim (seção 12):
+
+   ```bash
+   dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release -p:GymTrackSyncServer=https://gymtrack-sync.onrender.com/
+   ```
+
+   O endereço fica dentro do app: trocar de hospedagem depois exige um app novo, e os aparelhos com o app antigo param de
+   sincronizar. Se você tiver um domínio próprio e a hospedagem aceitar, use um endereço nele, que pode mudar de lugar
+   sem um app novo.
+
+7. **Opcional: cada rede conta sozinha.** Ponha `Sync__NewAccountsPerIpPerDay=1` no painel por um tempo. Crie uma conta
+   pelo app em duas redes diferentes, como o Wi-Fi e os dados móveis. As duas passam, e uma segunda conta na mesma rede
+   recebe "Muitas tentativas". Depois, exclua as contas de teste pelo app e tire a variável.
+
+**Atualizações.** A publicação é só manual (`autoDeployTrigger: "off"`): um push não muda o servidor. Depois de enviar o
+código, use **Manual Deploy › Deploy latest commit** no painel. Se a versão nova tiver uma migração do servidor, rode antes
+o `migrate` (passo 2). A migração precisa funcionar também com a versão que ainda está no ar.
+
+### O plano grátis
+
+Segundo a documentação do Render:
+- o serviço dorme depois de 15 minutos sem pedidos, e o pedido seguinte o acorda em cerca de um minuto;
+- o workspace tem 750 horas de instância por mês, somando todos os serviços grátis. Um serviço sozinho, ligado o mês
+  inteiro, cabe;
+- o Render pode reiniciar um serviço grátis a qualquer momento e não recomenda esse plano para produção;
+- um serviço grátis pode ser suspenso se mandar tráfego demais para fora.
+
+No GymTrack, isso significa:
+- **Acordar.** O app espera até 90 s por resposta. A primeira sincronização depois de uma pausa soma o acordar do Render
+  e a partida do servidor (até 11 s no primeiro pedido com o banco, medidos aqui). A estimativa é que caiba nos 90 s,
+  mas isso não foi medido no Render. Se não couber, a sincronização automática conta como sem conexão e tenta de novo
+  depois, com a espera crescente da seção 12. Ao criar a conta ou entrar nela, aparece a mensagem de sem conexão: tentar
+  de novo em um minuto resolve. "Sincronizar agora" tenta na hora.
+- **Página de espera.** O app pede JSON (`Accept: application/json`), para não ser tratado como navegador. Se o Render
+  responder com uma página, o app conta como servidor indisponível e tenta de novo depois (seção 12). Nas rotas sem corpo
+  na resposta, como excluir a conta ou tirar um aparelho, só o 204 do servidor conta como feito.
+- **Página de exclusão.** Com o servidor dormindo, quem abre a página de exclusão de conta vê antes a página de espera do
+  Render, por cerca de um minuto.
+- **Limites.** Os limites de requisições zeram a cada vez que o servidor acorda (seção 11). A cota fica no banco.
+- **Neon.** O banco grátis também dorme sem uso e acorda no primeiro pedido. O `/health` não abre o banco, para não o
+  manter acordado.
+- **Onde ficam os dados.** A API fica nos EUA: os envelopes cifrados e os dados que o servidor vê sem cifra (seção 11)
+  saem do país. A hospedagem (Render e Cloudflare) pode registrar endereços IP, mesmo que o servidor não os grave.
+  A política de privacidade precisa dizer isso (LGPD, art. 33; seção 7 de
+  [publicacao-google-play.md](publicacao-google-play.md)).
+
+Para o app público, com mais gente, avalie um plano pago, que não dorme, ou outra hospedagem, como o Azure F1 da decisão
+original. O código não depende do Render: a mesma imagem roda em outros serviços de contêiner, e `Sync:BehindProxy` com
+`Sync:ClientIpHeader` se ajustam ao proxy de cada um.

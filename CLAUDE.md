@@ -26,6 +26,7 @@ para a sincronização entre aparelhos, [docs/sincronizacao.md](docs/sincronizac
 - **Só celular**: não crie projeto, alvo (Windows, Mac Catalyst) nem layout pensado para computador ou monitor grande.
   Android primeiro, sem quebrar o iOS: toda mudança de plataforma vale para os dois sistemas. Exceção aprovada (D17, D20): o
   servidor da sincronização, `src/GymTrack.Server` (etapa S2), uma API sem interface e nunca uma versão do app para computador.
+  O `Dockerfile` dele e o `render.yaml` da raiz são só do servidor: o app nunca roda em contêiner.
 
 ## Comandos
 
@@ -40,6 +41,7 @@ dotnet build src/GymTrack.Mobile -f net10.0-ios          # só no macOS (ou Wind
 dotnet build src/GymTrack.Mobile -t:Run -f net10.0-android   # instala e abre no aparelho/emulador
 dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release   # APK em bin/Release/net10.0-android/publish/
 dotnet build src/GymTrack.Mobile -f net10.0-android -p:GymTrackSyncServer=https://sync.exemplo.com.br/   # com sincronização (só https, na raiz)
+docker build -f src/GymTrack.Server/Dockerfile -t gymtrack-server .   # imagem do servidor para o Render (seção 14 de docs/sincronizacao.md)
 ```
 
 Rode os dois projetos de teste antes de concluir qualquer alteração de regra, serviço ou persistência. Mudou o servidor
@@ -56,7 +58,9 @@ ponta do app contra o servidor real (`tests/GymTrack.IntegrationTests/SyncServer
 - **Infrastructure**: `GymTrackDbContext`, repositórios, `UnitOfWork`, migrações, seed da biblioteca, mídia, backup.
 - **Mobile**: Shell, páginas XAML, ViewModels (CommunityToolkit.Mvvm), serviços de plataforma (`Platforms/Android` e `Platforms/iOS`).
 - **Server** (fora do app, só a sincronização): depende apenas da Application. Banco PostgreSQL com migrações próprias em
-  `src/GymTrack.Server/Data/Migrations`.
+  `src/GymTrack.Server/Data/Migrations`. Imagem em `src/GymTrack.Server/Dockerfile`, construída da raiz (o `.dockerignore`
+  só deixa entrar Domain, Application e Server), e Blueprint do Render em `render.yaml`. O Render passa as variáveis do
+  serviço ao build: não declare `ARG` com o nome de uma delas. Lá, o IP vem do `CF-Connecting-IP` (`Sync:ClientIpHeader`).
 
 Regras práticas:
 

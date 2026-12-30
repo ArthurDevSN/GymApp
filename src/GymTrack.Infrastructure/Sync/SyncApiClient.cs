@@ -65,6 +65,9 @@ internal sealed class SyncApiClient : ISyncApiClient, IDisposable
         var http = _http ?? throw new InvalidOperationException("A sincronização não está disponível nesta versão do app.");
         using var request = new HttpRequestMessage(method, path) { Content = content };
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        // Diz que espera JSON: a hospedagem grátis (Render) mostra uma página de espera a navegadores enquanto o servidor
+        // acorda, e este pedido não é de um navegador.
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         HttpResponseMessage response;
         try
@@ -85,7 +88,16 @@ internal sealed class SyncApiClient : ISyncApiClient, IDisposable
         {
             if (response.IsSuccessStatusCode)
             {
-                if (type is null) return default!;
+                // Sucesso fora do contrato (sem JSON, ou outro código no lugar do 204) não veio do servidor: é uma página
+                // da hospedagem no caminho, como a de espera enquanto o servidor acorda. Conta como servidor indisponível
+                // (tenta de novo depois), nunca como sucesso (uma exclusão que não chegou) nem como versão incompatível.
+                var json = response.Content.Headers.ContentType?.MediaType == "application/json";
+                if (type is null)
+                {
+                    if (response.StatusCode == HttpStatusCode.NoContent) return default!;
+                    throw new SyncApiException(json ? SyncApiFailure.Refused : SyncApiFailure.ServerError, "unexpected_response");
+                }
+                if (!json) throw new SyncApiException(SyncApiFailure.ServerError, "unexpected_response");
                 try
                 {
                     return await response.Content.ReadFromJsonAsync(type, ct)

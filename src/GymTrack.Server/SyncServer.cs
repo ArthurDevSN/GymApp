@@ -38,6 +38,10 @@ internal static class SyncServer
             .Bind(builder.Configuration.GetSection(SyncServerOptions.Section))
             .Validate(o => o is { QuotaBytes: > 0, MaxDocuments: > 0, MaxDevices: > 0, InactiveAccountDays: >= 0 },
                 "Configuração Sync inválida: cota, documentos e aparelhos precisam ser maiores que zero.")
+            .Validate(o => string.IsNullOrEmpty(o.ClientIpHeader) || o.BehindProxy,
+                "Configuração Sync inválida: Sync:ClientIpHeader só vale atrás de um proxy (Sync:BehindProxy=true).")
+            .Validate(o => string.IsNullOrEmpty(o.ClientIpHeader) || IsHeaderName(o.ClientIpHeader),
+                "Configuração Sync inválida: Sync:ClientIpHeader precisa ser o nome de um cabeçalho HTTP.")
             .ValidateOnStart();
         services.AddSingleton(TimeProvider.System);
         services.AddDbContext<SyncDbContext>((sp, o) => o.UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>())));
@@ -47,6 +51,10 @@ internal static class SyncServer
         services.AddHostedService<InactiveAccountPurge>();
         services.AddAuthentication(DeviceTokenHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, DeviceTokenHandler>(DeviceTokenHandler.SchemeName, null);
+        // O AddAuthentication registra a DataProtection, que cria uma chave a cada partida e, num contêiner, avisa que ela
+        // some com ele. O servidor não a usa: não há cookies nem antiforgery, e os tokens dos aparelhos são hashes no banco.
+        // Quem passar a usá-la precisa guardar as chaves fora do contêiner e tirar este filtro.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
         services.AddAuthorization();
         services.AddRateLimiter(_ => { });
         services.AddOptions<RateLimiterOptions>()
@@ -57,19 +65,32 @@ internal static class SyncServer
         ConnectionString(app.Configuration); // falha já ao subir, e não no primeiro pedido
         var options = app.Services.GetRequiredService<IOptions<SyncServerOptions>>().Value;
 
-        // Atrás do proxy da hospedagem, o IP e o esquema vêm dos cabeçalhos X-Forwarded-* (só o último salto, o do
-        // proxy, conta: o que o cliente escrever antes é ignorado). Se a hospedagem já liga isso sozinha
-        // (ASPNETCORE_FORWARDEDHEADERS_ENABLED), não repete, para não ler um salto a mais.
-        if (options.BehindProxy && !app.Configuration.GetValue<bool>("FORWARDEDHEADERS_ENABLED"))
+        // Atrás do proxy da hospedagem, o esquema vem de X-Forwarded-Proto e o IP, do último salto de X-Forwarded-For (o
+        // que o proxy acrescentou; o que o cliente escrever antes é ignorado). Se a hospedagem já liga isso sozinha
+        // (ASPNETCORE_FORWARDEDHEADERS_ENABLED), não repete, para não ler um salto a mais. Com Sync:ClientIpHeader (Render),
+        // o X-Forwarded-For fica de fora e o IP vem desse cabeçalho (ClientIpHeader).
+        if (options.BehindProxy)
         {
-            var forwarded = new ForwardedHeadersOptions
+            var header = string.IsNullOrEmpty(options.ClientIpHeader) ? null : options.ClientIpHeader;
+            if (!app.Configuration.GetValue<bool>("FORWARDEDHEADERS_ENABLED"))
             {
-                ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-                ForwardLimit = 1
-            };
-            forwarded.KnownIPNetworks.Clear();
-            forwarded.KnownProxies.Clear();
-            app.UseForwardedHeaders(forwarded);
+                var forwarded = new ForwardedHeadersOptions
+                {
+                    ForwardedHeaders = header is null
+                        ? ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+                        : ForwardedHeaders.XForwardedProto,
+                    ForwardLimit = 1
+                };
+                forwarded.KnownIPNetworks.Clear();
+                forwarded.KnownProxies.Clear();
+                app.UseForwardedHeaders(forwarded);
+            }
+            if (header is not null)
+            {
+                var clientIp = new ClientIpHeader(header, app.Services.GetRequiredService<TimeProvider>(),
+                    app.Services.GetRequiredService<ILogger<ClientIpHeader>>());
+                app.Use(clientIp.InvokeAsync);
+            }
         }
 
         app.Use(HandleErrorsAsync);
@@ -124,9 +145,13 @@ internal static class SyncServer
         return app;
     }
 
+    /// <summary>Nome de cabeçalho HTTP: só os caracteres de "token" da RFC 9110.</summary>
+    private static bool IsHeaderName(string name) =>
+        name.All(c => char.IsAsciiLetterOrDigit(c) || "!#$%&'*+-.^_`|~".Contains(c));
+
     public static string ConnectionString(IConfiguration configuration) =>
         configuration.GetConnectionString("Sync") is { Length: > 0 } value
-            ? value
+            ? DatabaseSetup.ForServer(value)
             : throw new InvalidOperationException(
                 "Defina a conexão do banco em ConnectionStrings:Sync (variável de ambiente ConnectionStrings__Sync).");
 

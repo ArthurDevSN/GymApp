@@ -14,8 +14,18 @@ public sealed class SyncServerOptions
     /// <summary>Recusa requisições sem HTTPS (menos /health, usado pela hospedagem).</summary>
     public bool RequireHttps { get; set; } = true;
 
-    /// <summary>Atrás de um proxy que só ele alcança o app (Azure App Service): usa X-Forwarded-For e X-Forwarded-Proto.</summary>
+    /// <summary>
+    /// Atrás de um proxy que só ele alcança o app (Azure App Service, Render): o esquema vem de X-Forwarded-Proto, e o IP,
+    /// do último salto de X-Forwarded-For ou, com <see cref="ClientIpHeader"/>, desse cabeçalho.
+    /// </summary>
     public bool BehindProxy { get; set; }
+
+    /// <summary>
+    /// Só com <see cref="BehindProxy"/>: cabeçalho de valor único, posto pela borda da hospedagem, com o IP de quem chama.
+    /// No Render, "CF-Connecting-IP" (da Cloudflare), porque lá o último salto de X-Forwarded-For é o do proxy interno.
+    /// Vazio: usa o X-Forwarded-For, como no Azure.
+    /// </summary>
+    public string? ClientIpHeader { get; set; }
 
     public long QuotaBytes { get; set; } = SyncApi.QuotaBytes;
 

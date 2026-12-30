@@ -13,9 +13,12 @@ privacidade: veja a seção 7.
 
 ## 1. Antes de começar
 
-- **Conta de desenvolvedor**: taxa única de US$ 25, maior de 18 anos, documento oficial e cartão de crédito no nome legal (cartão
-  pré-pago não é aceito) e confirmação de acesso a um aparelho Android pelo app Play Console.
+- **Conta de desenvolvedor**: taxa única de US$ 25, maior de 18 anos, documento oficial, cartão no nome legal e confirmação de
+  acesso a um aparelho Android pelo app Play Console.
   <https://support.google.com/googleplay/android-developer/answer/6112435>
+  - O cartão pode ser de **crédito ou de débito**: Mastercard, Visa, American Express, Visa Electron (fora dos EUA) ou
+    Discover (só nos EUA). Cartão pré-pago não é aceito, e há relatos de cartões virtuais recusados. Conferido em
+    29/12/2026.
 - **Conta pessoal criada depois de 13/11/2023**: antes da produção, é obrigatório um **teste fechado com pelo menos 12 testadores
   inscritos por 14 dias seguidos**; depois vem o pedido de acesso à produção (revisão em geral de até 7 dias). O teste interno não
   conta para essa exigência. <https://support.google.com/googleplay/android-developer/answer/14151465>
@@ -141,9 +144,12 @@ Só depois de publicar o servidor (etapa S4, que depende do dono do projeto). As
 
 ```bash
 dotnet publish src/GymTrack.Mobile -f net10.0-android -c Release \
-  -p:GymTrackSyncServer=https://sync.exemplo.com.br/ \
+  -p:GymTrackSyncServer=https://gymtrack-sync.onrender.com/ \
   -p:AndroidPackageFormats=aab …   # o resto como na seção 3
 ```
+
+O endereço é o do servidor publicado. No Render, é o que o painel mostrar (seção 14 de
+[sincronizacao.md](sincronizacao.md)).
 
 No manifesto do Release (`obj/Release/net10.0-android/android/AndroidManifest.xml`), `android.permission.INTERNET` tem de
 aparecer. É a única permissão nova.
@@ -163,9 +169,9 @@ O servidor vê, sem cifra:
 - os aparelhos da conta, com as datas de entrada e do último acesso;
 - o tamanho e a versão de cada documento.
 
-A hospedagem (Azure e Neon) pode registrar endereços IP, mesmo que o servidor não os grave. O dono do projeto precisa decidir
-se algo disso entra no formulário, como identificador do aparelho ou atividade no app, confirmando as definições na página
-oficial.
+A hospedagem (Render, com a Cloudflare na frente) pode registrar endereços IP, mesmo que o servidor não os grave. O dono do
+projeto precisa decidir se algo disso entra no formulário, como identificador do aparelho ou atividade no app, confirmando as
+definições na página oficial.
 
 Responda **sim** para "os dados são criptografados em trânsito": o servidor só aceita HTTPS.
 
@@ -174,15 +180,18 @@ na web. O GymTrack tem os dois:
 - "Excluir a conta" na tela de sincronização;
 - a página `/excluir-conta/` do servidor, que funciona só com a chave.
 
-A página cita o nome do app e precisa abrir sem erro, como a regra pede. Informe o link no campo próprio do Play Console e
-na seção de Segurança dos dados. A exclusão é de verdade: o servidor apaga a conta e tudo o que ela guarda. Se algo ficar
-guardado depois, como registros da hospedagem, a política de privacidade precisa dizer o quê e por quanto tempo.
+A página cita o nome do app e precisa abrir sem erro, como a regra pede. No plano grátis do Render, quem abre a página com
+o servidor dormindo vê antes a página de espera do Render, por cerca de um minuto. Confira se isso basta na revisão. Informe
+o link (`https://…/excluir-conta/`) no campo próprio do Play Console e na seção de Segurança dos dados. A exclusão é de
+verdade: o servidor apaga a conta e tudo o que ela guarda. Se algo ficar guardado depois, como registros da hospedagem, a
+política de privacidade precisa dizer o quê e por quanto tempo.
 <https://support.google.com/googleplay/android-developer/answer/13327111>
 
 **Política de privacidade.** Acrescente:
 - o que sincroniza e o que fica no aparelho (tabela da seção 3 de sincronizacao.md);
 - a cifra de ponta a ponta e o fato de que a chave fica só com a pessoa;
-- onde ficam o servidor e o banco (D20);
+- onde ficam o servidor e o banco (D20): no Render, a API fica nos EUA (região Virginia), e o banco fica no Neon, na região
+  escolhida. Isso é uma transferência internacional de dados (LGPD, art. 33);
 - a exclusão automática de contas sem acesso por 365 dias;
 - como excluir a conta no app e pela página.
 
